@@ -205,40 +205,14 @@ public class LedgerService {
             BigDecimal quoteCost,
             BigDecimal feeQuote,
             String tradeId) {
-        String idempotencyKey = "settle:trade:" + tradeId;
+        String idempotencyKey = "settle:trade:" + tradeId + ":buy";
         UUID existing = findTxIdByIdempotency(idempotencyKey);
         if (existing != null) {
             return new LedgerTxResult(existing, idempotencyKey, true);
         }
 
-        Map<String, Object> reservation = jdbc.query(
-                """
-                SELECT account_id, asset_code, remaining, status
-                FROM balance_reservations WHERE id = ? FOR UPDATE
-                """,
-                rs -> {
-                    if (!rs.next()) {
-                        return null;
-                    }
-                    return Map.of(
-                            "account_id", rs.getObject("account_id"),
-                            "asset_code", rs.getString("asset_code"),
-                            "remaining", rs.getBigDecimal("remaining"),
-                            "status", rs.getString("status"));
-                },
-                reservationId);
-        if (reservation == null) {
-            throw new BusinessException("RESERVATION_NOT_FOUND", "Reservation not found", HttpStatus.NOT_FOUND);
-        }
-        if (!buyerAccountId.equals(reservation.get("account_id"))) {
-            throw new BusinessException("RESERVATION_ACCOUNT_MISMATCH", "Reservation account mismatch", HttpStatus.BAD_REQUEST);
-        }
-        if (!quoteAsset.equals(reservation.get("asset_code"))) {
-            throw new BusinessException("RESERVATION_ASSET_MISMATCH", "Reservation asset mismatch", HttpStatus.BAD_REQUEST);
-        }
-        if ("CLOSED".equals(reservation.get("status"))) {
-            throw new BusinessException("RESERVATION_CLOSED", "Reservation already closed", HttpStatus.CONFLICT);
-        }
+        Map<String, Object> reservation = lockReservation(reservationId);
+        assertReservation(reservation, buyerAccountId, quoteAsset);
 
         int quoteScale = assetScale(quoteAsset);
         int baseScale = assetScale(baseAsset);
@@ -259,16 +233,10 @@ public class LedgerService {
         UUID buyerAvailableBase = ensureUserLedgerAccount(buyerAccountId, "USER_AVAILABLE", baseAsset);
         UUID hotWalletBase = systemLedgerAccount("HOT_WALLET_SIM", baseAsset);
         UUID feeRevenue = systemLedgerAccount("FEE_REVENUE", quoteAsset);
+        if (buyerAvailableQuote.equals(buyerFrozenQuote)) {
+            throw new IllegalStateException("available/frozen ledger accounts must differ");
+        }
 
-        // 1) Unfreeze quote used (frozen -> available) then pay quote+fee from available conceptually via frozen drain:
-        //    Dr USER_FROZEN quote (totalQuote)
-        //    Cr HOT_WALLET_SIM base? No - for sim inventory we credit base from hot wallet:
-        // Simplified clearing inventory model:
-        //    Dr USER_FROZEN(quote) totalQuote
-        //    Cr FEE_REVENUE(quote) fee (if fee>0)
-        //    Cr HOT_WALLET_SIM(quote) quote   (exchange receives quote)
-        //    Dr HOT_WALLET_SIM(base) base
-        //    Cr USER_AVAILABLE(base) base
         java.util.ArrayList<EntryLine> lines = new java.util.ArrayList<>();
         lines.add(new EntryLine(buyerFrozenQuote, quoteAsset, totalQuote, BigDecimal.ZERO));
         if (fee.signum() > 0) {
@@ -277,10 +245,6 @@ public class LedgerService {
         lines.add(new EntryLine(systemLedgerAccount("HOT_WALLET_SIM", quoteAsset), quoteAsset, BigDecimal.ZERO, quote));
         lines.add(new EntryLine(hotWalletBase, baseAsset, base, BigDecimal.ZERO));
         lines.add(new EntryLine(buyerAvailableBase, baseAsset, BigDecimal.ZERO, base));
-        // buyerAvailableQuote reserved for future residual unfreeze postings
-        if (buyerAvailableQuote.equals(buyerFrozenQuote)) {
-            throw new IllegalStateException("available/frozen ledger accounts must differ");
-        }
 
         LedgerTxResult tx = post(new PostingRequest(
                 "SETTLE_BUY", tradeId, idempotencyKey, "settle buy from reservation", lines));
@@ -288,19 +252,124 @@ public class LedgerService {
         if (!tx.reused()) {
             upsertBalanceDelta(buyerAccountId, quoteAsset, BigDecimal.ZERO, totalQuote.negate());
             upsertBalanceDelta(buyerAccountId, baseAsset, base, BigDecimal.ZERO);
-            BigDecimal newRemaining = remaining.subtract(totalQuote);
-            if (newRemaining.signum() == 0) {
-                jdbc.update(
-                        "UPDATE balance_reservations SET remaining=0, status='CLOSED', updated_at=NOW() WHERE id=?",
-                        reservationId);
-            } else {
-                jdbc.update(
-                        "UPDATE balance_reservations SET remaining=?, updated_at=NOW() WHERE id=?",
-                        newRemaining,
-                        reservationId);
-            }
+            reduceReservation(reservationId, remaining, totalQuote);
         }
         return tx;
+    }
+
+    @Transactional
+    public LedgerTxResult settleSellFromReservation(
+            UUID reservationId,
+            UUID sellerAccountId,
+            String baseAsset,
+            String quoteAsset,
+            BigDecimal baseQty,
+            BigDecimal quoteProceeds,
+            BigDecimal feeQuote,
+            String tradeId) {
+        String idempotencyKey = "settle:trade:" + tradeId + ":sell";
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        Map<String, Object> reservation = lockReservation(reservationId);
+        assertReservation(reservation, sellerAccountId, baseAsset);
+
+        int quoteScale = assetScale(quoteAsset);
+        int baseScale = assetScale(baseAsset);
+        BigDecimal base = positive(baseQty, baseScale);
+        BigDecimal quote = positive(quoteProceeds, quoteScale);
+        BigDecimal fee = feeQuote == null ? BigDecimal.ZERO.setScale(quoteScale) : Money.normalize(feeQuote, quoteScale);
+        if (fee.signum() < 0) {
+            throw new BusinessException("INVALID_FEE", "Fee cannot be negative", HttpStatus.BAD_REQUEST);
+        }
+        if (fee.compareTo(quote) > 0) {
+            throw new BusinessException("INVALID_FEE", "Fee exceeds quote proceeds", HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal remaining = (BigDecimal) reservation.get("remaining");
+        if (remaining.compareTo(base) < 0) {
+            throw new BusinessException("RESERVATION_INSUFFICIENT", "Reservation remaining insufficient", HttpStatus.BAD_REQUEST);
+        }
+
+        BigDecimal netQuote = quote.subtract(fee);
+        UUID sellerFrozenBase = ensureUserLedgerAccount(sellerAccountId, "USER_FROZEN", baseAsset);
+        UUID sellerAvailableQuote = ensureUserLedgerAccount(sellerAccountId, "USER_AVAILABLE", quoteAsset);
+        UUID hotWalletBase = systemLedgerAccount("HOT_WALLET_SIM", baseAsset);
+        UUID hotWalletQuote = systemLedgerAccount("HOT_WALLET_SIM", quoteAsset);
+        UUID feeRevenue = systemLedgerAccount("FEE_REVENUE", quoteAsset);
+
+        java.util.ArrayList<EntryLine> lines = new java.util.ArrayList<>();
+        lines.add(new EntryLine(sellerFrozenBase, baseAsset, base, BigDecimal.ZERO));
+        lines.add(new EntryLine(hotWalletBase, baseAsset, BigDecimal.ZERO, base));
+        lines.add(new EntryLine(hotWalletQuote, quoteAsset, quote, BigDecimal.ZERO));
+        if (fee.signum() > 0) {
+            lines.add(new EntryLine(feeRevenue, quoteAsset, BigDecimal.ZERO, fee));
+        }
+        if (netQuote.signum() > 0) {
+            lines.add(new EntryLine(sellerAvailableQuote, quoteAsset, BigDecimal.ZERO, netQuote));
+        }
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "SETTLE_SELL", tradeId, idempotencyKey, "settle sell from reservation", lines));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(sellerAccountId, baseAsset, BigDecimal.ZERO, base.negate());
+            if (netQuote.signum() > 0) {
+                upsertBalanceDelta(sellerAccountId, quoteAsset, netQuote, BigDecimal.ZERO);
+            }
+            reduceReservation(reservationId, remaining, base);
+        }
+        return tx;
+    }
+
+    private Map<String, Object> lockReservation(UUID reservationId) {
+        Map<String, Object> reservation = jdbc.query(
+                """
+                SELECT account_id, asset_code, remaining, status
+                FROM balance_reservations WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return Map.of(
+                            "account_id", rs.getObject("account_id"),
+                            "asset_code", rs.getString("asset_code"),
+                            "remaining", rs.getBigDecimal("remaining"),
+                            "status", rs.getString("status"));
+                },
+                reservationId);
+        if (reservation == null) {
+            throw new BusinessException("RESERVATION_NOT_FOUND", "Reservation not found", HttpStatus.NOT_FOUND);
+        }
+        return reservation;
+    }
+
+    private void assertReservation(Map<String, Object> reservation, UUID accountId, String assetCode) {
+        if (!accountId.equals(reservation.get("account_id"))) {
+            throw new BusinessException("RESERVATION_ACCOUNT_MISMATCH", "Reservation account mismatch", HttpStatus.BAD_REQUEST);
+        }
+        if (!assetCode.equals(reservation.get("asset_code"))) {
+            throw new BusinessException("RESERVATION_ASSET_MISMATCH", "Reservation asset mismatch", HttpStatus.BAD_REQUEST);
+        }
+        if ("CLOSED".equals(reservation.get("status"))) {
+            throw new BusinessException("RESERVATION_CLOSED", "Reservation already closed", HttpStatus.CONFLICT);
+        }
+    }
+
+    private void reduceReservation(UUID reservationId, BigDecimal remaining, BigDecimal used) {
+        BigDecimal newRemaining = remaining.subtract(used);
+        if (newRemaining.signum() == 0) {
+            jdbc.update(
+                    "UPDATE balance_reservations SET remaining=0, status='CLOSED', updated_at=NOW() WHERE id=?",
+                    reservationId);
+        } else {
+            jdbc.update(
+                    "UPDATE balance_reservations SET remaining=?, updated_at=NOW() WHERE id=?",
+                    newRemaining,
+                    reservationId);
+        }
     }
 
     @Transactional

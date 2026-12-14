@@ -40,6 +40,8 @@ springdoc:
     path: /swagger-ui.html
 
 exchange:
+  matching:
+    base-url: ${MATCHING_BASE_URL:http://localhost:18092}
   financial:
     allow-float: false
   features:

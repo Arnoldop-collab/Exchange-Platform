@@ -1,0 +1,113 @@
+package com.exchange.matching.engine;
+
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
+
+public class OrderBook {
+
+    private final String symbol;
+    private final NavigableMap<BigDecimal, Deque<BookOrder>> bids =
+            new TreeMap<>(Comparator.reverseOrder());
+    private final NavigableMap<BigDecimal, Deque<BookOrder>> asks = new TreeMap<>();
+    private final Map<Long, BookOrder> index = new HashMap<>();
+
+    public OrderBook(String symbol) {
+        this.symbol = symbol;
+    }
+
+    public String symbol() {
+        return symbol;
+    }
+
+    public void add(BookOrder order) {
+        if (index.containsKey(order.orderId())) {
+            throw new IllegalStateException("duplicate orderId " + order.orderId());
+        }
+        NavigableMap<BigDecimal, Deque<BookOrder>> book = order.side() == Side.BUY ? bids : asks;
+        book.computeIfAbsent(order.price(), p -> new ArrayDeque<>()).addLast(order);
+        index.put(order.orderId(), order);
+    }
+
+    public BookOrder remove(long orderId) {
+        BookOrder order = index.remove(orderId);
+        if (order == null) {
+            return null;
+        }
+        NavigableMap<BigDecimal, Deque<BookOrder>> book = order.side() == Side.BUY ? bids : asks;
+        Deque<BookOrder> queue = book.get(order.price());
+        if (queue != null) {
+            queue.removeIf(o -> o.orderId() == orderId);
+            if (queue.isEmpty()) {
+                book.remove(order.price());
+            }
+        }
+        return order;
+    }
+
+    public BookOrder bestOpposite(Side takerSide) {
+        NavigableMap<BigDecimal, Deque<BookOrder>> opposite = takerSide == Side.BUY ? asks : bids;
+        while (!opposite.isEmpty()) {
+            Map.Entry<BigDecimal, Deque<BookOrder>> best = opposite.firstEntry();
+            Deque<BookOrder> queue = best.getValue();
+            while (!queue.isEmpty() && queue.peekFirst().isFullyFilled()) {
+                BookOrder dead = queue.pollFirst();
+                index.remove(dead.orderId());
+            }
+            if (queue.isEmpty()) {
+                opposite.remove(best.getKey());
+                continue;
+            }
+            return queue.peekFirst();
+        }
+        return null;
+    }
+
+    public void consumeBestIfEmpty(Side takerSide) {
+        NavigableMap<BigDecimal, Deque<BookOrder>> opposite = takerSide == Side.BUY ? asks : bids;
+        if (opposite.isEmpty()) {
+            return;
+        }
+        Map.Entry<BigDecimal, Deque<BookOrder>> best = opposite.firstEntry();
+        Deque<BookOrder> queue = best.getValue();
+        if (queue.isEmpty()) {
+            opposite.remove(best.getKey());
+            return;
+        }
+        BookOrder head = queue.peekFirst();
+        if (head != null && head.isFullyFilled()) {
+            queue.pollFirst();
+            index.remove(head.orderId());
+            if (queue.isEmpty()) {
+                opposite.remove(best.getKey());
+            }
+        }
+    }
+
+    public boolean canMatch(Side takerSide, BigDecimal takerPrice, BookOrder maker) {
+        if (maker == null) {
+            return false;
+        }
+        if (takerSide == Side.BUY) {
+            return takerPrice.compareTo(maker.price()) >= 0;
+        }
+        return takerPrice.compareTo(maker.price()) <= 0;
+    }
+
+    public int bidLevels() {
+        return bids.size();
+    }
+
+    public int askLevels() {
+        return asks.size();
+    }
+
+    public BookOrder get(long orderId) {
+        return index.get(orderId);
+    }
+}

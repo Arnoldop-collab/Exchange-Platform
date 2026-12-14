@@ -5,7 +5,6 @@ spring:
     active: local
 
 server:
-  # 18092 avoids conflict with other local stacks commonly bound to 8082
   port: 18092
 
 management:
@@ -16,4 +15,4 @@ management:
 
 matching:
   writer-model: single-writer-per-symbol
-  engine-enabled: false
+  engine-enabled: true

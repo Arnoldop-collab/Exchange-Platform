@@ -1,9 +1,13 @@
 package com.exchange.core.order.service;
 
+import com.exchange.core.clearing.ClearingService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.ReservationResult;
 import com.exchange.core.ledger.Money;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.matching.MatchingClient;
+import com.exchange.core.matching.MatchingClient.MatchResultDto;
+import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderView;
 import java.math.BigDecimal;
@@ -26,10 +30,18 @@ public class OrderService {
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final MatchingClient matchingClient;
+    private final ClearingService clearingService;
 
-    public OrderService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public OrderService(
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            MatchingClient matchingClient,
+            ClearingService clearingService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.matchingClient = matchingClient;
+        this.clearingService = clearingService;
     }
 
     public record PlaceOrderCommand(
@@ -61,10 +73,10 @@ public class OrderService {
             throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
         if (!"LIMIT".equals(type)) {
-            throw new BusinessException("UNSUPPORTED_TYPE", "M3 only supports LIMIT; MARKET arrives with matcher", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("UNSUPPORTED_TYPE", "Currently only LIMIT is supported", HttpStatus.BAD_REQUEST);
         }
         if (!"GTC".equals(tif)) {
-            throw new BusinessException("UNSUPPORTED_TIF", "M3 only supports GTC", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("UNSUPPORTED_TIF", "Currently only GTC is supported", HttpStatus.BAD_REQUEST);
         }
         if (cmd.price() == null) {
             throw new BusinessException("PRICE_REQUIRED", "LIMIT order requires price", HttpStatus.BAD_REQUEST);
@@ -91,7 +103,16 @@ public class OrderService {
         String baseAsset = (String) symbol.get("base_asset");
         String quoteAsset = (String) symbol.get("quote_asset");
         String reserveAsset = "BUY".equals(side) ? quoteAsset : baseAsset;
-        BigDecimal reserveAmount = "BUY".equals(side) ? notional : qty;
+        BigDecimal reserveAmount;
+        if ("BUY".equals(side)) {
+            int takerFeeBps = ((Number) symbol.get("taker_fee_bps")).intValue();
+            BigDecimal feeBuffer = notional
+                    .multiply(BigDecimal.valueOf(takerFeeBps))
+                    .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+            reserveAmount = notional.add(feeBuffer);
+        } else {
+            reserveAmount = qty;
+        }
 
         String reserveKey = "order-reserve:" + cmd.accountId() + ":" + clientOrderId;
         ReservationResult reservation = ledgerService.reserve(
@@ -128,6 +149,14 @@ public class OrderService {
 
         long orderId = keyHolder.getKey().longValue();
         appendEvent(orderId, "CREATED", null, OrderStatus.NEW, "reservation=" + reservation.reservationId());
+
+        MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                cmd.symbol().toUpperCase(), orderId, cmd.accountId(), side, price, qty));
+        if (match.trades() != null) {
+            for (TradeDto trade : match.trades()) {
+                clearingService.applyTrade(trade);
+            }
+        }
         return requireOrder(orderId);
     }
 
@@ -136,14 +165,20 @@ public class OrderService {
         assertAccountOwner(userId, accountId);
         Map<String, Object> row = jdbc.query(
                 """
-                SELECT id, status, reservation_id, account_id
+                SELECT id, status, reservation_id, account_id, symbol
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
-                rs -> rs.next() ? Map.of(
-                        "id", rs.getLong("id"),
-                        "status", rs.getString("status"),
-                        "reservation_id", rs.getObject("reservation_id"),
-                        "account_id", rs.getObject("account_id")) : null,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return Map.of(
+                            "id", rs.getLong("id"),
+                            "status", rs.getString("status"),
+                            "reservation_id", rs.getObject("reservation_id"),
+                            "account_id", rs.getObject("account_id"),
+                            "symbol", rs.getString("symbol"));
+                },
                 orderId);
         if (row == null) {
             throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
@@ -159,6 +194,8 @@ public class OrderService {
         if (!current.canTransitionTo(OrderStatus.CANCELED)) {
             throw new BusinessException("ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
         }
+
+        matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
 
         UUID reservationId = (UUID) row.get("reservation_id");
         if (reservationId != null) {
@@ -256,15 +293,19 @@ public class OrderService {
     private Map<String, Object> loadTradingSymbol(String symbol) {
         Map<String, Object> row = jdbc.query(
                 "SELECT * FROM symbols WHERE symbol = ?",
-                rs -> rs.next() ? Map.of(
-                        "symbol", rs.getString("symbol"),
-                        "base_asset", rs.getString("base_asset"),
-                        "quote_asset", rs.getString("quote_asset"),
-                        "price_scale", rs.getInt("price_scale"),
-                        "qty_scale", rs.getInt("qty_scale"),
-                        "min_qty", rs.getBigDecimal("min_qty"),
-                        "min_notional", rs.getBigDecimal("min_notional"),
-                        "status", rs.getString("status")) : null,
+                rs -> rs.next()
+                        ? Map.of(
+                                "symbol", rs.getString("symbol"),
+                                "base_asset", rs.getString("base_asset"),
+                                "quote_asset", rs.getString("quote_asset"),
+                                "price_scale", rs.getInt("price_scale"),
+                                "qty_scale", rs.getInt("qty_scale"),
+                                "min_qty", rs.getBigDecimal("min_qty"),
+                                "min_notional", rs.getBigDecimal("min_notional"),
+                                "status", rs.getString("status"),
+                                "taker_fee_bps", rs.getInt("taker_fee_bps"),
+                                "maker_fee_bps", rs.getInt("maker_fee_bps"))
+                        : null,
                 symbol.toUpperCase());
         if (row == null) {
             throw new BusinessException("SYMBOL_NOT_FOUND", "Symbol not found", HttpStatus.BAD_REQUEST);

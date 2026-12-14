@@ -1,0 +1,61 @@
+package com.exchange.matching.api;
+
+import com.exchange.matching.engine.MatchResult;
+import com.exchange.matching.engine.MatchingEngine;
+import com.exchange.matching.engine.Side;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/matching")
+public class MatchingController {
+
+    private final MatchingEngine engine;
+
+    public MatchingController(MatchingEngine engine) {
+        this.engine = engine;
+    }
+
+    public record PlaceRequest(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal price,
+            BigDecimal quantity) {}
+
+    public record CancelRequest(String symbol, long orderId) {}
+
+    @PostMapping("/place")
+    public MatchResult place(@RequestBody PlaceRequest request) {
+        return engine.placeLimit(
+                request.symbol(),
+                request.orderId(),
+                request.accountId(),
+                Side.valueOf(request.side().toUpperCase()),
+                request.price(),
+                request.quantity());
+    }
+
+    @PostMapping("/cancel")
+    public MatchResult cancel(@RequestBody CancelRequest request) {
+        return engine.cancel(request.symbol(), request.orderId());
+    }
+
+    @GetMapping("/books/{symbol}")
+    public Map<String, Object> book(@PathVariable("symbol") String symbol) {
+        var matcher = engine.matcher(symbol);
+        var book = matcher.snapshotBook();
+        return Map.of(
+                "symbol", symbol.toUpperCase(),
+                "bidLevels", book.bidLevels(),
+                "askLevels", book.askLevels());
+    }
+}
