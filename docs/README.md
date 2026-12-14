@@ -23,6 +23,7 @@
 - [ARCH-006 钱包安全](architecture/ARCH-006-wallet-security.md)
 - [ARCH-007 部署](architecture/ARCH-007-deployment.md)
 - [ARCH-008 灾备](architecture/ARCH-008-disaster-recovery.md)
+- [ARCH-009 交易核心协议](architecture/ARCH-009-trading-core-protocol.md)
 
 ## ADR
 

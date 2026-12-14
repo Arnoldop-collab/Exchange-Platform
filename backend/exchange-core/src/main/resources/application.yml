@@ -3,6 +3,19 @@ spring:
     name: exchange-core
   profiles:
     active: local
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:exchange}
+    username: ${POSTGRES_USER:exchange}
+    password: ${POSTGRES_PASSWORD:exchange_local_dev}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-init-sql: SET search_path TO exchange, public
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    schemas: exchange
+    default-schema: exchange
+    baseline-on-migrate: true
 
 server:
   port: 18091
@@ -12,6 +25,13 @@ management:
     web:
       exposure:
         include: health,info
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      table-underline: true
 
 springdoc:
   api-docs:
@@ -25,3 +45,9 @@ exchange:
   features:
     real-withdraw: false
     mainnet-signing: false
+  security:
+    jwt:
+      # Override via EXCHANGE_JWT_SECRET in real environments (min 32 chars)
+      secret: ${EXCHANGE_JWT_SECRET:exchange-local-dev-jwt-secret-change-me-32c}
+      access-token-ttl-seconds: 900
+      refresh-token-ttl-seconds: 604800

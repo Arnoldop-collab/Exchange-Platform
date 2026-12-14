@@ -1,3 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:exchange}
+    username: ${POSTGRES_USER:exchange}
+    password: ${POSTGRES_PASSWORD:exchange_local_dev}
+
 exchange:
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:exchange}

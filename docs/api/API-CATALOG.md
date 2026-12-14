@@ -11,8 +11,9 @@
 ## Auth
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
-| POST | `/api/v1/auth/register` | 注册 | Planned |
-| POST | `/api/v1/auth/login` | 登录 | Planned |
+| POST | `/api/v1/auth/register` | 注册并返回 JWT + 创建 LOCAL SPOT 账户 | M1 |
+| POST | `/api/v1/auth/login` | 登录返回 JWT | M1 |
+| GET | `/api/v1/auth/me` | 当前用户资料（需 Bearer） | M1 |
 | POST | `/api/v1/auth/refresh` | 刷新 | Planned |
 | POST | `/api/v1/auth/logout` | 登出 | Planned |
 
