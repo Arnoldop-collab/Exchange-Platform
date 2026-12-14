@@ -56,6 +56,13 @@ public class MatchingController {
         return Map.of(
                 "symbol", symbol.toUpperCase(),
                 "bidLevels", book.bidLevels(),
-                "askLevels", book.askLevels());
+                "askLevels", book.askLevels(),
+                "commandSeq", matcher.commandSeq(),
+                "tradeSeq", matcher.tradeSeq());
+    }
+
+    @GetMapping("/persistence/status")
+    public Map<String, Object> persistenceStatus() {
+        return engine.persistenceStatus();
     }
 }

@@ -1,24 +1,167 @@
 package com.exchange.matching.engine;
 
+import com.exchange.matching.persistence.EngineIdentity;
+import com.exchange.matching.persistence.FileMatchingPersistence;
+import com.exchange.matching.persistence.JournalEntry;
+import com.exchange.matching.persistence.MatchingPersistence;
+import com.exchange.matching.persistence.SnapshotState;
+import com.exchange.matching.persistence.StpMode;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+/**
+ * Matching engine with optional durable journal + snapshot recovery (ARCH-013).
+ */
 public class MatchingEngine {
 
+    private static final Logger log = LoggerFactory.getLogger(MatchingEngine.class);
+
     private final Map<String, SymbolMatcher> matchers = new ConcurrentHashMap<>();
+    private final MatchingPersistence persistence;
+    private final StpMode stpMode;
+    private final int snapshotEvery;
+    private final boolean durable;
+    private final String engineEpoch;
+
+    public MatchingEngine() {
+        this(null, StpMode.EXPIRE_TAKER, 10);
+    }
+
+    public MatchingEngine(Path dataDir, StpMode stpMode, int snapshotEvery) {
+        this.stpMode = stpMode == null ? StpMode.EXPIRE_TAKER : stpMode;
+        this.snapshotEvery = Math.max(1, snapshotEvery);
+        if (dataDir != null) {
+            this.persistence = new FileMatchingPersistence(dataDir);
+            this.durable = true;
+            this.engineEpoch = EngineIdentity.loadOrCreate(dataDir);
+            recoverAll();
+        } else {
+            this.persistence = null;
+            this.durable = false;
+            this.engineEpoch = UUID.randomUUID().toString().replace("-", "");
+        }
+    }
+
+    public boolean durable() {
+        return durable;
+    }
 
     public MatchResult placeLimit(
             String symbol, long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty) {
-        return matcher(symbol).placeLimit(orderId, accountId, side, price, qty);
+        String sym = symbol.toUpperCase();
+        SymbolMatcher matcher = matcher(sym);
+        synchronized (matcher) {
+            if (durable) {
+                long nextCmd = matcher.commandSeq() + 1;
+                persistence.append(JournalEntry.place(
+                        sym, nextCmd, orderId, accountId, side.name(), price, qty));
+                persistence.flush();
+            }
+            MatchResult result = matcher.placeLimit(orderId, accountId, side, price, qty);
+            maybeSnapshot(matcher);
+            return result;
+        }
     }
 
     public MatchResult cancel(String symbol, long orderId) {
-        return matcher(symbol).cancel(orderId);
+        String sym = symbol.toUpperCase();
+        SymbolMatcher matcher = matcher(sym);
+        synchronized (matcher) {
+            if (durable) {
+                long nextCmd = matcher.commandSeq() + 1;
+                persistence.append(JournalEntry.cancel(sym, nextCmd, orderId));
+                persistence.flush();
+            }
+            MatchResult result = matcher.cancel(orderId);
+            maybeSnapshot(matcher);
+            return result;
+        }
     }
 
     public SymbolMatcher matcher(String symbol) {
-        return matchers.computeIfAbsent(symbol.toUpperCase(), SymbolMatcher::new);
+        String sym = symbol.toUpperCase();
+        return matchers.computeIfAbsent(sym, s -> new SymbolMatcher(s, stpMode, engineEpoch));
+    }
+
+    public String engineEpoch() {
+        return engineEpoch;
+    }
+
+    public Map<String, Object> persistenceStatus() {
+        if (!durable) {
+            return Map.of("durable", false, "engineEpoch", engineEpoch);
+        }
+        return Map.of(
+                "durable", true,
+                "engineEpoch", engineEpoch,
+                "symbols", persistence.knownSymbols(),
+                "snapshotEvery", snapshotEvery,
+                "stpMode", stpMode.name());
+    }
+
+    private void maybeSnapshot(SymbolMatcher matcher) {
+        if (!durable) {
+            return;
+        }
+        if (matcher.commandSeq() % snapshotEvery == 0) {
+            SnapshotState snapshot = matcher.exportSnapshot();
+            persistence.writeSnapshot(snapshot);
+        }
+    }
+
+    private void recoverAll() {
+        for (String symbol : persistence.knownSymbols()) {
+            recoverSymbol(symbol);
+        }
+    }
+
+    private void recoverSymbol(String symbol) {
+        String sym = symbol.toUpperCase();
+        SymbolMatcher matcher = matcher(sym);
+        synchronized (matcher) {
+            long fromSeq = 0L;
+            var snap = persistence.loadSnapshot(sym);
+            if (snap.isPresent()) {
+                matcher.restore(snap.get());
+                fromSeq = snap.get().commandSeq();
+                log.info("Restored snapshot for {} at commandSeq={}", sym, fromSeq);
+            }
+            var entries = persistence.readJournalAfter(sym, fromSeq);
+            for (JournalEntry entry : entries) {
+                applyJournalEntry(matcher, entry);
+            }
+            if (!entries.isEmpty()) {
+                persistence.writeSnapshot(matcher.exportSnapshot());
+                log.info("Replayed {} journal entries for {}", entries.size(), sym);
+            }
+        }
+    }
+
+    private void applyJournalEntry(SymbolMatcher matcher, JournalEntry entry) {
+        // Replay must not double-increment via placeLimit's commandSeq relative to journal:
+        // placeLimit/cancel always increment commandSeq. Journal already assigned commandSeq.
+        // We call matcher methods which increment — after restore commandSeq==fromSeq, first
+        // replayed entry has commandSeq fromSeq+1, so increment lands correctly if contiguous.
+        if ("PLACE".equals(entry.type())) {
+            matcher.placeLimit(
+                    entry.orderId(),
+                    entry.accountId(),
+                    Side.valueOf(entry.side()),
+                    entry.price(),
+                    entry.quantity());
+        } else if ("CANCEL".equals(entry.type())) {
+            matcher.cancel(entry.orderId());
+        } else {
+            throw new IllegalStateException("Unknown journal type: " + entry.type());
+        }
+        if (matcher.commandSeq() != entry.commandSeq()) {
+            throw new IllegalStateException("Journal commandSeq mismatch for " + entry.symbol()
+                    + " expected=" + entry.commandSeq() + " actual=" + matcher.commandSeq());
+        }
     }
 }

@@ -2,9 +2,11 @@ package com.exchange.matching.engine;
 
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -109,5 +111,17 @@ public class OrderBook {
 
     public BookOrder get(long orderId) {
         return index.get(orderId);
+    }
+
+    public List<BookOrder> restingOrders() {
+        List<BookOrder> orders = new ArrayList<>(index.values());
+        orders.sort(Comparator.comparingLong(BookOrder::seq));
+        return List.copyOf(orders);
+    }
+
+    public void clear() {
+        bids.clear();
+        asks.clear();
+        index.clear();
     }
 }

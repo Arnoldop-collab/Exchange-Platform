@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -12,8 +13,10 @@ public class MatchingClient {
 
     private final RestClient restClient;
 
-    public MatchingClient(@Value("${exchange.matching.base-url:http://localhost:18092}") String baseUrl) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+    public MatchingClient(
+            RestClient.Builder restClientBuilder,
+            @Value("${exchange.matching.base-url:http://localhost:18092}") String baseUrl) {
+        this.restClient = restClientBuilder.baseUrl(baseUrl).build();
     }
 
     public record PlaceRequest(
@@ -34,11 +37,17 @@ public class MatchingClient {
             long sequenceId) {}
 
     public record MatchResultDto(
-            long orderId, BigDecimal leavesQty, boolean resting, boolean canceled, List<TradeDto> trades) {}
+            long orderId,
+            BigDecimal leavesQty,
+            boolean resting,
+            boolean canceled,
+            boolean expired,
+            List<TradeDto> trades) {}
 
     public MatchResultDto place(PlaceRequest request) {
         return restClient.post()
                 .uri("/api/v1/matching/place")
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
                 .body(MatchResultDto.class);
@@ -47,6 +56,7 @@ public class MatchingClient {
     public MatchResultDto cancel(CancelRequest request) {
         return restClient.post()
                 .uri("/api/v1/matching/cancel")
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
                 .body(MatchResultDto.class);

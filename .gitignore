@@ -37,6 +37,8 @@ coverage/
 # Local run logs
 scripts/*.log
 scripts/*.err.log
+.run/
+data/matching/
 
 # Cursor local (keep rules, ignore caches if any)
 .cursor/sessions/

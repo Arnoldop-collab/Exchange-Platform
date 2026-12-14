@@ -1,5 +1,7 @@
 package com.exchange.matching.engine;
 
+import com.exchange.matching.persistence.SnapshotState;
+import com.exchange.matching.persistence.StpMode;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,20 +14,50 @@ import java.util.concurrent.atomic.AtomicLong;
 public class SymbolMatcher {
 
     private final String symbol;
+    private final String engineEpoch;
     private final OrderBook book;
     private final AtomicLong sequence = new AtomicLong(0);
     private final AtomicLong tradeSeq = new AtomicLong(0);
+    private final AtomicLong commandSeq = new AtomicLong(0);
+    private final StpMode stpMode;
 
     public SymbolMatcher(String symbol) {
+        this(symbol, StpMode.EXPIRE_TAKER, "local");
+    }
+
+    public SymbolMatcher(String symbol, StpMode stpMode) {
+        this(symbol, stpMode, "local");
+    }
+
+    public SymbolMatcher(String symbol, StpMode stpMode, String engineEpoch) {
         this.symbol = symbol;
+        this.engineEpoch = engineEpoch == null || engineEpoch.isBlank() ? "local" : engineEpoch;
         this.book = new OrderBook(symbol);
+        this.stpMode = stpMode == null ? StpMode.EXPIRE_TAKER : stpMode;
+    }
+
+    public String symbol() {
+        return symbol;
+    }
+
+    public long commandSeq() {
+        return commandSeq.get();
+    }
+
+    public long orderSeq() {
+        return sequence.get();
+    }
+
+    public long tradeSeq() {
+        return tradeSeq.get();
     }
 
     public synchronized MatchResult placeLimit(
             long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty) {
+        commandSeq.incrementAndGet();
         if (book.get(orderId) != null) {
             BookOrder existing = book.get(orderId);
-            return new MatchResult(orderId, existing.leavesQty(), true, false, List.of());
+            return MatchResult.of(orderId, existing.leavesQty(), true, false, List.of());
         }
 
         BookOrder taker = new BookOrder(orderId, accountId, side, price, qty, sequence.incrementAndGet());
@@ -33,16 +65,24 @@ public class SymbolMatcher {
 
         while (taker.leavesQty().signum() > 0) {
             BookOrder maker = book.bestOpposite(side);
+            if (maker != null
+                    && maker.accountId().equals(accountId)
+                    && stpMode == StpMode.EXPIRE_TAKER) {
+                // Binance-style: expire remaining taker quantity instead of self-trading.
+                return new MatchResult(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades));
+            }
             if (!book.canMatch(side, price, maker)) {
                 break;
             }
             BigDecimal tradeQty = taker.leavesQty().min(maker.leavesQty());
-            BigDecimal tradePrice = maker.price(); // passive price
+            BigDecimal tradePrice = maker.price();
             taker.fill(tradeQty);
             maker.fill(tradeQty);
             long seq = tradeSeq.incrementAndGet();
+            // Deterministic within engineEpoch; unique across wiped in-memory seq vs DB history.
+            String tradeId = symbol + "-" + engineEpoch + "-" + seq;
             trades.add(new Trade(
-                    symbol + "-" + seq,
+                    tradeId,
                     symbol,
                     tradePrice,
                     tradeQty,
@@ -63,18 +103,50 @@ public class SymbolMatcher {
             book.add(taker);
             resting = true;
         }
-        return new MatchResult(orderId, taker.leavesQty(), resting, false, List.copyOf(trades));
+        return MatchResult.of(orderId, taker.leavesQty(), resting, false, List.copyOf(trades));
     }
 
     public synchronized MatchResult cancel(long orderId) {
+        commandSeq.incrementAndGet();
         BookOrder removed = book.remove(orderId);
         if (removed == null) {
-            return new MatchResult(orderId, BigDecimal.ZERO, false, true, List.of());
+            return MatchResult.of(orderId, BigDecimal.ZERO, false, true, List.of());
         }
-        return new MatchResult(orderId, removed.leavesQty(), false, true, List.of());
+        return MatchResult.of(orderId, removed.leavesQty(), false, true, List.of());
     }
 
     public synchronized OrderBook snapshotBook() {
         return book;
+    }
+
+    public synchronized SnapshotState exportSnapshot() {
+        List<SnapshotState.RestingOrder> orders = book.restingOrders().stream()
+                .map(o -> new SnapshotState.RestingOrder(
+                        o.orderId(),
+                        o.accountId(),
+                        o.side().name(),
+                        o.price(),
+                        o.origQty(),
+                        o.leavesQty(),
+                        o.seq()))
+                .toList();
+        return new SnapshotState(symbol, commandSeq.get(), sequence.get(), tradeSeq.get(), orders);
+    }
+
+    public synchronized void restore(SnapshotState snapshot) {
+        book.clear();
+        commandSeq.set(snapshot.commandSeq());
+        sequence.set(snapshot.orderSeq());
+        tradeSeq.set(snapshot.tradeSeq());
+        for (SnapshotState.RestingOrder o : snapshot.orders()) {
+            book.add(new BookOrder(
+                    o.orderId(),
+                    o.accountId(),
+                    Side.valueOf(o.side()),
+                    o.price(),
+                    o.origQty(),
+                    o.leavesQty(),
+                    o.seq()));
+        }
     }
 }

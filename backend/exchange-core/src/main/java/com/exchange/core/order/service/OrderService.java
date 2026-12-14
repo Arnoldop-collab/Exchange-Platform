@@ -157,7 +157,28 @@ public class OrderService {
                 clearingService.applyTrade(trade);
             }
         }
+        if (Boolean.TRUE.equals(match.expired())) {
+            expireRemaining(orderId, reservation.reservationId());
+        }
         return requireOrder(orderId);
+    }
+
+    private void expireRemaining(long orderId, UUID reservationId) {
+        Map<String, Object> row = jdbc.query(
+                "SELECT status FROM orders WHERE id = ? FOR UPDATE",
+                rs -> rs.next() ? Map.<String, Object>of("status", rs.getString("status")) : null,
+                orderId);
+        if (row == null) {
+            return;
+        }
+        OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+        if (current.isTerminal()) {
+            return;
+        }
+        if (reservationId != null) {
+            ledgerService.release(reservationId, "order-stp-expire:" + orderId);
+        }
+        transition(orderId, current, OrderStatus.EXPIRED, "STP EXPIRE_TAKER");
     }
 
     @Transactional

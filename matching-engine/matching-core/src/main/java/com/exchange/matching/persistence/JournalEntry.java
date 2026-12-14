@@ -1,0 +1,31 @@
+package com.exchange.matching.persistence;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+public record JournalEntry(
+        int v,
+        String type,
+        String symbol,
+        long commandSeq,
+        long orderId,
+        UUID accountId,
+        String side,
+        BigDecimal price,
+        BigDecimal quantity) {
+
+    public static JournalEntry place(
+            String symbol,
+            long commandSeq,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal price,
+            BigDecimal quantity) {
+        return new JournalEntry(1, "PLACE", symbol, commandSeq, orderId, accountId, side, price, quantity);
+    }
+
+    public static JournalEntry cancel(String symbol, long commandSeq, long orderId) {
+        return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null);
+    }
+}

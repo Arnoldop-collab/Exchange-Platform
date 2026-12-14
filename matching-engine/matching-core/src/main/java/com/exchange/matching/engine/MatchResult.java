@@ -8,4 +8,11 @@ public record MatchResult(
         BigDecimal leavesQty,
         boolean resting,
         boolean canceled,
-        List<Trade> trades) {}
+        boolean expired,
+        List<Trade> trades) {
+
+    public static MatchResult of(
+            long orderId, BigDecimal leavesQty, boolean resting, boolean canceled, List<Trade> trades) {
+        return new MatchResult(orderId, leavesQty, resting, canceled, false, trades);
+    }
+}

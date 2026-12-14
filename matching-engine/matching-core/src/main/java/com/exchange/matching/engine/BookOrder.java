@@ -14,12 +14,23 @@ public final class BookOrder {
     private final long seq;
 
     public BookOrder(long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty, long seq) {
+        this(orderId, accountId, side, price, qty, qty, seq);
+    }
+
+    public BookOrder(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal origQty,
+            BigDecimal leavesQty,
+            long seq) {
         this.orderId = orderId;
         this.accountId = accountId;
         this.side = side;
         this.price = price;
-        this.origQty = qty;
-        this.leavesQty = qty;
+        this.origQty = origQty;
+        this.leavesQty = leavesQty;
         this.seq = seq;
     }
 

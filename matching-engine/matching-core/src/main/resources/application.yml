@@ -16,3 +16,8 @@ management:
 matching:
   writer-model: single-writer-per-symbol
   engine-enabled: true
+  stp-mode: EXPIRE_TAKER
+  durable:
+    enabled: true
+    data-dir: ./data/matching
+    snapshot-every: 10
