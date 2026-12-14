@@ -21,17 +21,19 @@
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
-| POST | `/api/v1/orders` | 限价 GTC 下单（冻结资金） | M3 |
-| DELETE | `/api/v1/orders/{id}` | 撤单并解冻 | M3 |
-| GET | `/api/v1/orders/open` | 当前委托 | M3 |
-| GET | `/api/v1/orders` | 历史委托 | M3 |
+| POST | `/api/v1/order` / `/api/v1/orders` | 限价 GTC 下单（对标 Binance order） | M3/M5 |
+| DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
+| GET | `/api/v1/openOrders` / `/orders/open` | 当前委托 | M3/M5 |
+| GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |
-| GET | `/api/v1/trades` | 成交 | Planned |
+| GET | `/api/v1/myTrades` | 账户成交（对标 Binance myTrades） | M5 |
+| GET | `/api/v1/trades` | 同 myTrades 别名 | M5 |
+| GET | `/api/v1/orders/{id}/trades` | 订单成交明细 | M5 |
 
 ## Assets / Wallet / Ledger
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
-| GET | `/api/v1/balances` | 可用/冻结余额投影 | M2 |
+| GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |
 | POST | `/api/v1/ledger/reservations/{id}/release` | 解冻 | M2 |

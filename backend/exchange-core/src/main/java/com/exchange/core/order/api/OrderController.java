@@ -6,6 +6,7 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -43,12 +44,12 @@ public class OrderController {
             @NotBlank String symbol,
             @NotBlank String side,
             @NotBlank String type,
-            String tif,
+            @JsonAlias("timeInForce") String tif,
             BigDecimal price,
             @NotNull @DecimalMin("0.00000001") BigDecimal quantity,
             @NotBlank @Size(max = 64) String clientOrderId) {}
 
-    @PostMapping("/orders")
+    @PostMapping({"/orders", "/order"})
     public ApiResponse<OrderView> place(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOrderRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
@@ -65,26 +66,31 @@ public class OrderController {
         return ApiResponse.ok(order, UUID.randomUUID().toString());
     }
 
-    @DeleteMapping("/orders/{orderId}")
+    @DeleteMapping({"/orders/{orderId}", "/order/{orderId}"})
     public ApiResponse<OrderView> cancel(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable("orderId") long orderId) {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(orderService.cancel(principal.userId(), accountId, orderId), UUID.randomUUID().toString());
     }
 
-    @GetMapping("/orders/open")
-    public ApiResponse<Map<String, Object>> openOrders(@AuthenticationPrincipal UserPrincipal principal) {
+    @GetMapping({"/orders/open", "/openOrders"})
+    public ApiResponse<List<OrderView>> openOrders(@AuthenticationPrincipal UserPrincipal principal) {
         UUID accountId = requireSpotAccount(principal.userId());
-        List<OrderView> orders = orderService.listOpen(accountId);
-        return ApiResponse.ok(Map.of("accountId", accountId, "orders", orders), UUID.randomUUID().toString());
+        return ApiResponse.ok(orderService.listOpen(accountId), UUID.randomUUID().toString());
     }
 
-    @GetMapping("/orders")
-    public ApiResponse<Map<String, Object>> history(
-            @AuthenticationPrincipal UserPrincipal principal, @RequestParam(defaultValue = "50") int limit) {
+    @GetMapping({"/orders", "/allOrders"})
+    public ApiResponse<List<OrderView>> history(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String symbol,
+            @RequestParam(defaultValue = "500") int limit) {
         UUID accountId = requireSpotAccount(principal.userId());
         List<OrderView> orders = orderService.listHistory(accountId, limit);
-        return ApiResponse.ok(Map.of("accountId", accountId, "orders", orders), UUID.randomUUID().toString());
+        if (symbol != null && !symbol.isBlank()) {
+            String sym = symbol.toUpperCase();
+            orders = orders.stream().filter(o -> sym.equals(o.symbol())).toList();
+        }
+        return ApiResponse.ok(orders, UUID.randomUUID().toString());
     }
 
     @GetMapping("/orders/{orderId}")

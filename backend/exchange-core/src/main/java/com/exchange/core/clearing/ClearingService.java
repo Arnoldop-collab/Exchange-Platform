@@ -5,7 +5,6 @@ import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -44,17 +43,17 @@ public class ClearingService {
         int takerFeeBps = ((Number) symbol.get("taker_fee_bps")).intValue();
         int makerFeeBps = ((Number) symbol.get("maker_fee_bps")).intValue();
 
-        BigDecimal quoteAmount = trade.price().multiply(trade.qty()).setScale(Math.max(quoteScale, 8), RoundingMode.HALF_UP);
+        BigDecimal quoteAmount = ClearingFees.quoteAmount(trade.price(), trade.qty(), quoteScale);
         boolean takerIsBuy = "BUY".equalsIgnoreCase(trade.takerSide());
 
         Map<String, Object> buyOrder = takerIsBuy ? taker : maker;
         Map<String, Object> sellOrder = takerIsBuy ? maker : taker;
         int buyFeeBps = takerIsBuy ? takerFeeBps : makerFeeBps;
         int sellFeeBps = takerIsBuy ? makerFeeBps : takerFeeBps;
-        BigDecimal buyFee = quoteAmount.multiply(BigDecimal.valueOf(buyFeeBps))
-                .divide(BigDecimal.valueOf(10000), Math.max(quoteScale, 8), RoundingMode.HALF_UP);
-        BigDecimal sellFee = quoteAmount.multiply(BigDecimal.valueOf(sellFeeBps))
-                .divide(BigDecimal.valueOf(10000), Math.max(quoteScale, 8), RoundingMode.HALF_UP);
+        BigDecimal buyFee = ClearingFees.feeFromNotional(quoteAmount, buyFeeBps, quoteScale);
+        BigDecimal sellFee = ClearingFees.feeFromNotional(quoteAmount, sellFeeBps, quoteScale);
+        BigDecimal makerFee = takerIsBuy ? sellFee : buyFee;
+        BigDecimal takerFee = takerIsBuy ? buyFee : sellFee;
 
         ledgerService.settleBuyFromReservation(
                 (UUID) buyOrder.get("reservation_id"),
@@ -75,15 +74,16 @@ public class ClearingService {
                 sellFee,
                 trade.tradeId());
 
-        applyFill(trade.makerOrderId(), trade.qty(), quoteAmount);
-        applyFill(trade.takerOrderId(), trade.qty(), quoteAmount);
+        applyFill(trade.makerOrderId(), trade.qty(), quoteAmount, trade.tradeId());
+        applyFill(trade.takerOrderId(), trade.qty(), quoteAmount, trade.tradeId());
 
         jdbc.update(
                 """
                 INSERT INTO trades (
                   trade_id, symbol, price, qty, maker_order_id, taker_order_id,
-                  maker_account_id, taker_account_id, taker_side, sequence_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  maker_account_id, taker_account_id, taker_side, sequence_id,
+                  maker_fee, taker_fee, fee_asset
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 trade.tradeId(),
                 trade.symbol(),
@@ -94,10 +94,13 @@ public class ClearingService {
                 trade.makerAccountId(),
                 trade.takerAccountId(),
                 trade.takerSide(),
-                trade.sequenceId());
+                trade.sequenceId(),
+                makerFee,
+                takerFee,
+                quote);
     }
 
-    private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount) {
+    private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId) {
         Map<String, Object> order = requireOrder(orderId);
         BigDecimal executed = ((BigDecimal) order.get("executed_qty")).add(qty);
         BigDecimal cumQuote = ((BigDecimal) order.get("cum_quote")).add(quoteAmount);
@@ -128,7 +131,15 @@ public class ClearingService {
                 orderId,
                 from.name(),
                 to.name(),
-                "qty=" + qty);
+                "tradeId=" + tradeId + ";qty=" + qty);
+
+        if (to == OrderStatus.FILLED) {
+            UUID reservationId = (UUID) order.get("reservation_id");
+            if (reservationId != null) {
+                // Price improvement / unused fee buffer returns to available.
+                ledgerService.release(reservationId, "order-fill-release:" + orderId);
+            }
+        }
     }
 
     private Map<String, Object> requireOrder(long orderId) {
