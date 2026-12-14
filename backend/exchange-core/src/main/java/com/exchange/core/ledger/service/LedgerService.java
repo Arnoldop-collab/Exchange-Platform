@@ -1,0 +1,492 @@
+package com.exchange.core.ledger.service;
+
+import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.BalanceView;
+import com.exchange.core.ledger.LedgerModels.EntryLine;
+import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
+import com.exchange.core.ledger.LedgerModels.PostingRequest;
+import com.exchange.core.ledger.LedgerModels.ReservationResult;
+import com.exchange.core.ledger.Money;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class LedgerService {
+
+    private final JdbcTemplate jdbc;
+
+    public LedgerService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<BalanceView> listBalances(UUID accountId) {
+        return jdbc.query(
+                """
+                SELECT asset_code, available, frozen
+                FROM account_balances
+                WHERE account_id = ?
+                ORDER BY asset_code
+                """,
+                (rs, rowNum) -> new BalanceView(
+                        rs.getString("asset_code"),
+                        rs.getBigDecimal("available"),
+                        rs.getBigDecimal("frozen")),
+                accountId);
+    }
+
+    @Transactional
+    public LedgerTxResult simulateDeposit(UUID accountId, String assetCode, BigDecimal amount, String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        int scale = assetScale(assetCode);
+        BigDecimal qty = positive(amount, scale);
+
+        UUID userAvailable = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", assetCode);
+        UUID hotWallet = systemLedgerAccount("HOT_WALLET_SIM", assetCode);
+
+        // Deposit: Dr HOT_WALLET_SIM / Cr USER_AVAILABLE
+        LedgerTxResult tx = post(new PostingRequest(
+                "DEPOSIT_SIM",
+                accountId + ":" + assetCode,
+                idempotencyKey,
+                "simulate deposit",
+                List.of(
+                        new EntryLine(hotWallet, assetCode, qty, BigDecimal.ZERO),
+                        new EntryLine(userAvailable, assetCode, BigDecimal.ZERO, qty))));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(accountId, assetCode, qty, BigDecimal.ZERO);
+        }
+        return tx;
+    }
+
+    @Transactional
+    public ReservationResult reserve(
+            UUID accountId, String assetCode, BigDecimal amount, String bizType, String bizId, String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        int scale = assetScale(assetCode);
+        BigDecimal qty = positive(amount, scale);
+
+        UUID existing = jdbc.query(
+                "SELECT id FROM balance_reservations WHERE idempotency_key = ?",
+                rs -> rs.next() ? (UUID) rs.getObject("id") : null,
+                idempotencyKey);
+        if (existing != null) {
+            Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT asset_code, amount FROM balance_reservations WHERE id = ?", existing);
+            return new ReservationResult(
+                    existing, (String) row.get("asset_code"), (BigDecimal) row.get("amount"), true);
+        }
+
+        BigDecimal available = currentAvailable(accountId, assetCode);
+        if (available.compareTo(qty) < 0) {
+            throw new BusinessException("INSUFFICIENT_BALANCE", "Insufficient available balance", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID userAvailable = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", assetCode);
+        UUID userFrozen = ensureUserLedgerAccount(accountId, "USER_FROZEN", assetCode);
+
+        post(new PostingRequest(
+                "RESERVE",
+                bizId,
+                "ledger:reserve:" + idempotencyKey,
+                "reserve funds",
+                List.of(
+                        new EntryLine(userAvailable, assetCode, qty, BigDecimal.ZERO),
+                        new EntryLine(userFrozen, assetCode, BigDecimal.ZERO, qty))));
+
+        upsertBalanceDelta(accountId, assetCode, qty.negate(), qty);
+
+        UUID reservationId = UUID.randomUUID();
+        try {
+            jdbc.update(
+                    """
+                    INSERT INTO balance_reservations
+                      (id, account_id, asset_code, amount, remaining, status, biz_type, biz_id, idempotency_key)
+                    VALUES (?, ?, ?, ?, ?, 'OPEN', ?, ?, ?)
+                    """,
+                    reservationId,
+                    accountId,
+                    assetCode,
+                    qty,
+                    qty,
+                    bizType,
+                    bizId,
+                    idempotencyKey);
+        } catch (DuplicateKeyException ex) {
+            UUID id = jdbc.queryForObject(
+                    "SELECT id FROM balance_reservations WHERE idempotency_key = ?", UUID.class, idempotencyKey);
+            Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT asset_code, amount FROM balance_reservations WHERE id = ?", id);
+            return new ReservationResult(id, (String) row.get("asset_code"), (BigDecimal) row.get("amount"), true);
+        }
+        return new ReservationResult(reservationId, assetCode, qty, false);
+    }
+
+    @Transactional
+    public LedgerTxResult release(UUID reservationId, String idempotencyKey) {
+        Map<String, Object> reservation = jdbc.query(
+                """
+                SELECT id, account_id, asset_code, remaining, status
+                FROM balance_reservations WHERE id = ?
+                FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return Map.of(
+                            "id", rs.getObject("id"),
+                            "account_id", rs.getObject("account_id"),
+                            "asset_code", rs.getString("asset_code"),
+                            "remaining", rs.getBigDecimal("remaining"),
+                            "status", rs.getString("status"));
+                },
+                reservationId);
+        if (reservation == null) {
+            throw new BusinessException("RESERVATION_NOT_FOUND", "Reservation not found", HttpStatus.NOT_FOUND);
+        }
+        if ("CLOSED".equals(reservation.get("status"))) {
+            UUID existingTx = findTxIdByIdempotency(idempotencyKey);
+            if (existingTx != null) {
+                return new LedgerTxResult(existingTx, idempotencyKey, true);
+            }
+            return new LedgerTxResult(null, idempotencyKey, true);
+        }
+
+        UUID accountId = (UUID) reservation.get("account_id");
+        String assetCode = (String) reservation.get("asset_code");
+        BigDecimal remaining = (BigDecimal) reservation.get("remaining");
+        if (remaining.signum() <= 0) {
+            jdbc.update(
+                    "UPDATE balance_reservations SET status='CLOSED', remaining=0, updated_at=NOW() WHERE id=?",
+                    reservationId);
+            return new LedgerTxResult(null, idempotencyKey, true);
+        }
+
+        UUID userAvailable = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", assetCode);
+        UUID userFrozen = ensureUserLedgerAccount(accountId, "USER_FROZEN", assetCode);
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "RELEASE",
+                reservationId.toString(),
+                idempotencyKey,
+                "release reservation",
+                List.of(
+                        new EntryLine(userFrozen, assetCode, remaining, BigDecimal.ZERO),
+                        new EntryLine(userAvailable, assetCode, BigDecimal.ZERO, remaining))));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(accountId, assetCode, remaining, remaining.negate());
+            jdbc.update(
+                    "UPDATE balance_reservations SET status='CLOSED', remaining=0, updated_at=NOW() WHERE id=?",
+                    reservationId);
+        }
+        return tx;
+    }
+
+    /**
+     * Simplified spot settle for a BUY: consume reserved quote, credit base to buyer available.
+     * Seller path will be expanded with OMS; M2 proves posting + projection invariants.
+     */
+    @Transactional
+    public LedgerTxResult settleBuyFromReservation(
+            UUID reservationId,
+            UUID buyerAccountId,
+            String baseAsset,
+            String quoteAsset,
+            BigDecimal baseQty,
+            BigDecimal quoteCost,
+            BigDecimal feeQuote,
+            String tradeId) {
+        String idempotencyKey = "settle:trade:" + tradeId;
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        Map<String, Object> reservation = jdbc.query(
+                """
+                SELECT account_id, asset_code, remaining, status
+                FROM balance_reservations WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return Map.of(
+                            "account_id", rs.getObject("account_id"),
+                            "asset_code", rs.getString("asset_code"),
+                            "remaining", rs.getBigDecimal("remaining"),
+                            "status", rs.getString("status"));
+                },
+                reservationId);
+        if (reservation == null) {
+            throw new BusinessException("RESERVATION_NOT_FOUND", "Reservation not found", HttpStatus.NOT_FOUND);
+        }
+        if (!buyerAccountId.equals(reservation.get("account_id"))) {
+            throw new BusinessException("RESERVATION_ACCOUNT_MISMATCH", "Reservation account mismatch", HttpStatus.BAD_REQUEST);
+        }
+        if (!quoteAsset.equals(reservation.get("asset_code"))) {
+            throw new BusinessException("RESERVATION_ASSET_MISMATCH", "Reservation asset mismatch", HttpStatus.BAD_REQUEST);
+        }
+        if ("CLOSED".equals(reservation.get("status"))) {
+            throw new BusinessException("RESERVATION_CLOSED", "Reservation already closed", HttpStatus.CONFLICT);
+        }
+
+        int quoteScale = assetScale(quoteAsset);
+        int baseScale = assetScale(baseAsset);
+        BigDecimal base = positive(baseQty, baseScale);
+        BigDecimal quote = positive(quoteCost, quoteScale);
+        BigDecimal fee = feeQuote == null ? BigDecimal.ZERO.setScale(quoteScale) : Money.normalize(feeQuote, quoteScale);
+        if (fee.signum() < 0) {
+            throw new BusinessException("INVALID_FEE", "Fee cannot be negative", HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal totalQuote = quote.add(fee);
+        BigDecimal remaining = (BigDecimal) reservation.get("remaining");
+        if (remaining.compareTo(totalQuote) < 0) {
+            throw new BusinessException("RESERVATION_INSUFFICIENT", "Reservation remaining insufficient", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID buyerAvailableQuote = ensureUserLedgerAccount(buyerAccountId, "USER_AVAILABLE", quoteAsset);
+        UUID buyerFrozenQuote = ensureUserLedgerAccount(buyerAccountId, "USER_FROZEN", quoteAsset);
+        UUID buyerAvailableBase = ensureUserLedgerAccount(buyerAccountId, "USER_AVAILABLE", baseAsset);
+        UUID hotWalletBase = systemLedgerAccount("HOT_WALLET_SIM", baseAsset);
+        UUID feeRevenue = systemLedgerAccount("FEE_REVENUE", quoteAsset);
+
+        // 1) Unfreeze quote used (frozen -> available) then pay quote+fee from available conceptually via frozen drain:
+        //    Dr USER_FROZEN quote (totalQuote)
+        //    Cr HOT_WALLET_SIM base? No - for sim inventory we credit base from hot wallet:
+        // Simplified clearing inventory model:
+        //    Dr USER_FROZEN(quote) totalQuote
+        //    Cr FEE_REVENUE(quote) fee (if fee>0)
+        //    Cr HOT_WALLET_SIM(quote) quote   (exchange receives quote)
+        //    Dr HOT_WALLET_SIM(base) base
+        //    Cr USER_AVAILABLE(base) base
+        java.util.ArrayList<EntryLine> lines = new java.util.ArrayList<>();
+        lines.add(new EntryLine(buyerFrozenQuote, quoteAsset, totalQuote, BigDecimal.ZERO));
+        if (fee.signum() > 0) {
+            lines.add(new EntryLine(feeRevenue, quoteAsset, BigDecimal.ZERO, fee));
+        }
+        lines.add(new EntryLine(systemLedgerAccount("HOT_WALLET_SIM", quoteAsset), quoteAsset, BigDecimal.ZERO, quote));
+        lines.add(new EntryLine(hotWalletBase, baseAsset, base, BigDecimal.ZERO));
+        lines.add(new EntryLine(buyerAvailableBase, baseAsset, BigDecimal.ZERO, base));
+        // buyerAvailableQuote reserved for future residual unfreeze postings
+        if (buyerAvailableQuote.equals(buyerFrozenQuote)) {
+            throw new IllegalStateException("available/frozen ledger accounts must differ");
+        }
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "SETTLE_BUY", tradeId, idempotencyKey, "settle buy from reservation", lines));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(buyerAccountId, quoteAsset, BigDecimal.ZERO, totalQuote.negate());
+            upsertBalanceDelta(buyerAccountId, baseAsset, base, BigDecimal.ZERO);
+            BigDecimal newRemaining = remaining.subtract(totalQuote);
+            if (newRemaining.signum() == 0) {
+                jdbc.update(
+                        "UPDATE balance_reservations SET remaining=0, status='CLOSED', updated_at=NOW() WHERE id=?",
+                        reservationId);
+            } else {
+                jdbc.update(
+                        "UPDATE balance_reservations SET remaining=?, updated_at=NOW() WHERE id=?",
+                        newRemaining,
+                        reservationId);
+            }
+        }
+        return tx;
+    }
+
+    @Transactional
+    public LedgerTxResult post(PostingRequest request) {
+        UUID existing = findTxIdByIdempotency(request.idempotencyKey());
+        if (existing != null) {
+            return new LedgerTxResult(existing, request.idempotencyKey(), true);
+        }
+        if (request.entries() == null || request.entries().size() < 2) {
+            throw new BusinessException("INVALID_POSTING", "At least two ledger entries required", HttpStatus.BAD_REQUEST);
+        }
+
+        BigDecimal debitSum = BigDecimal.ZERO;
+        BigDecimal creditSum = BigDecimal.ZERO;
+        for (EntryLine line : request.entries()) {
+            if (line.debit().signum() < 0 || line.credit().signum() < 0) {
+                throw new BusinessException("INVALID_ENTRY", "Debit/credit cannot be negative", HttpStatus.BAD_REQUEST);
+            }
+            if (line.debit().signum() > 0 && line.credit().signum() > 0) {
+                throw new BusinessException("INVALID_ENTRY", "Entry cannot have both debit and credit", HttpStatus.BAD_REQUEST);
+            }
+            if (line.debit().signum() == 0 && line.credit().signum() == 0) {
+                throw new BusinessException("INVALID_ENTRY", "Entry amount required", HttpStatus.BAD_REQUEST);
+            }
+            debitSum = debitSum.add(line.debit());
+            creditSum = creditSum.add(line.credit());
+        }
+        if (debitSum.compareTo(creditSum) != 0) {
+            throw new BusinessException("UNBALANCED_ENTRY", "Ledger transaction is not balanced", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID txId = UUID.randomUUID();
+        try {
+            jdbc.update(
+                    """
+                    INSERT INTO ledger_transactions (id, biz_type, biz_id, idempotency_key, memo)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    txId,
+                    request.bizType(),
+                    request.bizId(),
+                    request.idempotencyKey(),
+                    request.memo());
+        } catch (DuplicateKeyException ex) {
+            UUID id = findTxIdByIdempotency(request.idempotencyKey());
+            return new LedgerTxResult(id, request.idempotencyKey(), true);
+        }
+
+        for (EntryLine line : request.entries()) {
+            jdbc.update(
+                    """
+                    INSERT INTO ledger_entries (tx_id, ledger_account_id, asset_code, debit, credit)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    txId,
+                    line.ledgerAccountId(),
+                    line.assetCode(),
+                    line.debit(),
+                    line.credit());
+        }
+        return new LedgerTxResult(txId, request.idempotencyKey(), false);
+    }
+
+    public boolean isTransactionBalanced(UUID txId) {
+        Map<String, Object> sums = jdbc.queryForMap(
+                "SELECT COALESCE(SUM(debit),0) AS d, COALESCE(SUM(credit),0) AS c FROM ledger_entries WHERE tx_id = ?",
+                txId);
+        BigDecimal d = (BigDecimal) sums.get("d");
+        BigDecimal c = (BigDecimal) sums.get("c");
+        return d.compareTo(c) == 0;
+    }
+
+    private void assertAccountLocalSpot(UUID accountId) {
+        Integer ok = jdbc.query(
+                "SELECT 1 FROM accounts WHERE id=? AND account_type='SPOT' AND mode='LOCAL' AND status='ACTIVE'",
+                rs -> rs.next() ? 1 : null,
+                accountId);
+        if (ok == null) {
+            throw new BusinessException("ACCOUNT_INVALID", "Active LOCAL SPOT account required", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private int assetScale(String assetCode) {
+        Integer scale = jdbc.query(
+                "SELECT precision_scale FROM assets WHERE code=? AND status='ENABLED'",
+                rs -> rs.next() ? rs.getInt(1) : null,
+                assetCode);
+        if (scale == null) {
+            throw new BusinessException("ASSET_INVALID", "Asset not enabled: " + assetCode, HttpStatus.BAD_REQUEST);
+        }
+        return scale;
+    }
+
+    private BigDecimal currentAvailable(UUID accountId, String assetCode) {
+        BigDecimal available = jdbc.query(
+                "SELECT available FROM account_balances WHERE account_id=? AND asset_code=?",
+                rs -> rs.next() ? rs.getBigDecimal(1) : null,
+                accountId,
+                assetCode);
+        return available == null ? BigDecimal.ZERO : available;
+    }
+
+    private void upsertBalanceDelta(UUID accountId, String assetCode, BigDecimal availableDelta, BigDecimal frozenDelta) {
+        int updated = jdbc.update(
+                """
+                UPDATE account_balances
+                SET available = available + ?, frozen = frozen + ?, updated_at = NOW()
+                WHERE account_id = ? AND asset_code = ?
+                """,
+                availableDelta,
+                frozenDelta,
+                accountId,
+                assetCode);
+        if (updated == 0) {
+            jdbc.update(
+                    """
+                    INSERT INTO account_balances (account_id, asset_code, available, frozen)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    accountId,
+                    assetCode,
+                    availableDelta,
+                    frozenDelta);
+        }
+        Map<String, Object> bal = jdbc.queryForMap(
+                "SELECT available, frozen FROM account_balances WHERE account_id=? AND asset_code=?",
+                accountId,
+                assetCode);
+        BigDecimal available = (BigDecimal) bal.get("available");
+        BigDecimal frozen = (BigDecimal) bal.get("frozen");
+        if (available.signum() < 0 || frozen.signum() < 0) {
+            throw new BusinessException("BALANCE_NEGATIVE", "Balance would become negative", HttpStatus.CONFLICT);
+        }
+    }
+
+    private UUID ensureUserLedgerAccount(UUID ownerAccountId, String accountClass, String assetCode) {
+        String code = "USER:" + accountClass + ":" + ownerAccountId + ":" + assetCode + ":LOCAL";
+        UUID existing = jdbc.query(
+                "SELECT id FROM ledger_accounts WHERE account_code = ?",
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                code);
+        if (existing != null) {
+            return existing;
+        }
+        UUID id = UUID.randomUUID();
+        try {
+            jdbc.update(
+                    """
+                    INSERT INTO ledger_accounts (id, account_code, owner_account_id, account_class, asset_code, mode)
+                    VALUES (?, ?, ?, ?, ?, 'LOCAL')
+                    """,
+                    id,
+                    code,
+                    ownerAccountId,
+                    accountClass,
+                    assetCode);
+            return id;
+        } catch (DuplicateKeyException ex) {
+            return jdbc.queryForObject("SELECT id FROM ledger_accounts WHERE account_code = ?", UUID.class, code);
+        }
+    }
+
+    private UUID systemLedgerAccount(String accountClass, String assetCode) {
+        String code = "SYS:" + accountClass + ":" + assetCode + ":LOCAL";
+        UUID id = jdbc.query(
+                "SELECT id FROM ledger_accounts WHERE account_code = ?",
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                code);
+        if (id == null) {
+            throw new BusinessException("SYSTEM_ACCOUNT_MISSING", "Missing system ledger account: " + code, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        return id;
+    }
+
+    private UUID findTxIdByIdempotency(String idempotencyKey) {
+        return jdbc.query(
+                "SELECT id FROM ledger_transactions WHERE idempotency_key = ?",
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                idempotencyKey);
+    }
+
+    private BigDecimal positive(BigDecimal amount, int scale) {
+        try {
+            return Money.requirePositive(amount, scale);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("INVALID_AMOUNT", ex.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+}

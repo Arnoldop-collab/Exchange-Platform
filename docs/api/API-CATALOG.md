@@ -26,11 +26,14 @@
 | GET | `/api/v1/orders` | 历史 | Planned |
 | GET | `/api/v1/trades` | 成交 | Planned |
 
-## Assets / Wallet
+## Assets / Wallet / Ledger
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
-| GET | `/api/v1/balances` | 余额 | Planned |
-| POST | `/api/v1/deposits/simulate` | 模拟充值 | Planned |
+| GET | `/api/v1/balances` | 可用/冻结余额投影 | M2 |
+| POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
+| POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |
+| POST | `/api/v1/ledger/reservations/{id}/release` | 解冻 | M2 |
+| POST | `/api/v1/ledger/settle/buy` | 买单结算（验证借贷平衡） | M2 |
 | POST | `/api/v1/withdrawals/simulate` | 模拟提现 | Planned |
 
 ## Market
