@@ -1,0 +1,21 @@
+﻿---
+description: Exchange Platform project overview and AI operating rules
+globs:
+alwaysApply: true
+---
+# Exchange Platform Overview
+
+You are working on a Binance-inspired digital asset exchange research platform at `D:\Exchange-Platform`.
+
+## Modes
+- LOCAL: local matching + ledger
+- TESTNET: Binance Spot Testnet adapter only
+- MARKET_DATA: public market data research
+
+Never mix orders, balances, or trades across modes.
+
+## Phase discipline
+- Analyze existing code/docs before changing.
+- Do not implement full trading in M0 leftovers without explicit request.
+- One clear business task per change set.
+- Do not claim tests passed unless executed.

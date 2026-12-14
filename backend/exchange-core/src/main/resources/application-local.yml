@@ -1,0 +1,8 @@
+exchange:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:exchange}
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:16379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}

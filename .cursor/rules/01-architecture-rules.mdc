@@ -1,0 +1,12 @@
+﻿---
+description: Architecture boundaries for modular monolith and matching engine
+globs:
+alwaysApply: true
+---
+# Architecture Rules
+
+- exchange-core is a modular monolith; do not create new microservices without ADR.
+- Modules must not access another module's Repository/Mapper directly.
+- Communicate via application services and domain events.
+- matching-engine is a separate process; no direct DB balance mutation from matcher.
+- binance-adapter is external connectivity only, not the local matcher.

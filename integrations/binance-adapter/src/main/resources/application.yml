@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: binance-adapter
+server:
+  port: 18093
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+binance:
+  testnet:
+    enabled: false
+    # API key/secret MUST be provided via environment variables, never committed:
+    # BINANCE_TESTNET_API_KEY / BINANCE_TESTNET_API_SECRET

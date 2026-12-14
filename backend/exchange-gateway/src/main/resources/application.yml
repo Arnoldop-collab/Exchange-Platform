@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: exchange-gateway
+  profiles:
+    active: local
+
+server:
+  # 18090 avoids conflict with other local stacks commonly bound to 8080
+  port: 18090
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-}]"

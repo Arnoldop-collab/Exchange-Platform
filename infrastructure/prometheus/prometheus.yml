@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: exchange-apps
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - host.docker.internal:18090
+          - host.docker.internal:18091
+          - host.docker.internal:18092
+          - host.docker.internal:18093
+        labels:
+          env: local

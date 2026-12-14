@@ -1,0 +1,11 @@
+﻿---
+description: Security baseline for keys and admin actions
+globs:
+alwaysApply: true
+---
+# Security
+
+- Never commit API keys, private keys, or mnemonics.
+- Never log secrets.
+- Real withdraw / mainnet signing disabled by default.
+- Admin/fund actions must be authorized and audited.

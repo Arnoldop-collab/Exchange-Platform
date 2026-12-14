@@ -1,0 +1,13 @@
+﻿---
+description: React frontend standards
+globs:
+  - frontend/**/*
+alwaysApply: false
+---
+# Frontend
+
+- React + TypeScript + Vite.
+- User-visible strings via i18n (en-US, zh-CN, zh-TW).
+- TanStack Query for server state; Zustand for UI state.
+- Do not fake successful trades with static mock data.
+- Do not copy proprietary Binance brand assets.

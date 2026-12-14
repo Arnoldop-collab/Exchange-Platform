@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: exchange-core
+  profiles:
+    active: local
+
+server:
+  port: 18091
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+exchange:
+  financial:
+    allow-float: false
+  features:
+    real-withdraw: false
+    mainnet-signing: false

@@ -1,0 +1,48 @@
+# API 目录（初稿）
+
+> M0 仅健康检查实现；下列为规划接口，未实现不标记为已完成。
+
+## 系统
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| GET | `/actuator/health` | 健康检查 | M0 |
+| GET | `/v3/api-docs` | OpenAPI | M0 |
+
+## Auth
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| POST | `/api/v1/auth/register` | 注册 | Planned |
+| POST | `/api/v1/auth/login` | 登录 | Planned |
+| POST | `/api/v1/auth/refresh` | 刷新 | Planned |
+| POST | `/api/v1/auth/logout` | 登出 | Planned |
+
+## Spot / Orders
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| POST | `/api/v1/orders` | 下单 | Planned |
+| DELETE | `/api/v1/orders/{id}` | 撤单 | Planned |
+| GET | `/api/v1/orders/open` | 当前委托 | Planned |
+| GET | `/api/v1/orders` | 历史 | Planned |
+| GET | `/api/v1/trades` | 成交 | Planned |
+
+## Assets / Wallet
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| GET | `/api/v1/balances` | 余额 | Planned |
+| POST | `/api/v1/deposits/simulate` | 模拟充值 | Planned |
+| POST | `/api/v1/withdrawals/simulate` | 模拟提现 | Planned |
+
+## Market
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| GET | `/api/v1/markets` | 交易对 | Planned |
+| GET | `/api/v1/ticker/{symbol}` | Ticker | Planned |
+| GET | `/api/v1/depth/{symbol}` | 深度 | Planned |
+| GET | `/api/v1/klines` | K线 | Planned |
+| WS | `/ws/v1/market` | 行情订阅 | Planned |
+
+## Admin
+| Method | Path | 说明 | 状态 |
+|--------|------|------|------|
+| GET | `/api/v1/admin/users` | 用户 | Planned |
+| PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

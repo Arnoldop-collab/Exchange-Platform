@@ -1,0 +1,4 @@
+# Local overrides — no secrets in repo
+exchange:
+  mode:
+    default: LOCAL

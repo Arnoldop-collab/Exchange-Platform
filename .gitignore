@@ -1,0 +1,42 @@
+# Env & secrets
+.env
+.env.local
+*.pem
+*.key
+**/secrets/
+**/keystore/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Java / Maven
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+
+# Node
+**/node_modules/
+**/dist/
+**/.vite/
+*.log
+npm-debug.log*
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Test / coverage
+coverage/
+**/test-output/
+
+# Local run logs
+scripts/*.log
+scripts/*.err.log
+
+# Cursor local (keep rules, ignore caches if any)
+.cursor/sessions/

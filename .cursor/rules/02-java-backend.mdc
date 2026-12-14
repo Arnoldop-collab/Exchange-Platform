@@ -1,0 +1,15 @@
+﻿---
+description: Java / Spring backend standards
+globs:
+  - backend/**/*
+  - matching-engine/**/*
+  - integrations/**/*
+alwaysApply: false
+---
+# Java Backend
+
+- Java 21, Spring Boot 3.3.x, Maven.
+- BigDecimal only for money/qty/price. Never float/double for funds.
+- Prefer explicit validation and stable error codes.
+- All public APIs need request/response shapes.
+- Database changes require migration scripts.

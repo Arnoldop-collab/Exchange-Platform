@@ -1,0 +1,14 @@
+﻿---
+description: Database and migration rules
+globs:
+  - **/resources/db/**/*
+  - infrastructure/postgres/**/*
+  - docs/database/**/*
+alwaysApply: false
+---
+# Database
+
+- PostgreSQL is system of record for ledger.
+- Use NUMERIC for monetary values.
+- Migrations must be repeatable and reviewed.
+- Include mode/source isolation for LOCAL vs TESTNET data.

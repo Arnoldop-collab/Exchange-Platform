@@ -1,0 +1,14 @@
+﻿---
+description: Financial safety invariants
+globs:
+alwaysApply: true
+---
+# Financial Safety
+
+- Redis is NOT the authority for balances.
+- Kafka delivery is NOT a money transaction.
+- Ledger history is append-only; corrections via reversing entries.
+- Fund operations require idempotency keys.
+- Do not settle unverified trade events.
+- No duplicate trade settlement.
+- executedQty must never exceed origQty.

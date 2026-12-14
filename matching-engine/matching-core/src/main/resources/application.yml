@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: matching-core
+  profiles:
+    active: local
+
+server:
+  # 18092 avoids conflict with other local stacks commonly bound to 8082
+  port: 18092
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+matching:
+  writer-model: single-writer-per-symbol
+  engine-enabled: false

@@ -1,0 +1,11 @@
+﻿---
+description: Documentation expectations
+globs:
+  - docs/**/*
+alwaysApply: false
+---
+# Documentation
+
+- Significant architecture changes need ADR.
+- Update API catalog when endpoints change.
+- Keep OPEN QUESTIONS visible; do not silently promote assumptions to facts.
