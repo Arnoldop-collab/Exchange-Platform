@@ -1,5 +1,11 @@
 # Exchange Platform 文档索引
 
+## 生产级入口（优先阅读）
+
+- [**Production Architecture Blueprint**](architecture/PRODUCTION-ARCHITECTURE-BLUEPRINT.md) — 五问评审与质量维度  
+- [**PROJECT-STATUS**](../PROJECT-STATUS.md) — 功能 vs 生产门禁  
+- [ARCH-020 生产准入](architecture/ARCH-020-production-readiness.md)
+
 ## 产品
 
 - [PRD-001 平台总览](product/PRD-001-platform-overview.md)
@@ -13,7 +19,7 @@
 - [PRD-009 管理后台](product/PRD-009-admin.md)
 - [产品业务地图](product/PRODUCT-MAP.md)
 
-## 架构
+## 架构（基础）
 
 - [ARCH-001 系统总览](architecture/ARCH-001-system-overview.md)
 - [ARCH-002 领域边界](architecture/ARCH-002-domain-boundaries.md)
@@ -24,6 +30,21 @@
 - [ARCH-007 部署](architecture/ARCH-007-deployment.md)
 - [ARCH-008 灾备](architecture/ARCH-008-disaster-recovery.md)
 - [ARCH-009 交易核心协议](architecture/ARCH-009-trading-core-protocol.md)
+
+## 架构（生产级专题）
+
+- [ARCH-009 金融不变量](architecture/ARCH-009-financial-invariants.md)
+- [ARCH-010 订单状态机](architecture/ARCH-010-order-state-machine.md)
+- [ARCH-011 成交清算](architecture/ARCH-011-trade-settlement.md)
+- [ARCH-012 幂等与事件投递](architecture/ARCH-012-idempotency-and-event-delivery.md)
+- [ARCH-013 撮合恢复与重放](architecture/ARCH-013-matching-recovery-and-replay.md)
+- [ARCH-014 钱包与密钥](architecture/ARCH-014-wallet-and-key-management.md)
+- [ARCH-015 盘前风控](architecture/ARCH-015-pre-trade-risk-control.md)
+- [ARCH-016 安全威胁模型](architecture/ARCH-016-security-threat-model.md)
+- [ARCH-017 高可用与灾备](architecture/ARCH-017-high-availability-and-disaster-recovery.md)
+- [ARCH-018 可观测性与 SLO](architecture/ARCH-018-observability-and-slo.md)
+- [ARCH-019 性能基准](architecture/ARCH-019-performance-benchmarking.md)
+- [ARCH-020 生产准入](architecture/ARCH-020-production-readiness.md)
 
 ## ADR
 
@@ -36,7 +57,10 @@
 - [开发计划](development/DEVELOPMENT-PLAN.md)
 - [测试策略](development/TEST-STRATEGY.md)
 - [编码规范](development/CODING-STANDARDS.md)
-- [**M0 验收报告**](development/M0-ACCEPTANCE.md)
-- [**M1 验收报告**](development/M1-ACCEPTANCE.md)
-- [**M2 验收报告**](development/M2-ACCEPTANCE.md)
-- [**M3 验收报告**](development/M3-ACCEPTANCE.md)
+- [M0–M5 验收](development/)（M0_ACCEPTANCE … M5-ACCEPTANCE）
+
+## 参考基准（外部）
+
+- [Binance Spot API docs](https://github.com/binance/binance-spot-api-docs)
+- [OWASP ASVS](https://asvs.owasp.org/)
+- [CMTA Digital Assets Custody Standard](https://cmta.ch/standards/digital-assets-custody-standard)

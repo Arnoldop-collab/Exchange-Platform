@@ -1,18 +1,66 @@
-# PROJECT STATUS
+# PROJECT-STATUS
 
-| Field | Value |
-|-------|-------|
-| Phase | **M3 OMS — 已验证** |
-| Updated | 2026-12-14 |
-| Path | `D:\Exchange-Platform` |
+| 属性 | 值 |
+|------|-----|
+| 更新 | 2026-12-15 |
+| 定位 | Production-Grade Digital Asset Exchange |
+| 总状态 | **功能垂直切片 + P0 部分关闭；未达生产准入** |
 
-## Completed
+---
 
-- M0 架构与骨架
-- M1 认证 / 账户
-- M2 复式账本
-- M3 OMS：限价单下单撤单、状态机、clientOrderId 幂等、资金冻结解冻
+## 1. 定位声明
 
-## Next
+- 对标币安**公开** Spot 产品行为与行业工程实践  
+- **不**声称复刻币安内部架构或同等生产性能  
+- **不**具备真实资金托管上线资格，直至 ARCH-020 与独立安全评审通过  
 
-M4：独立撮合引擎（订单簿 + 成交事件 → Clearing）
+权威蓝图：[docs/architecture/PRODUCTION-ARCHITECTURE-BLUEPRINT.md](docs/architecture/PRODUCTION-ARCHITECTURE-BLUEPRINT.md)
+
+---
+
+## 2. 里程碑状态
+
+| 阶段 | 内容 | 功能切片 | 生产门禁 |
+|------|------|----------|----------|
+| M0 | 架构/骨架/Compose | 完成 | 蓝图/ARCH-009～020 已落盘，待人工评审 |
+| M1 | 身份/JWT/账户 | 完成 | 缺 MFA/API Key |
+| M2 | 复式账本/冻结 | 完成 | 缺定时对账调度/冲正工具 |
+| M3 | OMS LIMIT GTC | 完成 | 缺完整过滤器/IOC/FOK |
+| M4 | 撮合+清算打通 | 完成 | journal/replay **已落地（M4.1）** |
+| M5 | 清算补强/myTrades | 完成 | 对账 API **已落地（M5.1）**；缺定时告警 |
+| M4.1/M5.1 | P0 债务冲刺 | 完成验收 | 见 `docs/development/M4.1-ACCEPTANCE.md` |
+| M6 | 行情/WS | 未开始 | — |
+| M7+ | 前端/钱包/合约/K8s | 未开始 | — |
+
+---
+
+## 3. 生产级债务（优先序）
+
+1. ~~撮合 journal + snapshot + 重放~~ → **已关闭（文件级 LOCAL）**；缺 fsync/多活  
+2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
+3. **P0** Outbox/事件幂等消费路径（ARCH-012）  
+4. **P1** 盘前过滤器全集与风控模块（ARCH-015）  
+5. **P1** 安全：MFA、API Key HMAC、管理审计（ARCH-016）  
+6. **P1** 行情独立链路（PRD-006 / M6）  
+7. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+8. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+
+---
+
+## 4. 五问评审状态
+
+| 问题 | 文档答案 | 实现进展 | 人工评审 |
+|------|----------|----------|----------|
+| 账务模型可靠？ | 有 | 对账 API 可跑 | 待确认 |
+| 订单撮合协议完整？ | 有 | LIMIT GTC + STP | 待确认 |
+| 撮合可恢复？ | 有 | journal/snapshot 单测+E2E | 待确认 |
+| 防资金不一致？ | 有 | 同库清算；缺 Outbox | 待确认 |
+| 钱包密钥够用？ | 有 | 仅模拟 | 待确认 |
+
+---
+
+## 5. 下一步建议
+
+1. 人工评审 Blueprint  
+2. **Outbox（ARCH-012）** 或 **M6 行情**（按产品优先级）  
+3. 真实资金相关开发保持关闭  

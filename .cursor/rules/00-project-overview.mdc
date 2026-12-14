@@ -5,10 +5,13 @@ alwaysApply: true
 ---
 # Exchange Platform Overview
 
-You are working on a Binance-inspired digital asset exchange research platform at `D:\Exchange-Platform`.
+You are working on **Exchange-Platform — Production-Grade Digital Asset Exchange** at `D:\Exchange-Platform`.
+
+Positioning: production-oriented engineering quality (correctness, safety, HA, security, observability).  
+Not a toy UI clone. Not a claim of Binance-equivalent production capacity.
 
 ## Modes
-- LOCAL: local matching + ledger
+- LOCAL: local matching + ledger + simulated funds
 - TESTNET: Binance Spot Testnet adapter only
 - MARKET_DATA: public market data research
 
@@ -16,6 +19,7 @@ Never mix orders, balances, or trades across modes.
 
 ## Phase discipline
 - Analyze existing code/docs before changing.
-- Do not implement full trading in M0 leftovers without explicit request.
+- Prefer repay production debt (replay, reconciliation, outbox, security) over feature sprawl when status is red.
 - One clear business task per change set.
 - Do not claim tests passed unless executed.
+- Do not claim production-ready without ARCH-020 gates.

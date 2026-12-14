@@ -12,3 +12,7 @@ alwaysApply: true
 - Do not settle unverified trade events.
 - No duplicate trade settlement.
 - executedQty must never exceed origQty.
+- Double-entry: every successful ledger_tx must balance.
+- FILLED/cancel must not leave stranded reservations when remaining > 0.
+- Reconciliation gaps are P0; do not ship “balance update only” paths.
+- See `docs/architecture/ARCH-009-financial-invariants.md`.

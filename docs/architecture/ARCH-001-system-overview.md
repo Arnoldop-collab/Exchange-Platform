@@ -3,18 +3,19 @@
 | 属性 | 值 |
 |------|-----|
 | 文档编号 | ARCH-001 |
-| 版本 | 0.1.0 |
+| 版本 | 0.2.0 |
 | 状态 | Draft · 待审核 |
+| 升级 | 生产级蓝图见 [PRODUCTION-ARCHITECTURE-BLUEPRINT](PRODUCTION-ARCHITECTURE-BLUEPRINT.md) |
 
 ---
 
 ## 1. 设计背景
 
-Greenfield 建设 Binance-inspired 数字资产交易研究平台。第一版采用**模块化单体 + 独立撮合进程 + 事件驱动**，避免过早微服务化。
+建设 **Production-Grade Digital Asset Exchange**：对标公开可验证的币安产品行为与行业工程标准。第一版采用**模块化单体 + 独立撮合进程 + 事件驱动**，避免过早微服务化。不声称复刻币安内部实现或同等生产性能。
 
 ## 2. 业务目标
 
-本地可演示：注册 → 模拟资金 → 下单 → 冻结 → 撮合 → 清算 → 账本 → 行情推送；并预留 Testnet Adapter 与公开行情模式。
+本地可验证：注册 → 模拟资金 → 下单 → 冻结 → 撮合 → 清算 → 账本 → 行情推送；并预留 Testnet Adapter 与公开行情模式。功能演示通过不等于生产准入（ARCH-020）。
 
 ## 3. 架构原则
 

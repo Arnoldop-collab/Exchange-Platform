@@ -8,3 +8,6 @@ alwaysApply: true
 - Core financial and matching logic requires automated tests.
 - Do not mark done without tests for the changed invariant.
 - If tests were not run, explicitly say unverified.
+- Never invent pass/fail results or delete failing tests to greenwash CI.
+- Performance claims require ARCH-019 methodology and executed runs.
+- Production-ready claims require ARCH-020 gates, not demo E2E alone.

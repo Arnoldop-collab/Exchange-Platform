@@ -1,0 +1,42 @@
+---
+description: Production-grade engineering mandate for Exchange Platform
+globs:
+alwaysApply: true
+---
+# Production-Grade Engineering Mandate
+
+Project: `D:\Exchange-Platform` — **Production-Grade Digital Asset Exchange**.
+
+## Objective
+
+Build an independent exchange inspired by **publicly documented** Binance product behavior and industry engineering standards.
+
+Do **not** claim Binance internal source, proprietary architecture, capacity planning, or undocumented production configs.
+
+A feature is NOT production-ready merely because it compiles or works in a local demo.
+
+## Non-negotiable rules
+
+1. Never use float/double for financial amounts.
+2. Every financial operation needs an immutable business reference and idempotency key.
+3. Ledger postings must satisfy double-entry invariants.
+4. Never modify or delete posted ledger entries; correct via reversing entries.
+5. Never allow duplicate trade settlement.
+6. Never allow invalid order state transitions.
+7. Matching results must be deterministic and replayable (target); do not claim recovery without proof.
+8. Redis is never the authoritative financial ledger.
+9. Never assume Kafka provides global exactly-once across DB and services.
+10. Prefer transactional outbox, idempotent consumers, reconciliation, and recovery mechanisms.
+11. External calls need timeout/retry/rate-limit/circuit policies appropriate to the operation.
+12. Critical financial operations must never silently fail.
+13. Secrets and private keys never in source or ordinary app config.
+14. Real deposit/withdraw/mainnet signing remain disabled by default.
+15. Critical design decisions need ADRs.
+16. Never invent benchmark or test results; never delete failing tests to make CI green.
+17. Do not mark milestones production-ready if financial correctness, security, or recovery gaps remain.
+
+## Milestone discipline
+
+For each milestone: analyze → invariants/contracts → smallest vertical slice → automated tests → real test evidence → docs/`PROJECT-STATUS.md` → human review for financial protocol changes.
+
+Human architects own: ledger invariants, order state machine, trade settlement protocol, custody boundaries. AI must not unilaterally redefine how fund imbalance or duplicate trades are “fixed”.
