@@ -1,0 +1,84 @@
+export type ApiResponse<T> = {
+  code: string
+  message: string
+  traceId: string
+  data: T
+}
+
+export type UserProfile = {
+  userId: string
+  email: string
+  displayName?: string
+  status?: string
+  roles?: string[]
+  spotAccountId?: string
+}
+
+export type AuthData = {
+  accessToken: string
+  tokenType?: string
+  expiresInSeconds?: number
+  user?: UserProfile
+}
+
+export type BalanceRow = {
+  assetCode: string
+  available: string | number
+  frozen: string | number
+}
+
+export type OrderView = {
+  orderId: number
+  clientOrderId: string
+  symbol: string
+  side: string
+  type: string
+  timeInForce?: string
+  price: string | number
+  origQty: string | number
+  executedQty: string | number
+  cummulativeQuoteQty?: string | number
+  status: string
+}
+
+export type TradeView = {
+  symbol: string
+  id: number
+  tradeId: string
+  orderId: number
+  price: string | number
+  qty: string | number
+  quoteQty: string | number
+  commission: string | number
+  commissionAsset: string
+  time: number
+  isBuyer: boolean
+  isMaker: boolean
+}
+
+export type Ticker = {
+  symbol: string
+  source?: string
+  lastPrice?: string | number | null
+  highPrice?: string | number | null
+  lowPrice?: string | number | null
+  volume?: string | number | null
+  priceChangePercent?: string | number | null
+}
+
+export type Depth = {
+  symbol: string
+  source?: string
+  lastUpdateId?: number
+  bids: Array<[string | number, string | number]>
+  asks: Array<[string | number, string | number]>
+}
+
+export type PublicTrade = {
+  id: string
+  price: string | number
+  qty: string | number
+  time: number
+  isBuyerMaker: boolean
+  source?: string
+}

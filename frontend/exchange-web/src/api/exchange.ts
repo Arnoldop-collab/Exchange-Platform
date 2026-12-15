@@ -1,0 +1,58 @@
+import { apiDelete, apiGet, apiPost } from './client'
+import type {
+  AuthData,
+  BalanceRow,
+  Depth,
+  OrderView,
+  PublicTrade,
+  Ticker,
+  TradeView,
+  UserProfile,
+} from './types'
+
+export const exchangeApi = {
+  register(email: string, password: string, displayName: string) {
+    return apiPost<AuthData>('/api/v1/auth/register', { email, password, displayName })
+  },
+  login(email: string, password: string) {
+    return apiPost<AuthData>('/api/v1/auth/login', { email, password })
+  },
+  me() {
+    return apiGet<UserProfile>('/api/v1/auth/me')
+  },
+  balances() {
+    return apiGet<{ balances: BalanceRow[]; accountId: string }>('/api/v1/balances')
+  },
+  simulateDeposit(assetCode: string, amount: string, idempotencyKey: string) {
+    return apiPost('/api/v1/wallet/deposits/simulate', { assetCode, amount, idempotencyKey })
+  },
+  placeOrder(body: {
+    symbol: string
+    side: string
+    type: string
+    tif?: string
+    price: string
+    quantity: string
+    clientOrderId: string
+  }) {
+    return apiPost<OrderView>('/api/v1/order', body)
+  },
+  cancelOrder(orderId: number) {
+    return apiDelete<OrderView>(`/api/v1/order/${orderId}`)
+  },
+  openOrders() {
+    return apiGet<OrderView[]>('/api/v1/openOrders')
+  },
+  myTrades(symbol: string, limit = 50) {
+    return apiGet<TradeView[]>('/api/v1/myTrades', { symbol, limit })
+  },
+  ticker(symbol: string) {
+    return apiGet<Ticker>(`/api/v1/ticker/${symbol}`)
+  },
+  depth(symbol: string, limit = 15) {
+    return apiGet<Depth>('/api/v1/depth', { symbol, limit })
+  },
+  publicTrades(symbol: string, limit = 30) {
+    return apiGet<PublicTrade[]>('/api/v1/trades/public', { symbol, limit })
+  },
+}

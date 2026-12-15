@@ -30,7 +30,8 @@
 | M5 | 清算补强/myTrades | 完成 | 对账 API **已落地（M5.1）**；缺定时告警 |
 | M4.1/M5.1 | P0 债务冲刺 | 完成验收 | 见 `docs/development/M4.1-ACCEPTANCE.md` |
 | M6 | 行情 + Outbox | 完成验收 | 见 `docs/development/M6-ACCEPTANCE.md` |
-| M7+ | 前端/钱包/合约/K8s | 未开始 | — |
+| M7 | 现货交易前端接真 REST/WS | 完成验收 | 见 `docs/development/M7-ACCEPTANCE.md` |
+| M8+ | 钱包/合约/K8s/安全增强 | 未开始 | — |
 
 ---
 
@@ -42,7 +43,7 @@
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
 5. **P1** 盘前过滤器全集与风控模块（ARCH-015）  
 6. **P1** 安全：MFA、API Key HMAC、管理审计（ARCH-016）  
-7. **P1** 交易前端接真接口（M7）  
+7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**；缺私有 WS/K 线 UI  
 8. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
 9. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
@@ -63,5 +64,6 @@
 ## 5. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **M7 现货交易前端**接真 REST/WS，或补 MFA/API Key  
-3. 真实资金相关开发保持关闭  
+2. **P1** MFA/API Key HMAC，或盘前过滤器/风控  
+3. 前端补强：K 线 UI、用户订单私有推送  
+4. 真实资金相关开发保持关闭  

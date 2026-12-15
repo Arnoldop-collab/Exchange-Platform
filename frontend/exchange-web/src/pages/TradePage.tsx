@@ -1,0 +1,325 @@
+import {
+  Button,
+  Col,
+  Form,
+  Input,
+  InputNumber,
+  Row,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { errorMessage } from '../api/client'
+import { exchangeApi } from '../api/exchange'
+import { useMarketWs } from '../hooks/useMarketWs'
+import { useAuthStore } from '../store/authStore'
+import { clientOrderId, fmtNum } from '../utils/format'
+
+const SYMBOL = 'BTCUSDT'
+
+export function TradePage() {
+  const { t, i18n } = useTranslation()
+  const email = useAuthStore((s) => s.email)
+  const logout = useAuthStore((s) => s.logout)
+  const qc = useQueryClient()
+  const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
+  useMarketWs(SYMBOL, true)
+
+  const tickerQ = useQuery({
+    queryKey: ['ticker', SYMBOL],
+    queryFn: () => exchangeApi.ticker(SYMBOL),
+    refetchInterval: 5000,
+  })
+  const depthQ = useQuery({
+    queryKey: ['depth', SYMBOL],
+    queryFn: () => exchangeApi.depth(SYMBOL, 12),
+    refetchInterval: 3000,
+  })
+  const publicQ = useQuery({
+    queryKey: ['publicTrades', SYMBOL],
+    queryFn: () => exchangeApi.publicTrades(SYMBOL, 20),
+    refetchInterval: 4000,
+  })
+  const balQ = useQuery({
+    queryKey: ['balances'],
+    queryFn: () => exchangeApi.balances(),
+    refetchInterval: 4000,
+  })
+  const openQ = useQuery({
+    queryKey: ['openOrders'],
+    queryFn: () => exchangeApi.openOrders(),
+    refetchInterval: 3000,
+  })
+  const myTradesQ = useQuery({
+    queryKey: ['myTrades', SYMBOL],
+    queryFn: () => exchangeApi.myTrades(SYMBOL, 30),
+    refetchInterval: 5000,
+  })
+
+  const placeMut = useMutation({
+    mutationFn: exchangeApi.placeOrder,
+    onSuccess: async () => {
+      message.success(t('orderPlaced'))
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['openOrders'] }),
+        qc.invalidateQueries({ queryKey: ['balances'] }),
+        qc.invalidateQueries({ queryKey: ['myTrades', SYMBOL] }),
+        qc.invalidateQueries({ queryKey: ['depth', SYMBOL] }),
+        qc.invalidateQueries({ queryKey: ['ticker', SYMBOL] }),
+        qc.invalidateQueries({ queryKey: ['publicTrades', SYMBOL] }),
+      ])
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const cancelMut = useMutation({
+    mutationFn: (id: number) => exchangeApi.cancelOrder(id),
+    onSuccess: async () => {
+      message.success(t('orderCanceled'))
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['openOrders'] }),
+        qc.invalidateQueries({ queryKey: ['balances'] }),
+      ])
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const depositMut = useMutation({
+    mutationFn: (v: { assetCode: string; amount: string }) =>
+      exchangeApi.simulateDeposit(v.assetCode, v.amount, clientOrderId('dep')),
+    onSuccess: async () => {
+      message.success(t('depositOk'))
+      await qc.invalidateQueries({ queryKey: ['balances'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const last = tickerQ.data?.lastPrice
+  const asks = useMemo(() => [...(depthQ.data?.asks ?? [])].reverse(), [depthQ.data])
+  const bids = depthQ.data?.bids ?? []
+
+  return (
+    <div className="trade-shell">
+      <header className="trade-header">
+        <Space size="large">
+          <Typography.Title level={4} className="brand">
+            {t('appName')}
+          </Typography.Title>
+          <Tag color="gold">LOCAL</Tag>
+          <Typography.Text>
+            {SYMBOL} · {t('last')}: <b>{fmtNum(last, 2)}</b>
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t('source')}: {tickerQ.data?.source ?? '—'}
+          </Typography.Text>
+        </Space>
+        <Space>
+          <Select
+            size="small"
+            value={i18n.language}
+            style={{ width: 100 }}
+            options={[
+              { value: 'en-US', label: 'EN' },
+              { value: 'zh-CN', label: '简中' },
+              { value: 'zh-TW', label: '繁中' },
+            ]}
+            onChange={(lng) => void i18n.changeLanguage(lng)}
+          />
+          <Typography.Text type="secondary">{email}</Typography.Text>
+          <Button onClick={logout}>{t('logout')}</Button>
+        </Space>
+      </header>
+
+      <Row gutter={[12, 12]} className="trade-grid">
+        <Col xs={24} lg={6}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('orderBook')}</Typography.Text>
+            <div className="ob-head">
+              <span>{t('price')}</span>
+              <span>{t('qty')}</span>
+            </div>
+            <div className="ob-asks">
+              {asks.map(([p, q]) => (
+                <div key={`a-${p}`} className="ob-row ask">
+                  <span>{fmtNum(p, 2)}</span>
+                  <span>{fmtNum(q, 6)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="ob-mid">{fmtNum(last, 2)}</div>
+            <div className="ob-bids">
+              {bids.map(([p, q]) => (
+                <div key={`b-${p}`} className="ob-row bid">
+                  <span>{fmtNum(p, 2)}</span>
+                  <span>{fmtNum(q, 6)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Col>
+
+        <Col xs={24} lg={10}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('placeOrder')}</Typography.Text>
+            <Space style={{ marginBottom: 12 }}>
+              <Button type={side === 'BUY' ? 'primary' : 'default'} onClick={() => setSide('BUY')}>
+                {t('buy')}
+              </Button>
+              <Button danger={side === 'SELL'} type={side === 'SELL' ? 'primary' : 'default'} onClick={() => setSide('SELL')}>
+                {t('sell')}
+              </Button>
+            </Space>
+            <Form
+              layout="vertical"
+              initialValues={{ price: 50000, quantity: 0.01 }}
+              onFinish={(v) => {
+                placeMut.mutate({
+                  symbol: SYMBOL,
+                  side,
+                  type: 'LIMIT',
+                  tif: 'GTC',
+                  price: String(v.price),
+                  quantity: String(v.quantity),
+                  clientOrderId: clientOrderId(side.toLowerCase()),
+                })
+              }}
+            >
+              <Form.Item name="price" label={t('price')} rules={[{ required: true }]}>
+                <InputNumber style={{ width: '100%' }} min={0} step={1} />
+              </Form.Item>
+              <Form.Item name="quantity" label={t('qty')} rules={[{ required: true }]}>
+                <InputNumber style={{ width: '100%' }} min={0} step={0.001} />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" block loading={placeMut.isPending} danger={side === 'SELL'}>
+                {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL}
+              </Button>
+            </Form>
+          </section>
+
+          <section className="panel" style={{ marginTop: 12 }}>
+            <Typography.Text className="panel-title">{t('balances')}</Typography.Text>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="assetCode"
+              dataSource={balQ.data?.balances ?? []}
+              columns={[
+                { title: t('asset'), dataIndex: 'assetCode' },
+                { title: t('available'), dataIndex: 'available', render: (v) => fmtNum(v, 8) },
+                { title: t('frozen'), dataIndex: 'frozen', render: (v) => fmtNum(v, 8) },
+              ]}
+            />
+            <Form
+              layout="inline"
+              style={{ marginTop: 12 }}
+              initialValues={{ assetCode: 'USDT', amount: '10000' }}
+              onFinish={(v) => depositMut.mutate({ assetCode: v.assetCode, amount: String(v.amount) })}
+            >
+              <Form.Item name="assetCode" rules={[{ required: true }]}>
+                <Select
+                  style={{ width: 100 }}
+                  options={[
+                    { value: 'USDT', label: 'USDT' },
+                    { value: 'BTC', label: 'BTC' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item name="amount" rules={[{ required: true }]}>
+                <Input style={{ width: 120 }} />
+              </Form.Item>
+              <Button htmlType="submit" loading={depositMut.isPending}>
+                {t('simulateDeposit')}
+              </Button>
+            </Form>
+          </section>
+        </Col>
+
+        <Col xs={24} lg={8}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('recentTrades')}</Typography.Text>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey={(r) => `${r.id}-${r.time}`}
+              dataSource={publicQ.data ?? []}
+              columns={[
+                {
+                  title: t('price'),
+                  dataIndex: 'price',
+                  render: (v, r) => (
+                    <span className={r.isBuyerMaker ? 'ask' : 'bid'}>{fmtNum(v, 2)}</span>
+                  ),
+                },
+                { title: t('qty'), dataIndex: 'qty', render: (v) => fmtNum(v, 6) },
+              ]}
+            />
+          </section>
+        </Col>
+      </Row>
+
+      <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
+        <Col xs={24} lg={12}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('openOrders')}</Typography.Text>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey="orderId"
+              dataSource={openQ.data ?? []}
+              columns={[
+                { title: 'ID', dataIndex: 'orderId', width: 70 },
+                { title: t('side'), dataIndex: 'side' },
+                { title: t('price'), dataIndex: 'price', render: (v) => fmtNum(v, 2) },
+                { title: t('qty'), dataIndex: 'origQty', render: (v) => fmtNum(v, 6) },
+                { title: t('status'), dataIndex: 'status' },
+                {
+                  title: t('actions'),
+                  render: (_, r) => (
+                    <Button
+                      size="small"
+                      danger
+                      loading={cancelMut.isPending}
+                      onClick={() => cancelMut.mutate(r.orderId)}
+                    >
+                      {t('cancel')}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </section>
+        </Col>
+        <Col xs={24} lg={12}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('myTrades')}</Typography.Text>
+            <Table
+              size="small"
+              pagination={false}
+              rowKey={(r) => `${r.tradeId}-${r.id}`}
+              dataSource={myTradesQ.data ?? []}
+              columns={[
+                {
+                  title: t('price'),
+                  dataIndex: 'price',
+                  render: (v, r) => <span className={r.isBuyer ? 'bid' : 'ask'}>{fmtNum(v, 2)}</span>,
+                },
+                { title: t('qty'), dataIndex: 'qty', render: (v) => fmtNum(v, 6) },
+                { title: t('fee'), dataIndex: 'commission', render: (v) => fmtNum(v, 6) },
+                {
+                  title: t('role'),
+                  render: (_, r) => (r.isMaker ? 'Maker' : 'Taker'),
+                },
+              ]}
+            />
+          </section>
+        </Col>
+      </Row>
+    </div>
+  )
+}

@@ -1,46 +1,44 @@
-import { ConfigProvider, Layout, Select, Space, Typography, theme } from 'antd'
+import { ConfigProvider, Spin, theme } from 'antd'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AuthPage } from './pages/AuthPage'
+import { TradePage } from './pages/TradePage'
+import { useAuthStore } from './store/authStore'
 import './App.css'
 
-const { Header, Content } = Layout
-
 function App() {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
+  const token = useAuthStore((s) => s.token)
+  const hydrate = useAuthStore((s) => s.hydrate)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    void hydrate().finally(() => setReady(true))
+  }, [hydrate])
 
   return (
     <ConfigProvider
+      locale={undefined}
       theme={{
         algorithm: theme.darkAlgorithm,
-        token: { colorPrimary: '#f0b90b', borderRadius: 4 },
+        token: {
+          colorPrimary: '#f0b90b',
+          colorBgBase: '#0b0e11',
+          colorBgContainer: '#12161c',
+          borderRadius: 4,
+          fontFamily: "'IBM Plex Sans', 'Segoe UI', sans-serif",
+        },
       }}
     >
-      <Layout style={{ minHeight: '100vh' }}>
-        <Header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography.Title level={4} style={{ color: '#f0b90b', margin: 0 }}>
-            {t('appName')}
-          </Typography.Title>
-          <Space>
-            <Typography.Text style={{ color: '#aaa' }}>{t('mode')}: LOCAL</Typography.Text>
-            <Select
-              value={i18n.language}
-              style={{ width: 120 }}
-              options={[
-                { value: 'en-US', label: 'English' },
-                { value: 'zh-CN', label: '简体中文' },
-                { value: 'zh-TW', label: '繁體中文' },
-              ]}
-              onChange={(lng) => void i18n.changeLanguage(lng)}
-            />
-          </Space>
-        </Header>
-        <Content style={{ padding: 48 }}>
-          <Typography.Title level={2}>{t('tagline')}</Typography.Title>
-          <Typography.Paragraph>{t('phase')}</Typography.Paragraph>
-          <Typography.Paragraph type="secondary">
-            Trading UI, charts, and live order flows will be connected after M0 review.
-          </Typography.Paragraph>
-        </Content>
-      </Layout>
+      {!ready ? (
+        <div className="boot">
+          <Spin />
+        </div>
+      ) : token ? (
+        <TradePage key={i18n.language} />
+      ) : (
+        <AuthPage key={i18n.language} />
+      )}
     </ConfigProvider>
   )
 }
