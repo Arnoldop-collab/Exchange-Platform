@@ -79,8 +79,9 @@ public class OrderService {
         if (!"LIMIT".equals(type)) {
             throw new BusinessException("UNSUPPORTED_TYPE", "Currently only LIMIT is supported", HttpStatus.BAD_REQUEST);
         }
-        if (!"GTC".equals(tif)) {
-            throw new BusinessException("UNSUPPORTED_TIF", "Currently only GTC is supported", HttpStatus.BAD_REQUEST);
+        if (!"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK", HttpStatus.BAD_REQUEST);
         }
 
         // ARCH-015: filters before reserve — reject illegal tick/step (never silent HALF_UP).
@@ -149,19 +150,19 @@ public class OrderService {
         appendEvent(orderId, "CREATED", null, OrderStatus.NEW, "reservation=" + reservation.reservationId());
 
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
-                cmd.symbol().toUpperCase(), orderId, cmd.accountId(), side, price, qty));
+                cmd.symbol().toUpperCase(), orderId, cmd.accountId(), side, price, qty, tif));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, reservation.reservationId());
+            expireRemaining(orderId, reservation.reservationId(), tif);
         }
         return requireOrder(orderId);
     }
 
-    private void expireRemaining(long orderId, UUID reservationId) {
+    private void expireRemaining(long orderId, UUID reservationId, String tif) {
         Map<String, Object> row = jdbc.query(
                 "SELECT status FROM orders WHERE id = ? FOR UPDATE",
                 rs -> rs.next() ? Map.<String, Object>of("status", rs.getString("status")) : null,
@@ -174,9 +175,14 @@ public class OrderService {
             return;
         }
         if (reservationId != null) {
-            ledgerService.release(reservationId, "order-stp-expire:" + orderId);
+            ledgerService.release(reservationId, "order-expire:" + orderId);
         }
-        transition(orderId, current, OrderStatus.EXPIRED, "STP EXPIRE_TAKER");
+        String reason = switch (tif) {
+            case "IOC" -> "IOC unfilled remainder expired";
+            case "FOK" -> "FOK could not fully fill";
+            default -> "STP EXPIRE_TAKER";
+        };
+        transition(orderId, current, OrderStatus.EXPIRED, reason);
     }
 
     @Transactional

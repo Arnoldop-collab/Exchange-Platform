@@ -222,7 +222,7 @@ sequenceDiagram
 | `openOrders` / `myTrades` | 同名风格路径 |
 | depth / ticker / trades / klines | M6 REST + `/ws/v1/market` |
 | API Key HMAC | **M9** `X-MBX-APIKEY` + HMAC-SHA256（缺 KMS/MFA） |
-| MARKET / IOC / FOK | **未实现** |
+| LIMIT IOC / FOK | **M10**；MARKET 仍未实现 |
 
 ---
 

@@ -21,7 +21,13 @@ public class MatchingClient {
     }
 
     public record PlaceRequest(
-            String symbol, long orderId, UUID accountId, String side, BigDecimal price, BigDecimal quantity) {}
+            String symbol,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal price,
+            BigDecimal quantity,
+            String tif) {}
 
     public record CancelRequest(String symbol, long orderId) {}
 

@@ -25,7 +25,7 @@
 | M0 | 架构/骨架/Compose | 完成 | 蓝图/ARCH-009～020 已落盘，待人工评审 |
 | M1 | 身份/JWT/账户 | 完成 | 缺 MFA/API Key |
 | M2 | 复式账本/冻结 | 完成 | 缺定时对账调度/冲正工具 |
-| M3 | OMS LIMIT GTC | 完成 | 缺完整过滤器/IOC/FOK |
+| M3 | OMS LIMIT GTC | 完成 | 过滤器 M8；IOC/FOK **M10** |
 | M4 | 撮合+清算打通 | 完成 | journal/replay **已落地（M4.1）** |
 | M5 | 清算补强/myTrades | 完成 | 对账 API **已落地（M5.1）**；缺定时告警 |
 | M4.1/M5.1 | P0 债务冲刺 | 完成验收 | 见 `docs/development/M4.1-ACCEPTANCE.md` |
@@ -33,7 +33,8 @@
 | M7 | 现货交易前端接真 REST/WS | 完成验收 | 见 `docs/development/M7-ACCEPTANCE.md` |
 | M8 | 盘前过滤器 + exchangeInfo | 完成验收 | 见 `docs/development/M8-ACCEPTANCE.md` |
 | M9 | API Key + HMAC 签名 | 完成验收 | 见 `docs/development/M9-ACCEPTANCE.md` |
-| M10+ | MFA、IOC/FOK、钱包/合约/K8s | 未开始 | — |
+| M10 | LIMIT IOC / FOK | 完成验收 | 见 `docs/development/M10-ACCEPTANCE.md` |
+| M11+ | MFA、MARKET、钱包/合约/K8s | 未开始 | — |
 
 ---
 
@@ -70,7 +71,7 @@
 ## 6. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **P1** MFA，或 IOC/FOK + MARKET  
+2. **P1** MFA，或 MARKET 市价单  
 3. 前端补强：K 线 UI、用户订单私有推送  
 4. 真实资金相关开发保持关闭  
  

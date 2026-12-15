@@ -3,6 +3,7 @@ package com.exchange.matching.api;
 import com.exchange.matching.engine.MatchResult;
 import com.exchange.matching.engine.MatchingEngine;
 import com.exchange.matching.engine.Side;
+import com.exchange.matching.engine.TimeInForce;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -30,7 +31,8 @@ public class MatchingController {
             UUID accountId,
             String side,
             BigDecimal price,
-            BigDecimal quantity) {}
+            BigDecimal quantity,
+            String tif) {}
 
     public record CancelRequest(String symbol, long orderId) {}
 
@@ -42,7 +44,8 @@ public class MatchingController {
                 request.accountId(),
                 Side.valueOf(request.side().toUpperCase()),
                 request.price(),
-                request.quantity());
+                request.quantity(),
+                TimeInForce.parse(request.tif()));
     }
 
     @PostMapping("/cancel")

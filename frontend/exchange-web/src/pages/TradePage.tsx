@@ -29,6 +29,7 @@ export function TradePage() {
   const logout = useAuthStore((s) => s.logout)
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
+  const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
   useMarketWs(SYMBOL, true)
 
   const tickerQ = useQuery({
@@ -167,13 +168,23 @@ export function TradePage() {
         <Col xs={24} lg={10}>
           <section className="panel">
             <Typography.Text className="panel-title">{t('placeOrder')}</Typography.Text>
-            <Space style={{ marginBottom: 12 }}>
+            <Space style={{ marginBottom: 12 }} wrap>
               <Button type={side === 'BUY' ? 'primary' : 'default'} onClick={() => setSide('BUY')}>
                 {t('buy')}
               </Button>
               <Button danger={side === 'SELL'} type={side === 'SELL' ? 'primary' : 'default'} onClick={() => setSide('SELL')}>
                 {t('sell')}
               </Button>
+              <Select
+                value={tif}
+                style={{ width: 100 }}
+                options={[
+                  { value: 'GTC', label: 'GTC' },
+                  { value: 'IOC', label: 'IOC' },
+                  { value: 'FOK', label: 'FOK' },
+                ]}
+                onChange={(v) => setTif(v)}
+              />
             </Space>
             <Form
               layout="vertical"
@@ -183,7 +194,7 @@ export function TradePage() {
                   symbol: SYMBOL,
                   side,
                   type: 'LIMIT',
-                  tif: 'GTC',
+                  tif,
                   price: String(v.price),
                   quantity: String(v.quantity),
                   clientOrderId: clientOrderId(side.toLowerCase()),

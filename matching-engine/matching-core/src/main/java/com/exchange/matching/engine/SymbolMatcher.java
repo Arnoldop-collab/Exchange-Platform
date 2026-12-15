@@ -54,10 +54,26 @@ public class SymbolMatcher {
 
     public synchronized MatchResult placeLimit(
             long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty) {
+        return placeLimit(orderId, accountId, side, price, qty, TimeInForce.GTC);
+    }
+
+    public synchronized MatchResult placeLimit(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal qty,
+            TimeInForce tif) {
+        TimeInForce timeInForce = tif == null ? TimeInForce.GTC : tif;
         commandSeq.incrementAndGet();
         if (book.get(orderId) != null) {
             BookOrder existing = book.get(orderId);
             return MatchResult.of(orderId, existing.leavesQty(), true, false, List.of());
+        }
+
+        if (timeInForce == TimeInForce.FOK && !canFullyFill(side, price, qty, accountId)) {
+            // Fill-or-kill: no trades, expire entire quantity.
+            return new MatchResult(orderId, qty, false, false, true, List.of());
         }
 
         BookOrder taker = new BookOrder(orderId, accountId, side, price, qty, sequence.incrementAndGet());
@@ -98,12 +114,37 @@ public class SymbolMatcher {
             }
         }
 
-        boolean resting = false;
         if (taker.leavesQty().signum() > 0) {
+            if (timeInForce == TimeInForce.IOC || timeInForce == TimeInForce.FOK) {
+                // IOC/FOK never rest; expire unfilled remainder (FOK should not reach here with leaves).
+                return new MatchResult(
+                        orderId, taker.leavesQty(), false, false, true, List.copyOf(trades));
+            }
             book.add(taker);
-            resting = true;
+            return MatchResult.of(orderId, taker.leavesQty(), true, false, List.copyOf(trades));
         }
-        return MatchResult.of(orderId, taker.leavesQty(), resting, false, List.copyOf(trades));
+        return MatchResult.of(orderId, BigDecimal.ZERO, false, false, List.copyOf(trades));
+    }
+
+    /**
+     * Walk opposing book (respecting STP skip of own account) to see if {@code qty} can fully fill
+     * at limit {@code price}.
+     */
+    boolean canFullyFill(Side side, BigDecimal price, BigDecimal qty, UUID takerAccountId) {
+        BigDecimal need = qty;
+        for (BookOrder maker : book.opposingOrdersInMatchOrder(side)) {
+            if (need.signum() <= 0) {
+                break;
+            }
+            if (takerAccountId.equals(maker.accountId()) && stpMode == StpMode.EXPIRE_TAKER) {
+                continue;
+            }
+            if (!book.canMatch(side, price, maker)) {
+                break;
+            }
+            need = need.subtract(maker.leavesQty().min(need));
+        }
+        return need.signum() <= 0;
     }
 
     public synchronized MatchResult cancel(long orderId) {

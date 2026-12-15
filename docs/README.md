@@ -58,7 +58,7 @@
 - [开发计划](development/DEVELOPMENT-PLAN.md)
 - [测试策略](development/TEST-STRATEGY.md)
 - [编码规范](development/CODING-STANDARDS.md)
-- [验收记录](development/)（M0…M9-ACCEPTANCE）
+- [验收记录](development/)（M0…M10-ACCEPTANCE）
 
 ## 参考基准（外部）
 

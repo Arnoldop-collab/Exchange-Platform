@@ -141,6 +141,20 @@ public class OrderBook {
         return index.get(orderId);
     }
 
+    /** Opposing resting orders in price-time match order (does not mutate). */
+    public List<BookOrder> opposingOrdersInMatchOrder(Side takerSide) {
+        NavigableMap<BigDecimal, Deque<BookOrder>> opposite = takerSide == Side.BUY ? asks : bids;
+        List<BookOrder> out = new ArrayList<>();
+        for (Map.Entry<BigDecimal, Deque<BookOrder>> e : opposite.entrySet()) {
+            for (BookOrder o : e.getValue()) {
+                if (!o.isFullyFilled()) {
+                    out.add(o);
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
     public List<BookOrder> restingOrders() {
         List<BookOrder> orders = new ArrayList<>(index.values());
         orders.sort(Comparator.comparingLong(BookOrder::seq));

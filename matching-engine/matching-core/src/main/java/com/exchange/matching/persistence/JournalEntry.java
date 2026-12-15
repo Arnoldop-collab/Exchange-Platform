@@ -12,7 +12,8 @@ public record JournalEntry(
         UUID accountId,
         String side,
         BigDecimal price,
-        BigDecimal quantity) {
+        BigDecimal quantity,
+        String tif) {
 
     public static JournalEntry place(
             String symbol,
@@ -22,10 +23,36 @@ public record JournalEntry(
             String side,
             BigDecimal price,
             BigDecimal quantity) {
-        return new JournalEntry(1, "PLACE", symbol, commandSeq, orderId, accountId, side, price, quantity);
+        return place(symbol, commandSeq, orderId, accountId, side, price, quantity, "GTC");
+    }
+
+    public static JournalEntry place(
+            String symbol,
+            long commandSeq,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal price,
+            BigDecimal quantity,
+            String tif) {
+        return new JournalEntry(
+                1,
+                "PLACE",
+                symbol,
+                commandSeq,
+                orderId,
+                accountId,
+                side,
+                price,
+                quantity,
+                tif == null || tif.isBlank() ? "GTC" : tif.toUpperCase());
     }
 
     public static JournalEntry cancel(String symbol, long commandSeq, long orderId) {
-        return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null);
+        return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null, null);
+    }
+
+    public String timeInForceOrGtc() {
+        return tif == null || tif.isBlank() ? "GTC" : tif;
     }
 }
