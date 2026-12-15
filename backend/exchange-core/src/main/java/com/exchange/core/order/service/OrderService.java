@@ -4,6 +4,7 @@ import com.exchange.core.clearing.ClearingService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.ReservationResult;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.market.BookChangedEvent;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
@@ -411,6 +412,8 @@ public class OrderService {
         if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             userDataPublisher.publishAccountPosition(cmd.accountId());
+            // Resting accept changes the book; trades already emit depth via market outbox.
+            events.publishEvent(new BookChangedEvent(cmd.symbol().toUpperCase()));
         } else if (!hadTrades) {
             // EXPIRED/CANCELED paths publish inside expireRemaining/cancel.
             userDataPublisher.publishAccountPosition(cmd.accountId());
@@ -511,6 +514,7 @@ public class OrderService {
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
         if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, lastPrice);
+            events.publishEvent(new BookChangedEvent((String) row.get("symbol")));
         }
         userDataPublisher.publishAccountPosition((UUID) row.get("account_id"));
         return true;
@@ -859,7 +863,8 @@ public class OrderService {
                     "ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
         }
 
-        if (current != OrderStatus.PENDING_TRIGGER) {
+        boolean wasOnBook = current != OrderStatus.PENDING_TRIGGER;
+        if (wasOnBook) {
             matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
         }
 
@@ -874,6 +879,9 @@ public class OrderService {
         userDataPublisher.publishAccountPosition(view.accountId());
         if (publishTerminal) {
             publishTerminalIfListed(view, OrderStatus.CANCELED.name());
+        }
+        if (wasOnBook) {
+            events.publishEvent(new BookChangedEvent(view.symbol()));
         }
         return view;
     }

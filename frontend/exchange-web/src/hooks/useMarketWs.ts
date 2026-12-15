@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import type { Depth } from '../api/types'
+import { applyDepthUpdate } from '../utils/applyDepthUpdate'
 
 /** Subscribe to Binance-style streams via /ws/v1/market and invalidate React Query caches. */
 export function useMarketWs(symbol: string, enabled: boolean) {
@@ -14,12 +16,14 @@ export function useMarketWs(symbol: string, enabled: boolean) {
     const ws = new WebSocket(url)
     let alive = true
 
+    const streams = (s: string) => [`${s}@trade`, `${s}@ticker`, `${s}@depth`, `${s}@depthUpdate`]
+
     ws.onopen = () => {
       const s = symbolRef.current.toLowerCase()
       ws.send(
         JSON.stringify({
           method: 'SUBSCRIBE',
-          params: [`${s}@trade`, `${s}@ticker`, `${s}@depth`],
+          params: streams(s),
           id: 1,
         }),
       )
@@ -28,13 +32,29 @@ export function useMarketWs(symbol: string, enabled: boolean) {
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(String(ev.data)) as { stream?: string; data?: unknown }
-        const stream = msg.stream ?? ''
+        const stream = (msg.stream ?? '').toLowerCase()
         const sym = symbolRef.current
         if (stream.startsWith('trade@')) {
           void qc.invalidateQueries({ queryKey: ['publicTrades', sym] })
           void qc.invalidateQueries({ queryKey: ['klines', sym] })
         }
-        if (stream.startsWith('depth@')) {
+        if (stream.startsWith('depthupdate@')) {
+          const data = msg.data as {
+            e?: string
+            U?: number
+            u?: number
+            b?: Array<[string | number, string | number]>
+            a?: Array<[string | number, string | number]>
+          }
+          const prev = qc.getQueryData<Depth>(['depth', sym])
+          const next = applyDepthUpdate(prev, data ?? {})
+          if (next) {
+            qc.setQueryData(['depth', sym], next)
+          } else {
+            void qc.invalidateQueries({ queryKey: ['depth', sym] })
+          }
+        } else if (stream.startsWith('depth@')) {
+          // Full snapshot (compat / resync)
           if (msg.data) {
             qc.setQueryData(['depth', sym], msg.data)
           } else {
@@ -61,7 +81,7 @@ export function useMarketWs(symbol: string, enabled: boolean) {
         ws.send(
           JSON.stringify({
             method: 'UNSUBSCRIBE',
-            params: [`${s}@trade`, `${s}@ticker`, `${s}@depth`],
+            params: streams(s),
             id: 2,
           }),
         )

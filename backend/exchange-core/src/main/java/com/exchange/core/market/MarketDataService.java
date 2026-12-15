@@ -25,6 +25,7 @@ public class MarketDataService {
     private final InboxService inboxService;
     private final MatchingClient matchingClient;
     private final MarketWsHub wsHub;
+    private final DepthDiffService depthDiffService;
     private final ApplicationEventPublisher events;
 
     public MarketDataService(
@@ -32,12 +33,30 @@ public class MarketDataService {
             InboxService inboxService,
             MatchingClient matchingClient,
             MarketWsHub wsHub,
+            DepthDiffService depthDiffService,
             ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.inboxService = inboxService;
         this.matchingClient = matchingClient;
         this.wsHub = wsHub;
+        this.depthDiffService = depthDiffService;
         this.events = events;
+    }
+
+    @EventListener
+    public void onBookChanged(BookChangedEvent event) {
+        if (event == null || event.symbol() == null || event.symbol().isBlank()) {
+            return;
+        }
+        publishDepth(event.symbol());
+    }
+
+    /** Push depth snapshot + incremental depthUpdate for subscribers. */
+    public void publishDepth(String symbol) {
+        String sym = symbol.toUpperCase();
+        Map<String, Object> snap = depth(sym, 50);
+        wsHub.broadcast("depth@" + sym, snap);
+        wsHub.broadcast("depthUpdate@" + sym, depthDiffService.nextUpdate(sym, snap));
     }
 
     @EventListener
@@ -114,8 +133,8 @@ public class MarketDataService {
         tradeMsg.put("source", source);
         wsHub.broadcast("trade@" + symbol, tradeMsg);
         wsHub.broadcast("ticker@" + symbol, ticker(symbol));
-        // Binance-style depth refresh hint after book-changing trade.
-        wsHub.broadcast("depth@" + symbol, depth(symbol, 50));
+        // Trade mutates the book — emit snapshot + depthUpdate.
+        publishDepth(symbol);
     }
 
     public Map<String, Object> ticker(String symbol) {

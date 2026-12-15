@@ -45,7 +45,8 @@
 | M19 | OCO（LIMIT + stop-limit） | 完成验收 | 见 `docs/development/M19-ACCEPTANCE.md` |
 | M20 | cancelReplace 改单 | 完成验收 | 见 `docs/development/M20-ACCEPTANCE.md` |
 | M21 | 撤销全部挂单 openOrders | 完成验收 | 见 `docs/development/M21-ACCEPTANCE.md` |
-| M22+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M22 | 增量 depthUpdate | 完成验收 | 见 `docs/development/M22-ACCEPTANCE.md` |
+| M23+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -62,14 +63,15 @@
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
 10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
-12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；缺增量 depthUpdate  
+12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件限价单（M18）~~ → **已关闭（STOP/TP LIMIT）**；缺市价条件单 / trailing  
 15. ~~OCO（M19）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTO/OTOCO / 多实例事件总线  
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21）~~ → **已关闭（LOCAL）**；缺按 side 过滤  
-18. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-19. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
+19. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+20. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 
