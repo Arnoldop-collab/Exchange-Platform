@@ -10,6 +10,7 @@ import com.exchange.core.identity.api.AuthDtos.TokenResponse;
 import com.exchange.core.identity.api.AuthDtos.UserProfile;
 import com.exchange.core.identity.domain.UserEntity;
 import com.exchange.core.identity.mapper.UserMapper;
+import com.exchange.core.identity.mfa.MfaService;
 import com.exchange.core.identity.security.JwtService;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -28,18 +29,21 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JdbcTemplate jdbcTemplate;
+    private final MfaService mfaService;
 
     public AuthService(
             UserMapper userMapper,
             AccountMapper accountMapper,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            JdbcTemplate jdbcTemplate) {
+            JdbcTemplate jdbcTemplate,
+            MfaService mfaService) {
         this.userMapper = userMapper;
         this.accountMapper = accountMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jdbcTemplate = jdbcTemplate;
+        this.mfaService = mfaService;
     }
 
     @Transactional
@@ -103,6 +107,8 @@ public class AuthService {
             throw new BusinessException("USER_DISABLED", "User is not active", HttpStatus.FORBIDDEN);
         }
 
+        mfaService.assertTotpIfEnabled(user.getId(), request.totpCode());
+
         AccountEntity account = accountMapper.selectOne(new LambdaQueryWrapper<AccountEntity>()
                 .eq(AccountEntity::getUserId, user.getId())
                 .eq(AccountEntity::getAccountType, "SPOT")
@@ -137,7 +143,8 @@ public class AuthService {
                 user.getDisplayName(),
                 user.getStatus(),
                 roles,
-                account != null ? account.getId() : null);
+                account != null ? account.getId() : null,
+                mfaService.isEnabled(userId));
     }
 
     private TokenResponse issueTokens(UserEntity user, UUID spotAccountId) {
@@ -149,7 +156,8 @@ public class AuthService {
                 user.getDisplayName(),
                 user.getStatus(),
                 roles,
-                spotAccountId);
+                spotAccountId,
+                mfaService.isEnabled(user.getId()));
         return new TokenResponse(token, "Bearer", jwtService.accessTtlSeconds(), profile);
     }
 }

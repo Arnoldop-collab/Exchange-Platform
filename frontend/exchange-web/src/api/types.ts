@@ -12,6 +12,7 @@ export type UserProfile = {
   status?: string
   roles?: string[]
   spotAccountId?: string
+  mfaEnabled?: boolean
 }
 
 export type AuthData = {

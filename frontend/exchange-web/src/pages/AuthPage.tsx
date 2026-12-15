@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Form, Input, Select, Space, Tabs, Typography } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { errorMessage } from '../api/client'
+import { errorCode, errorMessage } from '../api/client'
 import { useAuthStore } from '../store/authStore'
 
 export function AuthPage() {
@@ -10,6 +10,7 @@ export function AuthPage() {
   const register = useAuthStore((s) => s.register)
   const loading = useAuthStore((s) => s.loading)
   const [err, setErr] = useState<string | null>(null)
+  const [needTotp, setNeedTotp] = useState(false)
 
   return (
     <div className="auth-wrap">
@@ -45,9 +46,16 @@ export function AuthPage() {
                   onFinish={async (v) => {
                     setErr(null)
                     try {
-                      await login(v.email, v.password)
+                      await login(v.email, v.password, v.totpCode)
+                      setNeedTotp(false)
                     } catch (e) {
-                      setErr(errorMessage(e))
+                      const code = errorCode(e)
+                      if (code === 'MFA_REQUIRED') {
+                        setNeedTotp(true)
+                        setErr(t('mfaRequired'))
+                      } else {
+                        setErr(errorMessage(e))
+                      }
                     }
                   }}
                 >
@@ -57,6 +65,11 @@ export function AuthPage() {
                   <Form.Item name="password" label={t('password')} rules={[{ required: true, min: 8 }]}>
                     <Input.Password autoComplete="current-password" />
                   </Form.Item>
+                  {needTotp ? (
+                    <Form.Item name="totpCode" label={t('totpCode')} rules={[{ required: true, len: 6 }]}>
+                      <Input inputMode="numeric" maxLength={6} autoComplete="one-time-code" />
+                    </Form.Item>
+                  ) : null}
                   <Button type="primary" htmlType="submit" block loading={loading}>
                     {t('login')}
                   </Button>

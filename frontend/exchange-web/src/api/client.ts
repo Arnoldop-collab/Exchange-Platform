@@ -61,3 +61,8 @@ export function errorMessage(err: unknown): string {
   if (ax.message) return ax.message
   return String(err)
 }
+
+export function errorCode(err: unknown): string | null {
+  const ax = err as AxiosError<ApiResponse<unknown>>
+  return ax.response?.data?.code ?? null
+}

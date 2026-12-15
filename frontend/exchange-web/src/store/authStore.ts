@@ -7,7 +7,7 @@ type AuthState = {
   email: string | null
   loading: boolean
   hydrate: () => Promise<void>
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, totpCode?: string) => Promise<void>
   register: (email: string, password: string, displayName: string) => Promise<void>
   logout: () => void
 }
@@ -30,10 +30,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ token: null, email: null })
     }
   },
-  async login(email, password) {
+  async login(email, password, totpCode) {
     set({ loading: true })
     try {
-      const data = await exchangeApi.login(email, password)
+      const data = await exchangeApi.login(email, password, totpCode)
       setToken(data.accessToken)
       set({ token: data.accessToken, email: data.user?.email ?? email })
     } finally {

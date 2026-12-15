@@ -114,6 +114,38 @@ export function TradePage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const mfaQ = useQuery({
+    queryKey: ['mfaStatus'],
+    queryFn: () => exchangeApi.mfaStatus(),
+    enabled: loggedIn,
+  })
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null)
+  const mfaSetupMut = useMutation({
+    mutationFn: () => exchangeApi.mfaSetup(),
+    onSuccess: (d) => {
+      setMfaSecret(d.secret)
+      message.info(t('mfaSecretHint'))
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const mfaEnableMut = useMutation({
+    mutationFn: (totpCode: string) => exchangeApi.mfaEnable(totpCode),
+    onSuccess: async () => {
+      setMfaSecret(null)
+      message.success(t('mfaEnabledOk'))
+      await qc.invalidateQueries({ queryKey: ['mfaStatus'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const mfaDisableMut = useMutation({
+    mutationFn: (totpCode: string) => exchangeApi.mfaDisable(totpCode),
+    onSuccess: async () => {
+      message.success(t('mfaDisabledOk'))
+      await qc.invalidateQueries({ queryKey: ['mfaStatus'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
   const last = tickerQ.data?.lastPrice
   const asks = useMemo(() => [...(depthQ.data?.asks ?? [])].reverse(), [depthQ.data])
   const bids = depthQ.data?.bids ?? []
@@ -158,6 +190,11 @@ export function TradePage() {
             onChange={(lng) => void i18n.changeLanguage(lng)}
           />
           <Typography.Text type="secondary">{email}</Typography.Text>
+          {loggedIn ? (
+            <Tag color={mfaQ.data?.enabled ? 'green' : 'default'}>
+              {mfaQ.data?.enabled ? t('mfaOn') : t('mfaOff')}
+            </Tag>
+          ) : null}
           <Button onClick={logout}>{t('logout')}</Button>
         </Space>
       </header>
@@ -330,6 +367,43 @@ export function TradePage() {
                 {t('simulateDeposit')}
               </Button>
             </Form>
+            <Typography.Text className="panel-title" style={{ display: 'block', marginTop: 16 }}>
+              {t('mfa')}
+            </Typography.Text>
+            {mfaQ.data?.enabled ? (
+              <Form
+                layout="inline"
+                onFinish={(v) => mfaDisableMut.mutate(String(v.totpCode))}
+              >
+                <Form.Item name="totpCode" rules={[{ required: true, len: 6 }]}>
+                  <Input style={{ width: 120 }} placeholder={t('totpCode')} maxLength={6} />
+                </Form.Item>
+                <Button danger htmlType="submit" loading={mfaDisableMut.isPending}>
+                  {t('mfaDisable')}
+                </Button>
+              </Form>
+            ) : (
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Button onClick={() => mfaSetupMut.mutate()} loading={mfaSetupMut.isPending}>
+                  {t('mfaSetup')}
+                </Button>
+                {mfaSecret ? (
+                  <>
+                    <Typography.Text copyable type="secondary" style={{ wordBreak: 'break-all' }}>
+                      {mfaSecret}
+                    </Typography.Text>
+                    <Form layout="inline" onFinish={(v) => mfaEnableMut.mutate(String(v.totpCode))}>
+                      <Form.Item name="totpCode" rules={[{ required: true, len: 6 }]}>
+                        <Input style={{ width: 120 }} placeholder={t('totpCode')} maxLength={6} />
+                      </Form.Item>
+                      <Button type="primary" htmlType="submit" loading={mfaEnableMut.isPending}>
+                        {t('mfaSetup')}
+                      </Button>
+                    </Form>
+                  </>
+                ) : null}
+              </Space>
+            )}
           </section>
         </Col>
 

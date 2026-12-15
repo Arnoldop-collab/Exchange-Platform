@@ -38,7 +38,8 @@
 | M12 | quoteOrderQty + 多周期 K 线 | 完成验收 | 见 `docs/development/M12-ACCEPTANCE.md` |
 | M13 | 用户私有 WS（listenKey） | 完成验收 | 见 `docs/development/M13-ACCEPTANCE.md` |
 | M14 | API Key IP 白名单 + REST 限频 | 完成验收 | 见 `docs/development/M14-ACCEPTANCE.md` |
-| M15+ | MFA、钱包/合约/K8s/压测 | 未开始 | — |
+| M15 | TOTP MFA（二次验证） | 完成验收 | 见 `docs/development/M15-ACCEPTANCE.md` |
+| M16+ | secret KMS、钱包/合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -53,9 +54,10 @@
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12）~~ → **已关闭（LOCAL 子集）**；缺 SELL-by-quote / 全量 interval  
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
-10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / MFA / KMS  
-11. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-12. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
+11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
+12. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+13. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 
@@ -78,7 +80,7 @@
 ## 6. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **P1** MFA / secret KMS  
+2. **P1** secret KMS / 备份恢复码  
 3. 前端补强：深度图  
 4. 真实资金相关开发保持关闭  
 

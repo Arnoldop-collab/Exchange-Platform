@@ -17,7 +17,8 @@ public final class AuthDtos {
 
     public record LoginRequest(
             @NotBlank @Email String email,
-            @NotBlank String password) {}
+            @NotBlank String password,
+            String totpCode) {}
 
     public record TokenResponse(
             String accessToken,
@@ -31,5 +32,6 @@ public final class AuthDtos {
             String displayName,
             String status,
             List<String> roles,
-            UUID spotAccountId) {}
+            UUID spotAccountId,
+            boolean mfaEnabled) {}
 }

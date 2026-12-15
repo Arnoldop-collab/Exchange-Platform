@@ -34,8 +34,8 @@
 
 ## 3. 控制基线（分阶段）
 
-**现在：** JWT、密码哈希、RBAC 雏形、密钥不进库；**M9** 用户 API Key + HMAC 签名（LOCAL；secret 未 KMS）；**M14** API Key IP 白名单 + 进程内请求权重限频。  
-**下一阶段：** MFA、secret KMS、admin 审计、依赖扫描、多实例限频（Redis）。  
+**现在：** JWT、密码哈希、RBAC 雏形、密钥不进库；**M9** 用户 API Key + HMAC 签名（LOCAL；secret 未 KMS）；**M14** API Key IP 白名单 + 进程内请求权重限频；**M15** 可选 TOTP MFA。  
+**下一阶段：** secret KMS、备份恢复码、admin 审计、依赖扫描、多实例限频（Redis）。  
 **真实资金前：** 渗透测试、托管域独立、提现双人、密钥仪式。
 
 ## 4. 明确禁止

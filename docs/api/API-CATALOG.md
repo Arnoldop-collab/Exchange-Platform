@@ -60,6 +60,8 @@
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |
 | PUT | `/api/v1/apiKeys/{id}/ipAllowlist` | API Key IP 白名单 | M14 |
 | — | 头 `X-MBX-USED-WEIGHT-1M` / `429 Retry-After` | REST 请求权重限频 | M14 |
+| GET/POST | `/api/v1/mfa/*` | TOTP setup/enable/disable/status | M15 |
+| POST | `/api/v1/auth/login` | 可选 `totpCode`；开启 MFA 后必填 | M15 |
 
 ## Admin
 | Method | Path | 说明 | 状态 |

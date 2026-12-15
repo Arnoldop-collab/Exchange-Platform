@@ -15,11 +15,27 @@ export const exchangeApi = {
   register(email: string, password: string, displayName: string) {
     return apiPost<AuthData>('/api/v1/auth/register', { email, password, displayName })
   },
-  login(email: string, password: string) {
-    return apiPost<AuthData>('/api/v1/auth/login', { email, password })
+  login(email: string, password: string, totpCode?: string) {
+    return apiPost<AuthData>('/api/v1/auth/login', {
+      email,
+      password,
+      ...(totpCode ? { totpCode } : {}),
+    })
   },
   me() {
     return apiGet<UserProfile>('/api/v1/auth/me')
+  },
+  mfaStatus() {
+    return apiGet<{ enabled: boolean }>('/api/v1/mfa/status')
+  },
+  mfaSetup() {
+    return apiPost<{ secret: string; otpauthUri: string; enabled: boolean }>('/api/v1/mfa/setup')
+  },
+  mfaEnable(totpCode: string) {
+    return apiPost<{ enabled: boolean }>('/api/v1/mfa/enable', { totpCode })
+  },
+  mfaDisable(totpCode: string) {
+    return apiPost<{ enabled: boolean }>('/api/v1/mfa/disable', { totpCode })
   },
   balances() {
     return apiGet<{ balances: BalanceRow[]; accountId: string }>('/api/v1/balances')
