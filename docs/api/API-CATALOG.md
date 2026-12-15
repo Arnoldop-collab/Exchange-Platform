@@ -25,7 +25,7 @@
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
-| POST | `/api/v1/order` / `/api/v1/orders` | 限价 GTC/IOC/FOK（对标 Binance timeInForce） | M3/M5/M10 |
+| POST | `/api/v1/order` / `/api/v1/orders` | LIMIT GTC/IOC/FOK + MARKET（对标 Binance） | M3/M5/M10/M11 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
 | GET | `/api/v1/openOrders` / `/orders/open` | 当前委托 | M3/M5 |
 | GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |

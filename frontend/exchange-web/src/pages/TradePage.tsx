@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorMessage } from '../api/client'
 import { exchangeApi } from '../api/exchange'
+import { KlineChart } from '../components/KlineChart'
 import { useMarketWs } from '../hooks/useMarketWs'
 import { useAuthStore } from '../store/authStore'
 import { clientOrderId, fmtNum } from '../utils/format'
@@ -29,6 +30,7 @@ export function TradePage() {
   const logout = useAuthStore((s) => s.logout)
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
+  const [orderType, setOrderType] = useState<'LIMIT' | 'MARKET'>('LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
   useMarketWs(SYMBOL, true)
 
@@ -36,6 +38,11 @@ export function TradePage() {
     queryKey: ['ticker', SYMBOL],
     queryFn: () => exchangeApi.ticker(SYMBOL),
     refetchInterval: 5000,
+  })
+  const klineQ = useQuery({
+    queryKey: ['klines', SYMBOL, '1m'],
+    queryFn: () => exchangeApi.klines(SYMBOL, '1m', 120),
+    refetchInterval: 10000,
   })
   const depthQ = useQuery({
     queryKey: ['depth', SYMBOL],
@@ -74,6 +81,7 @@ export function TradePage() {
         qc.invalidateQueries({ queryKey: ['depth', SYMBOL] }),
         qc.invalidateQueries({ queryKey: ['ticker', SYMBOL] }),
         qc.invalidateQueries({ queryKey: ['publicTrades', SYMBOL] }),
+        qc.invalidateQueries({ queryKey: ['klines', SYMBOL] }),
       ])
     },
     onError: (e) => message.error(errorMessage(e)),
@@ -113,12 +121,24 @@ export function TradePage() {
             {t('appName')}
           </Typography.Title>
           <Tag color="gold">LOCAL</Tag>
-          <Typography.Text>
-            {SYMBOL} · {t('last')}: <b>{fmtNum(last, 2)}</b>
-          </Typography.Text>
-          <Typography.Text type="secondary">
-            {t('source')}: {tickerQ.data?.source ?? '—'}
-          </Typography.Text>
+          <div className="ticker-strip">
+            <span>
+              <span className="label">{SYMBOL}</span>
+              <b>{fmtNum(last, 2)}</b>
+            </span>
+            <span>
+              <span className="label">24h%</span>
+              {fmtNum(tickerQ.data?.priceChangePercent, 2)}%
+            </span>
+            <span>
+              <span className="label">Vol</span>
+              {fmtNum(tickerQ.data?.volume, 4)}
+            </span>
+            <span>
+              <span className="label">{t('source')}</span>
+              {tickerQ.data?.source ?? '—'}
+            </span>
+          </div>
         </Space>
         <Space>
           <Select
@@ -136,6 +156,15 @@ export function TradePage() {
           <Button onClick={logout}>{t('logout')}</Button>
         </Space>
       </header>
+
+      <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
+        <Col span={24}>
+          <section className="panel">
+            <Typography.Text className="panel-title">Kline</Typography.Text>
+            <KlineChart symbol={SYMBOL} rows={klineQ.data} />
+          </section>
+        </Col>
+      </Row>
 
       <Row gutter={[12, 12]} className="trade-grid">
         <Col xs={24} lg={6}>
@@ -176,15 +205,26 @@ export function TradePage() {
                 {t('sell')}
               </Button>
               <Select
-                value={tif}
-                style={{ width: 100 }}
+                value={orderType}
+                style={{ width: 110 }}
                 options={[
-                  { value: 'GTC', label: 'GTC' },
-                  { value: 'IOC', label: 'IOC' },
-                  { value: 'FOK', label: 'FOK' },
+                  { value: 'LIMIT', label: 'LIMIT' },
+                  { value: 'MARKET', label: 'MARKET' },
                 ]}
-                onChange={(v) => setTif(v)}
+                onChange={(v) => setOrderType(v)}
               />
+              {orderType === 'LIMIT' ? (
+                <Select
+                  value={tif}
+                  style={{ width: 100 }}
+                  options={[
+                    { value: 'GTC', label: 'GTC' },
+                    { value: 'IOC', label: 'IOC' },
+                    { value: 'FOK', label: 'FOK' },
+                  ]}
+                  onChange={(v) => setTif(v)}
+                />
+              ) : null}
             </Space>
             <Form
               layout="vertical"
@@ -193,22 +233,24 @@ export function TradePage() {
                 placeMut.mutate({
                   symbol: SYMBOL,
                   side,
-                  type: 'LIMIT',
-                  tif,
-                  price: String(v.price),
+                  type: orderType,
+                  tif: orderType === 'MARKET' ? 'IOC' : tif,
+                  ...(orderType === 'LIMIT' ? { price: String(v.price) } : {}),
                   quantity: String(v.quantity),
                   clientOrderId: clientOrderId(side.toLowerCase()),
                 })
               }}
             >
-              <Form.Item name="price" label={t('price')} rules={[{ required: true }]}>
-                <InputNumber style={{ width: '100%' }} min={0} step={1} />
-              </Form.Item>
+              {orderType === 'LIMIT' ? (
+                <Form.Item name="price" label={t('price')} rules={[{ required: true }]}>
+                  <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                </Form.Item>
+              ) : null}
               <Form.Item name="quantity" label={t('qty')} rules={[{ required: true }]}>
                 <InputNumber style={{ width: '100%' }} min={0} step={0.001} />
               </Form.Item>
               <Button type="primary" htmlType="submit" block loading={placeMut.isPending} danger={side === 'SELL'}>
-                {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL}
+                {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL} {orderType}
               </Button>
             </Form>
           </section>

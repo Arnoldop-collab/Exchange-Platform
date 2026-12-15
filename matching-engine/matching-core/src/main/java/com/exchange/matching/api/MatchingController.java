@@ -32,17 +32,24 @@ public class MatchingController {
             String side,
             BigDecimal price,
             BigDecimal quantity,
-            String tif) {}
+            String tif,
+            String type) {}
 
     public record CancelRequest(String symbol, long orderId) {}
 
     @PostMapping("/place")
     public MatchResult place(@RequestBody PlaceRequest request) {
+        Side side = Side.valueOf(request.side().toUpperCase());
+        String type = request.type() == null || request.type().isBlank() ? "LIMIT" : request.type().toUpperCase();
+        if ("MARKET".equals(type)) {
+            return engine.placeMarket(
+                    request.symbol(), request.orderId(), request.accountId(), side, request.quantity());
+        }
         return engine.placeLimit(
                 request.symbol(),
                 request.orderId(),
                 request.accountId(),
-                Side.valueOf(request.side().toUpperCase()),
+                side,
                 request.price(),
                 request.quantity(),
                 TimeInForce.parse(request.tif()));

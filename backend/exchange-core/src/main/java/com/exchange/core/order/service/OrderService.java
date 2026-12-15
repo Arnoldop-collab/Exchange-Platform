@@ -71,46 +71,72 @@ public class OrderService {
         SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
         String side = cmd.side().toUpperCase();
         String type = cmd.type().toUpperCase();
-        String tif = cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase();
-
+        boolean market = "MARKET".equals(type);
         if (!"BUY".equals(side) && !"SELL".equals(side)) {
             throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
-        if (!"LIMIT".equals(type)) {
-            throw new BusinessException("UNSUPPORTED_TYPE", "Currently only LIMIT is supported", HttpStatus.BAD_REQUEST);
+        if (!"LIMIT".equals(type) && !market) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE", "Supported types: LIMIT, MARKET", HttpStatus.BAD_REQUEST);
         }
-        if (!"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
+
+        // Binance Spot: MARKET behaves like IOC (never rests).
+        String tif = market
+                ? "IOC"
+                : (cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase());
+        if (!market && !"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
             throw new BusinessException(
                     "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK", HttpStatus.BAD_REQUEST);
         }
 
-        // ARCH-015: filters before reserve — reject illegal tick/step (never silent HALF_UP).
-        PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
         BigDecimal price;
         BigDecimal qty;
-        try {
-            price = PreTradeFilters.canonicalPrice(rules, cmd.price());
-            qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
-        } catch (ArithmeticException ex) {
-            throw new BusinessException(
-                    "FILTER_FAILURE", "price/qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
-        }
-
-        int priceScale = rules.priceScale();
-        BigDecimal notional = price.multiply(qty).setScale(priceScale, RoundingMode.HALF_UP);
-
+        BigDecimal reserveAmount;
         String baseAsset = rules.baseAsset();
         String quoteAsset = rules.quoteAsset();
         String reserveAsset = "BUY".equals(side) ? quoteAsset : baseAsset;
-        BigDecimal reserveAmount;
-        if ("BUY".equals(side)) {
-            int takerFeeBps = rules.takerFeeBps();
-            BigDecimal feeBuffer = notional
-                    .multiply(BigDecimal.valueOf(takerFeeBps))
-                    .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
-            reserveAmount = notional.add(feeBuffer);
+        int priceScale = rules.priceScale();
+
+        // Filters on raw input first (reject illegal tick/step), then canonicalize.
+        if (market) {
+            BigDecimal ref = referencePrice(cmd.symbol().toUpperCase(), side);
+            PreTradeFilters.validateMarket(rules, cmd.quantity(), ref);
+            try {
+                qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
+            } catch (ArithmeticException ex) {
+                throw new BusinessException(
+                        "FILTER_FAILURE", "qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+            }
+            price = null;
+            if ("BUY".equals(side)) {
+                BigDecimal quoteEstimate = estimateBuyQuote(cmd.symbol().toUpperCase(), qty, priceScale);
+                BigDecimal feeBuffer = quoteEstimate
+                        .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                        .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+                BigDecimal slip =
+                        quoteEstimate.multiply(new BigDecimal("0.05")).setScale(priceScale, RoundingMode.HALF_UP);
+                reserveAmount = quoteEstimate.add(feeBuffer).add(slip);
+            } else {
+                reserveAmount = qty;
+            }
         } else {
-            reserveAmount = qty;
+            PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
+            try {
+                price = PreTradeFilters.canonicalPrice(rules, cmd.price());
+                qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
+            } catch (ArithmeticException ex) {
+                throw new BusinessException(
+                        "FILTER_FAILURE", "price/qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+            }
+            BigDecimal notional = price.multiply(qty).setScale(priceScale, RoundingMode.HALF_UP);
+            if ("BUY".equals(side)) {
+                BigDecimal feeBuffer = notional
+                        .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                        .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+                reserveAmount = notional.add(feeBuffer);
+            } else {
+                reserveAmount = qty;
+            }
         }
 
         String reserveKey = "order-reserve:" + cmd.accountId() + ":" + clientOrderId;
@@ -122,6 +148,7 @@ public class OrderService {
                 clientOrderId,
                 reserveKey);
 
+        BigDecimal persistPrice = price;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var ps = connection.prepareStatement(
@@ -139,7 +166,7 @@ public class OrderService {
             ps.setString(5, side);
             ps.setString(6, type);
             ps.setString(7, tif);
-            ps.setBigDecimal(8, price);
+            ps.setBigDecimal(8, persistPrice);
             ps.setBigDecimal(9, qty);
             ps.setString(10, OrderStatus.NEW.name());
             ps.setObject(11, reservation.reservationId());
@@ -150,16 +177,77 @@ public class OrderService {
         appendEvent(orderId, "CREATED", null, OrderStatus.NEW, "reservation=" + reservation.reservationId());
 
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
-                cmd.symbol().toUpperCase(), orderId, cmd.accountId(), side, price, qty, tif));
+                cmd.symbol().toUpperCase(),
+                orderId,
+                cmd.accountId(),
+                side,
+                price,
+                qty,
+                tif,
+                type));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, reservation.reservationId(), tif);
+            expireRemaining(orderId, reservation.reservationId(), market ? "MARKET" : tif);
+        } else if (market && match.leavesQty() != null && match.leavesQty().signum() == 0) {
+            // Fully filled market — release any unused quote reservation remainder.
+            ledgerService.release(reservation.reservationId(), "order-market-release:" + orderId);
         }
         return requireOrder(orderId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private BigDecimal referencePrice(String symbol, String side) {
+        Map<String, Object> book = matchingClient.book(symbol, 50);
+        Object levelsObj = "BUY".equals(side) ? book.get("asks") : book.get("bids");
+        if (levelsObj instanceof List<?> levels && !levels.isEmpty()) {
+            Object first = levels.getFirst();
+            if (first instanceof List<?> lvl && !lvl.isEmpty()) {
+                return new BigDecimal(String.valueOf(lvl.getFirst()));
+            }
+        }
+        BigDecimal last = jdbc.query(
+                "SELECT last_price FROM market_ticker WHERE symbol = ?",
+                rs -> rs.next() ? rs.getBigDecimal(1) : null,
+                symbol);
+        if (last != null && last.signum() > 0) {
+            return last;
+        }
+        throw new BusinessException("NO_LIQUIDITY", "No book or ticker for MARKET", HttpStatus.BAD_REQUEST);
+    }
+
+    @SuppressWarnings("unchecked")
+    private BigDecimal estimateBuyQuote(String symbol, BigDecimal qty, int priceScale) {
+        Map<String, Object> book = matchingClient.book(symbol, 200);
+        Object asksObj = book.get("asks");
+        BigDecimal need = qty;
+        BigDecimal quote = BigDecimal.ZERO;
+        if (asksObj instanceof List<?> asks) {
+            for (Object row : asks) {
+                if (need.signum() <= 0) {
+                    break;
+                }
+                if (!(row instanceof List<?> lvl) || lvl.size() < 2) {
+                    continue;
+                }
+                BigDecimal px = new BigDecimal(String.valueOf(lvl.get(0)));
+                BigDecimal avail = new BigDecimal(String.valueOf(lvl.get(1)));
+                BigDecimal take = need.min(avail);
+                quote = quote.add(px.multiply(take));
+                need = need.subtract(take);
+            }
+        }
+        if (need.signum() > 0) {
+            BigDecimal ref = referencePrice(symbol, "BUY");
+            quote = quote.add(ref.multiply(need));
+        }
+        if (quote.signum() <= 0) {
+            throw new BusinessException("NO_LIQUIDITY", "Cannot estimate MARKET buy notional", HttpStatus.BAD_REQUEST);
+        }
+        return quote.setScale(priceScale, RoundingMode.HALF_UP);
     }
 
     private void expireRemaining(long orderId, UUID reservationId, String tif) {
@@ -180,6 +268,7 @@ public class OrderService {
         String reason = switch (tif) {
             case "IOC" -> "IOC unfilled remainder expired";
             case "FOK" -> "FOK could not fully fill";
+            case "MARKET" -> "MARKET unfilled remainder expired";
             default -> "STP EXPIRE_TAKER";
         };
         transition(orderId, current, OrderStatus.EXPIRED, reason);

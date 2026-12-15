@@ -127,6 +127,57 @@ public class SymbolMatcher {
     }
 
     /**
+     * MARKET: take liquidity at any opposing price; never rests; unfilled remainder expires (IOC-like).
+     */
+    public synchronized MatchResult placeMarket(long orderId, UUID accountId, Side side, BigDecimal qty) {
+        commandSeq.incrementAndGet();
+        if (book.get(orderId) != null) {
+            BookOrder existing = book.get(orderId);
+            return MatchResult.of(orderId, existing.leavesQty(), true, false, List.of());
+        }
+        // Placeholder price — market taker never rests on the book.
+        BookOrder taker =
+                new BookOrder(orderId, accountId, side, BigDecimal.ZERO, qty, sequence.incrementAndGet());
+        List<Trade> trades = new ArrayList<>();
+
+        while (taker.leavesQty().signum() > 0) {
+            BookOrder maker = book.bestOpposite(side);
+            if (maker == null) {
+                break;
+            }
+            if (maker.accountId().equals(accountId) && stpMode == StpMode.EXPIRE_TAKER) {
+                return new MatchResult(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades));
+            }
+            BigDecimal tradeQty = taker.leavesQty().min(maker.leavesQty());
+            BigDecimal tradePrice = maker.price();
+            taker.fill(tradeQty);
+            maker.fill(tradeQty);
+            long seq = tradeSeq.incrementAndGet();
+            String tradeId = symbol + "-" + engineEpoch + "-" + seq;
+            trades.add(new Trade(
+                    tradeId,
+                    symbol,
+                    tradePrice,
+                    tradeQty,
+                    maker.orderId(),
+                    taker.orderId(),
+                    maker.accountId(),
+                    taker.accountId(),
+                    side,
+                    seq));
+            book.consumeBestIfEmpty(side);
+            if (maker.isFullyFilled()) {
+                book.remove(maker.orderId());
+            }
+        }
+
+        if (taker.leavesQty().signum() > 0) {
+            return new MatchResult(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades));
+        }
+        return MatchResult.of(orderId, BigDecimal.ZERO, false, false, List.copyOf(trades));
+    }
+
+    /**
      * Walk opposing book (respecting STP skip of own account) to see if {@code qty} can fully fill
      * at limit {@code price}.
      */

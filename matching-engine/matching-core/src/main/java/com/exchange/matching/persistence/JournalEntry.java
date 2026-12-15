@@ -48,6 +48,17 @@ public record JournalEntry(
                 tif == null || tif.isBlank() ? "GTC" : tif.toUpperCase());
     }
 
+    public static JournalEntry placeMarket(
+            String symbol,
+            long commandSeq,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal quantity) {
+        return new JournalEntry(
+                1, "PLACE_MARKET", symbol, commandSeq, orderId, accountId, side, null, quantity, "IOC");
+    }
+
     public static JournalEntry cancel(String symbol, long commandSeq, long orderId) {
         return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null, null);
     }

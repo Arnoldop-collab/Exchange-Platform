@@ -31,6 +31,19 @@ public final class PreTradeFilters {
         applyMinNotionalFilter(rules, price, quantity);
     }
 
+    /** MARKET: LOT_SIZE + MIN_NOTIONAL using reference price (best opposite / last). */
+    public static void validateMarket(SymbolRules rules, BigDecimal quantity, BigDecimal referencePrice) {
+        if (quantity == null || quantity.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "quantity must be positive", HttpStatus.BAD_REQUEST);
+        }
+        if (referencePrice == null || referencePrice.signum() <= 0) {
+            throw new BusinessException(
+                    "NO_LIQUIDITY", "MARKET requires book/ticker reference price", HttpStatus.BAD_REQUEST);
+        }
+        applyLotSizeFilter(rules, quantity);
+        applyMinNotionalFilter(rules, referencePrice, quantity);
+    }
+
     /** Canonical amounts for persistence after filters pass (no rounding drift). */
     public static BigDecimal canonicalPrice(SymbolRules rules, BigDecimal price) {
         return price.stripTrailingZeros().setScale(rules.priceScale(), RoundingMode.UNNECESSARY);

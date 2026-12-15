@@ -33,6 +33,7 @@ export function useMarketWs(symbol: string, enabled: boolean) {
         if (stream.startsWith('trade@')) {
           void qc.invalidateQueries({ queryKey: ['publicTrades', sym] })
           void qc.invalidateQueries({ queryKey: ['depth', sym] })
+          void qc.invalidateQueries({ queryKey: ['klines', sym] })
         }
         if (stream.startsWith('ticker@')) {
           void qc.invalidateQueries({ queryKey: ['ticker', sym] })

@@ -82,3 +82,15 @@ export type PublicTrade = {
   isBuyerMaker: boolean
   source?: string
 }
+
+/** Binance-style kline row: openTime, o, h, l, c, volume, quoteVolume, trades */
+export type KlineRow = [
+  number,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  number,
+]

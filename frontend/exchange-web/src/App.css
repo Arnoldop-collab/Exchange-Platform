@@ -99,3 +99,48 @@
   max-height: 220px;
   overflow: auto;
 }
+
+.kline-wrap {
+  position: relative;
+  min-height: 320px;
+}
+
+.kline-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.kline-meta .muted {
+  color: var(--muted);
+}
+
+.kline-chart {
+  width: 100%;
+  height: 320px;
+}
+
+.kline-empty {
+  position: absolute;
+  inset: 40px 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.ticker-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.ticker-strip .label {
+  color: var(--muted);
+  margin-right: 6px;
+}

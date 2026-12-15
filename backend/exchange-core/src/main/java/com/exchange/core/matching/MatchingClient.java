@@ -27,7 +27,8 @@ public class MatchingClient {
             String side,
             BigDecimal price,
             BigDecimal quantity,
-            String tif) {}
+            String tif,
+            String type) {}
 
     public record CancelRequest(String symbol, long orderId) {}
 

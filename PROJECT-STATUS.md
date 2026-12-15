@@ -34,7 +34,8 @@
 | M8 | 盘前过滤器 + exchangeInfo | 完成验收 | 见 `docs/development/M8-ACCEPTANCE.md` |
 | M9 | API Key + HMAC 签名 | 完成验收 | 见 `docs/development/M9-ACCEPTANCE.md` |
 | M10 | LIMIT IOC / FOK | 完成验收 | 见 `docs/development/M10-ACCEPTANCE.md` |
-| M11+ | MFA、MARKET、钱包/合约/K8s | 未开始 | — |
+| M11 | MARKET + K 线行情 UI | 完成验收 | 见 `docs/development/M11-ACCEPTANCE.md` |
+| M12+ | MFA、quoteOrderQty、钱包/合约/K8s | 未开始 | — |
 
 ---
 
@@ -71,7 +72,8 @@
 ## 6. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **P1** MFA，或 MARKET 市价单  
-3. 前端补强：K 线 UI、用户订单私有推送  
+2. **P1** MFA / IP 白名单 / secret KMS  
+3. 前端补强：多周期 K 线、用户订单私有推送  
+
 4. 真实资金相关开发保持关闭  
  

@@ -3,6 +3,7 @@ import type {
   AuthData,
   BalanceRow,
   Depth,
+  KlineRow,
   OrderView,
   PublicTrade,
   Ticker,
@@ -31,11 +32,14 @@ export const exchangeApi = {
     side: string
     type: string
     tif?: string
-    price: string
+    price?: string
     quantity: string
     clientOrderId: string
   }) {
     return apiPost<OrderView>('/api/v1/order', body)
+  },
+  klines(symbol: string, interval = '1m', limit = 120) {
+    return apiGet<KlineRow[]>('/api/v1/klines', { symbol, interval, limit })
   },
   cancelOrder(orderId: number) {
     return apiDelete<OrderView>(`/api/v1/order/${orderId}`)

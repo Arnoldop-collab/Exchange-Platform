@@ -80,6 +80,21 @@ public class MatchingEngine {
         }
     }
 
+    public MatchResult placeMarket(String symbol, long orderId, UUID accountId, Side side, BigDecimal qty) {
+        String sym = symbol.toUpperCase();
+        SymbolMatcher matcher = matcher(sym);
+        synchronized (matcher) {
+            if (durable) {
+                long nextCmd = matcher.commandSeq() + 1;
+                persistence.append(JournalEntry.placeMarket(sym, nextCmd, orderId, accountId, side.name(), qty));
+                persistence.flush();
+            }
+            MatchResult result = matcher.placeMarket(orderId, accountId, side, qty);
+            maybeSnapshot(matcher);
+            return result;
+        }
+    }
+
     public MatchResult cancel(String symbol, long orderId) {
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
@@ -167,6 +182,9 @@ public class MatchingEngine {
                     entry.price(),
                     entry.quantity(),
                     TimeInForce.parse(entry.timeInForceOrGtc()));
+        } else if ("PLACE_MARKET".equals(entry.type())) {
+            matcher.placeMarket(
+                    entry.orderId(), entry.accountId(), Side.valueOf(entry.side()), entry.quantity());
         } else if ("CANCEL".equals(entry.type())) {
             matcher.cancel(entry.orderId());
         } else {
