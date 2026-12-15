@@ -6,6 +6,7 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
+import com.exchange.core.order.service.SymbolCatalog;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -33,10 +34,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final SymbolCatalog symbolCatalog;
     private final JdbcTemplate jdbc;
 
-    public OrderController(OrderService orderService, JdbcTemplate jdbc) {
+    public OrderController(OrderService orderService, SymbolCatalog symbolCatalog, JdbcTemplate jdbc) {
         this.orderService = orderService;
+        this.symbolCatalog = symbolCatalog;
         this.jdbc = jdbc;
     }
 
@@ -102,24 +105,13 @@ public class OrderController {
 
     @GetMapping("/markets")
     public ApiResponse<List<Map<String, Object>>> markets() {
-        List<Map<String, Object>> symbols = jdbc.query(
-                """
-                SELECT symbol, base_asset, quote_asset, price_scale, qty_scale, status,
-                       min_qty, min_notional, maker_fee_bps, taker_fee_bps
-                FROM symbols ORDER BY symbol
-                """,
-                (rs, i) -> Map.of(
-                        "symbol", rs.getString("symbol"),
-                        "baseAsset", rs.getString("base_asset"),
-                        "quoteAsset", rs.getString("quote_asset"),
-                        "priceScale", rs.getInt("price_scale"),
-                        "qtyScale", rs.getInt("qty_scale"),
-                        "status", rs.getString("status"),
-                        "minQty", rs.getBigDecimal("min_qty"),
-                        "minNotional", rs.getBigDecimal("min_notional"),
-                        "makerFeeBps", rs.getInt("maker_fee_bps"),
-                        "takerFeeBps", rs.getInt("taker_fee_bps")));
-        return ApiResponse.ok(symbols, UUID.randomUUID().toString());
+        return ApiResponse.ok(symbolCatalog.markets(), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style exchangeInfo with PRICE_FILTER / LOT_SIZE / MIN_NOTIONAL. */
+    @GetMapping("/exchangeInfo")
+    public ApiResponse<Map<String, Object>> exchangeInfo(@RequestParam(required = false) String symbol) {
+        return ApiResponse.ok(symbolCatalog.exchangeInfo(symbol), UUID.randomUUID().toString());
     }
 
     private UUID requireSpotAccount(UUID userId) {

@@ -43,7 +43,8 @@
 ## Market
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
-| GET | `/api/v1/markets` | 交易对 | M3 |
+| GET | `/api/v1/markets` | 交易对（含 priceTick/qtyStep） | M3/M8 |
+| GET | `/api/v1/exchangeInfo` | 币安风格 filters（PRICE/LOT/MIN_NOTIONAL） | M8 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr?symbol=` | 24h Ticker | M6 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |

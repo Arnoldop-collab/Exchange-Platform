@@ -28,10 +28,15 @@
 - 风控**不**改订单簿  
 - 风控通过后才能 `reserve` + 发 Place  
 
-## 4. 现状
+## 4. 现状（M8）
 
-OMS 已有基础精度/最小名义校验；缺完整 Binance 过滤器集与独立 risk 模块。
+已落地（LOCAL 切片）：
+
+- `PreTradeFilters`：`PRICE_FILTER` / `LOT_SIZE` / `MIN_NOTIONAL`，在 ledger reserve **之前**执行  
+- 非法 tick/step **拒绝**（禁止静默 HALF_UP 抹平）  
+- `GET /api/v1/exchangeInfo` 返回币安风格 `filters[]`  
+- 缺：PERCENT_PRICE、独立 risk 微服务、限频/黑名单、MARKET 过滤器  
 
 ## 5. 验收
 
-过滤器单测矩阵 + 拒绝路径无残留冻结。
+过滤器单测矩阵 + 拒绝路径无残留冻结 — 见 `docs/development/M8-ACCEPTANCE.md`。

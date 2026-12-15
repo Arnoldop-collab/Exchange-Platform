@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |------|-----|
-| 更新 | 2026-12-15 |
+| 更新 | 2026-12-16 |
 | 定位 | Production-Grade Digital Asset Exchange |
 | 总状态 | **功能垂直切片 + P0 部分关闭；未达生产准入** |
 
@@ -31,7 +31,8 @@
 | M4.1/M5.1 | P0 债务冲刺 | 完成验收 | 见 `docs/development/M4.1-ACCEPTANCE.md` |
 | M6 | 行情 + Outbox | 完成验收 | 见 `docs/development/M6-ACCEPTANCE.md` |
 | M7 | 现货交易前端接真 REST/WS | 完成验收 | 见 `docs/development/M7-ACCEPTANCE.md` |
-| M8+ | 钱包/合约/K8s/安全增强 | 未开始 | — |
+| M8 | 盘前过滤器 + exchangeInfo | 完成验收 | 见 `docs/development/M8-ACCEPTANCE.md` |
+| M9+ | MFA/API Key、IOC/FOK、钱包/合约/K8s | 未开始 | — |
 
 ---
 
@@ -41,7 +42,7 @@
 2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
-5. **P1** 盘前过滤器全集与风控模块（ARCH-015）  
+5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8 已关闭 PRICE/LOT/MIN_NOTIONAL**；缺 PERCENT_PRICE/限频/独立 risk  
 6. **P1** 安全：MFA、API Key HMAC、管理审计（ARCH-016）  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**；缺私有 WS/K 线 UI  
 8. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
@@ -64,6 +65,6 @@
 ## 5. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **P1** MFA/API Key HMAC，或盘前过滤器/风控  
+2. **P1** MFA/API Key HMAC，或 IOC/FOK + MARKET  
 3. 前端补强：K 线 UI、用户订单私有推送  
 4. 真实资金相关开发保持关闭  

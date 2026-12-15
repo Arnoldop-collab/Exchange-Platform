@@ -43,7 +43,11 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/markets", "/api/v1/meta/**")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/markets",
+                                "/api/v1/exchangeInfo",
+                                "/api/v1/meta/**")
                         .permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,

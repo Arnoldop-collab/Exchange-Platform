@@ -3,13 +3,14 @@ package com.exchange.core.order.service;
 import com.exchange.core.clearing.ClearingService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.ReservationResult;
-import com.exchange.core.ledger.Money;
 import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderView;
+import com.exchange.core.order.filter.PreTradeFilters;
+import com.exchange.core.order.filter.SymbolRules;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
@@ -32,16 +33,19 @@ public class OrderService {
     private final LedgerService ledgerService;
     private final MatchingClient matchingClient;
     private final ClearingService clearingService;
+    private final SymbolCatalog symbolCatalog;
 
     public OrderService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             MatchingClient matchingClient,
-            ClearingService clearingService) {
+            ClearingService clearingService,
+            SymbolCatalog symbolCatalog) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
         this.clearingService = clearingService;
+        this.symbolCatalog = symbolCatalog;
     }
 
     public record PlaceOrderCommand(
@@ -64,7 +68,7 @@ public class OrderService {
         }
 
         assertAccountOwner(cmd.userId(), cmd.accountId());
-        Map<String, Object> symbol = loadTradingSymbol(cmd.symbol());
+        SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
         String side = cmd.side().toUpperCase();
         String type = cmd.type().toUpperCase();
         String tif = cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase();
@@ -78,34 +82,28 @@ public class OrderService {
         if (!"GTC".equals(tif)) {
             throw new BusinessException("UNSUPPORTED_TIF", "Currently only GTC is supported", HttpStatus.BAD_REQUEST);
         }
-        if (cmd.price() == null) {
-            throw new BusinessException("PRICE_REQUIRED", "LIMIT order requires price", HttpStatus.BAD_REQUEST);
+
+        // ARCH-015: filters before reserve — reject illegal tick/step (never silent HALF_UP).
+        PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
+        BigDecimal price;
+        BigDecimal qty;
+        try {
+            price = PreTradeFilters.canonicalPrice(rules, cmd.price());
+            qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
+        } catch (ArithmeticException ex) {
+            throw new BusinessException(
+                    "FILTER_FAILURE", "price/qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
         }
 
-        int priceScale = ((Number) symbol.get("price_scale")).intValue();
-        int qtyScale = ((Number) symbol.get("qty_scale")).intValue();
-        BigDecimal price = Money.normalize(cmd.price(), priceScale);
-        BigDecimal qty = Money.normalize(cmd.quantity(), qtyScale);
-        if (price.signum() <= 0 || qty.signum() <= 0) {
-            throw new BusinessException("INVALID_AMOUNT", "price/qty must be positive", HttpStatus.BAD_REQUEST);
-        }
-
-        BigDecimal minQty = (BigDecimal) symbol.get("min_qty");
-        BigDecimal minNotional = (BigDecimal) symbol.get("min_notional");
-        if (qty.compareTo(minQty) < 0) {
-            throw new BusinessException("MIN_QTY", "quantity below minQty", HttpStatus.BAD_REQUEST);
-        }
+        int priceScale = rules.priceScale();
         BigDecimal notional = price.multiply(qty).setScale(priceScale, RoundingMode.HALF_UP);
-        if (notional.compareTo(minNotional) < 0) {
-            throw new BusinessException("MIN_NOTIONAL", "notional below minNotional", HttpStatus.BAD_REQUEST);
-        }
 
-        String baseAsset = (String) symbol.get("base_asset");
-        String quoteAsset = (String) symbol.get("quote_asset");
+        String baseAsset = rules.baseAsset();
+        String quoteAsset = rules.quoteAsset();
         String reserveAsset = "BUY".equals(side) ? quoteAsset : baseAsset;
         BigDecimal reserveAmount;
         if ("BUY".equals(side)) {
-            int takerFeeBps = ((Number) symbol.get("taker_fee_bps")).intValue();
+            int takerFeeBps = rules.takerFeeBps();
             BigDecimal feeBuffer = notional
                     .multiply(BigDecimal.valueOf(takerFeeBps))
                     .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
@@ -309,32 +307,6 @@ public class OrderService {
             throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
         }
         return view;
-    }
-
-    private Map<String, Object> loadTradingSymbol(String symbol) {
-        Map<String, Object> row = jdbc.query(
-                "SELECT * FROM symbols WHERE symbol = ?",
-                rs -> rs.next()
-                        ? Map.of(
-                                "symbol", rs.getString("symbol"),
-                                "base_asset", rs.getString("base_asset"),
-                                "quote_asset", rs.getString("quote_asset"),
-                                "price_scale", rs.getInt("price_scale"),
-                                "qty_scale", rs.getInt("qty_scale"),
-                                "min_qty", rs.getBigDecimal("min_qty"),
-                                "min_notional", rs.getBigDecimal("min_notional"),
-                                "status", rs.getString("status"),
-                                "taker_fee_bps", rs.getInt("taker_fee_bps"),
-                                "maker_fee_bps", rs.getInt("maker_fee_bps"))
-                        : null,
-                symbol.toUpperCase());
-        if (row == null) {
-            throw new BusinessException("SYMBOL_NOT_FOUND", "Symbol not found", HttpStatus.BAD_REQUEST);
-        }
-        if (!"TRADING".equals(row.get("status"))) {
-            throw new BusinessException("SYMBOL_HALTED", "Symbol not trading", HttpStatus.BAD_REQUEST);
-        }
-        return row;
     }
 
     private void assertAccountOwner(UUID userId, UUID accountId) {
