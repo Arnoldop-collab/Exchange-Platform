@@ -49,6 +49,7 @@ export const exchangeApi = {
     type: string
     tif?: string
     price?: string
+    stopPrice?: string
     quantity?: string
     quoteOrderQty?: string
     clientOrderId: string

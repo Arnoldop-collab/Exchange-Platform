@@ -5,6 +5,8 @@ import java.util.Map;
 import java.util.Set;
 
 public enum OrderStatus {
+    /** Conditional stop accepted; waiting for stopPrice (not on book). */
+    PENDING_TRIGGER,
     NEW,
     PARTIALLY_FILLED,
     FILLED,
@@ -13,6 +15,7 @@ public enum OrderStatus {
     EXPIRED;
 
     private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
+            PENDING_TRIGGER, EnumSet.of(NEW, CANCELED, EXPIRED, REJECTED),
             NEW, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
             PARTIALLY_FILLED, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
             FILLED, EnumSet.noneOf(OrderStatus.class),
@@ -25,7 +28,7 @@ public enum OrderStatus {
     }
 
     public boolean isOpen() {
-        return this == NEW || this == PARTIALLY_FILLED;
+        return this == PENDING_TRIGGER || this == NEW || this == PARTIALLY_FILLED;
     }
 
     public boolean isTerminal() {

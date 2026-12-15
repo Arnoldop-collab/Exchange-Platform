@@ -33,7 +33,9 @@ export function TradePage() {
   const logout = useAuthStore((s) => s.logout)
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
-  const [orderType, setOrderType] = useState<'LIMIT' | 'MARKET'>('LIMIT')
+  const [orderType, setOrderType] = useState<'LIMIT' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>(
+    'LIMIT',
+  )
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
   const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
   const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
@@ -289,10 +291,12 @@ export function TradePage() {
               </Button>
               <Select
                 value={orderType}
-                style={{ width: 110 }}
+                style={{ width: 170 }}
                 options={[
                   { value: 'LIMIT', label: 'LIMIT' },
                   { value: 'MARKET', label: 'MARKET' },
+                  { value: 'STOP_LOSS_LIMIT', label: 'STOP_LOSS_LIMIT' },
+                  { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
                 ]}
                 onChange={(v) => setOrderType(v)}
               />
@@ -307,7 +311,7 @@ export function TradePage() {
                   ]}
                   onChange={(v) => setTif(v)}
                 />
-              ) : side === 'BUY' ? (
+              ) : orderType === 'MARKET' && side === 'BUY' ? (
                 <Select
                   value={marketMode}
                   style={{ width: 120 }}
@@ -321,15 +325,18 @@ export function TradePage() {
             </Space>
             <Form
               layout="vertical"
-              initialValues={{ price: 50000, quantity: 0.01, quoteOrderQty: 1000 }}
+              initialValues={{ price: 50000, stopPrice: 49000, quantity: 0.01, quoteOrderQty: 1000 }}
               onFinish={(v) => {
                 const byQuote = orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE'
+                const stop =
+                  orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
                 placeMut.mutate({
                   symbol: SYMBOL,
                   side,
                   type: orderType,
-                  tif: orderType === 'MARKET' ? 'IOC' : tif,
-                  ...(orderType === 'LIMIT' ? { price: String(v.price) } : {}),
+                  tif: orderType === 'MARKET' ? 'IOC' : stop ? 'GTC' : tif,
+                  ...(orderType === 'LIMIT' || stop ? { price: String(v.price) } : {}),
+                  ...(stop ? { stopPrice: String(v.stopPrice) } : {}),
                   ...(byQuote
                     ? { quoteOrderQty: String(v.quoteOrderQty) }
                     : { quantity: String(v.quantity) }),
@@ -337,8 +344,15 @@ export function TradePage() {
                 })
               }}
             >
-              {orderType === 'LIMIT' ? (
+              {orderType === 'LIMIT' ||
+              orderType === 'STOP_LOSS_LIMIT' ||
+              orderType === 'TAKE_PROFIT_LIMIT' ? (
                 <Form.Item name="price" label={t('price')} rules={[{ required: true }]}>
+                  <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                </Form.Item>
+              ) : null}
+              {orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT' ? (
+                <Form.Item name="stopPrice" label={t('stopPrice')} rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}

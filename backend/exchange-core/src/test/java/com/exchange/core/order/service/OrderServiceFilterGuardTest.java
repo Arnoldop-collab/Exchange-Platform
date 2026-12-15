@@ -89,6 +89,7 @@ class OrderServiceFilterGuardTest {
                         "LIMIT",
                         "GTC",
                         new BigDecimal("50000.001"),
+                        null,
                         new BigDecimal("0.01"),
                         null,
                         "cli-bad-tick")));
@@ -112,6 +113,7 @@ class OrderServiceFilterGuardTest {
                         "LIMIT",
                         "GTC",
                         new BigDecimal("50000"),
+                        null,
                         new BigDecimal("0.0000005"),
                         null,
                         "cli-bad-step")));
@@ -135,6 +137,7 @@ class OrderServiceFilterGuardTest {
                         "LIMIT",
                         "GTC",
                         new BigDecimal("0.01"),
+                        null,
                         new BigDecimal("0.01"),
                         null,
                         "cli-bad-notional")));

@@ -224,6 +224,7 @@ sequenceDiagram
 | userDataStream / 私有推送 | **M13** `listenKey` + `/ws/v1/userData`（单机内存） |
 | API Key HMAC | **M9** `X-MBX-APIKEY` + HMAC-SHA256（缺 KMS/MFA） |
 | LIMIT IOC / FOK / MARKET / quoteOrderQty | **M10–M12**（quoteOrderQty 仅 BUY；K 线 1m/5m/15m/1h） |
+| STOP_LOSS_LIMIT / TAKE_PROFIT_LIMIT | **M18**（LAST_PRICE 触发；`PENDING_TRIGGER`） |
 
 ---
 

@@ -9,6 +9,7 @@ import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderView;
+import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.filter.PreTradeFilters;
 import com.exchange.core.order.filter.SymbolRules;
 import com.exchange.core.userdata.UserDataPublisher;
@@ -60,6 +61,7 @@ public class OrderService {
             String type,
             String tif,
             BigDecimal price,
+            BigDecimal stopPrice,
             BigDecimal quantity,
             BigDecimal quoteOrderQty,
             String clientOrderId) {}
@@ -77,24 +79,32 @@ public class OrderService {
         String side = cmd.side().toUpperCase();
         String type = cmd.type().toUpperCase();
         boolean market = "MARKET".equals(type);
+        boolean stopLimit = StopTriggerRules.isStopLimitType(type);
         if (!"BUY".equals(side) && !"SELL".equals(side)) {
             throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
-        if (!"LIMIT".equals(type) && !market) {
+        if (!"LIMIT".equals(type) && !market && !stopLimit) {
             throw new BusinessException(
-                    "UNSUPPORTED_TYPE", "Supported types: LIMIT, MARKET", HttpStatus.BAD_REQUEST);
+                    "UNSUPPORTED_TYPE",
+                    "Supported types: LIMIT, MARKET, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
+                    HttpStatus.BAD_REQUEST);
         }
 
-        // Binance Spot: MARKET behaves like IOC (never rests).
+        // Binance Spot: MARKET behaves like IOC (never rests). Stop-limits are GTC until triggered.
         String tif = market
                 ? "IOC"
                 : (cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase());
-        if (!market && !"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
+        if (stopLimit && !"GTC".equals(tif)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TIF", "Stop-limit orders support GTC only in LOCAL", HttpStatus.BAD_REQUEST);
+        }
+        if (!market && !stopLimit && !"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
             throw new BusinessException(
                     "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK", HttpStatus.BAD_REQUEST);
         }
 
         BigDecimal price;
+        BigDecimal stopPrice = null;
         BigDecimal qty;
         BigDecimal reserveAmount;
         String baseAsset = rules.baseAsset();
@@ -155,6 +165,7 @@ public class OrderService {
                 }
             }
         } else {
+            // LIMIT or stop-limit: require limit price (+ stopPrice for conditional).
             PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
             try {
                 price = PreTradeFilters.canonicalPrice(rules, cmd.price());
@@ -162,6 +173,17 @@ public class OrderService {
             } catch (ArithmeticException ex) {
                 throw new BusinessException(
                         "FILTER_FAILURE", "price/qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+            }
+            if (stopLimit) {
+                if (cmd.stopPrice() == null || cmd.stopPrice().signum() <= 0) {
+                    throw new BusinessException("STOP_PRICE_REQUIRED", "stopPrice required", HttpStatus.BAD_REQUEST);
+                }
+                try {
+                    stopPrice = PreTradeFilters.canonicalPrice(rules, cmd.stopPrice());
+                } catch (ArithmeticException ex) {
+                    throw new BusinessException(
+                            "FILTER_FAILURE", "stopPrice scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+                }
             }
             BigDecimal notional = price.multiply(qty).setScale(priceScale, RoundingMode.HALF_UP);
             if ("BUY".equals(side)) {
@@ -183,15 +205,17 @@ public class OrderService {
                 clientOrderId,
                 reserveKey);
 
+        OrderStatus initialStatus = stopLimit ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW;
         BigDecimal persistPrice = price;
+        BigDecimal persistStop = stopPrice;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var ps = connection.prepareStatement(
                     """
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
-                      price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL')
+                      price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -202,14 +226,22 @@ public class OrderService {
             ps.setString(6, type);
             ps.setString(7, tif);
             ps.setBigDecimal(8, persistPrice);
-            ps.setBigDecimal(9, qty);
-            ps.setString(10, OrderStatus.NEW.name());
-            ps.setObject(11, reservation.reservationId());
+            ps.setBigDecimal(9, persistStop);
+            ps.setBigDecimal(10, qty);
+            ps.setString(11, initialStatus.name());
+            ps.setObject(12, reservation.reservationId());
             return ps;
         }, keyHolder);
 
         long orderId = keyHolder.getKey().longValue();
-        appendEvent(orderId, "CREATED", null, OrderStatus.NEW, "reservation=" + reservation.reservationId());
+        appendEvent(orderId, "CREATED", null, initialStatus, "reservation=" + reservation.reservationId());
+
+        if (stopLimit) {
+            OrderView view = requireOrder(orderId);
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+            return view;
+        }
 
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
                 cmd.symbol().toUpperCase(),
@@ -219,7 +251,7 @@ public class OrderService {
                 price,
                 qty,
                 tif,
-                type,
+                "LIMIT".equals(type) || market ? type : "LIMIT",
                 quoteOrderQty));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -243,6 +275,104 @@ public class OrderService {
             userDataPublisher.publishAccountPosition(cmd.accountId());
         }
         return view;
+    }
+
+    /**
+     * Activate PENDING_TRIGGER stop-limits whose stopPrice is hit by {@code lastPrice}.
+     * Called after trade settlement / ticker updates (AFTER_COMMIT listener).
+     */
+    @Transactional
+    public int activateStops(String symbol, BigDecimal lastPrice) {
+        if (symbol == null || lastPrice == null || lastPrice.signum() <= 0) {
+            return 0;
+        }
+        String sym = symbol.toUpperCase();
+        List<Long> candidates = jdbc.query(
+                """
+                SELECT id FROM orders
+                WHERE symbol = ? AND status = 'PENDING_TRIGGER' AND triggered = FALSE
+                ORDER BY id
+                FOR UPDATE
+                """,
+                (rs, i) -> rs.getLong(1),
+                sym);
+        int activated = 0;
+        for (Long orderId : candidates) {
+            if (activateOne(orderId, lastPrice)) {
+                activated++;
+            }
+        }
+        return activated;
+    }
+
+    private boolean activateOne(long orderId, BigDecimal lastPrice) {
+        Map<String, Object> row = jdbc.query(
+                """
+                SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
+                       status, reservation_id, triggered
+                FROM orders WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("id", rs.getLong("id"));
+                    m.put("account_id", rs.getObject("account_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("side", rs.getString("side"));
+                    m.put("ord_type", rs.getString("ord_type"));
+                    m.put("tif", rs.getString("tif"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("stop_price", rs.getBigDecimal("stop_price"));
+                    m.put("orig_qty", rs.getBigDecimal("orig_qty"));
+                    m.put("status", rs.getString("status"));
+                    m.put("reservation_id", rs.getObject("reservation_id"));
+                    m.put("triggered", rs.getBoolean("triggered"));
+                    return m;
+                },
+                orderId);
+        if (row == null) {
+            return false;
+        }
+        if (!OrderStatus.PENDING_TRIGGER.name().equals(row.get("status")) || Boolean.TRUE.equals(row.get("triggered"))) {
+            return false;
+        }
+        String type = (String) row.get("ord_type");
+        String side = (String) row.get("side");
+        BigDecimal stop = (BigDecimal) row.get("stop_price");
+        if (!StopTriggerRules.shouldTrigger(type, side, stop, lastPrice)) {
+            return false;
+        }
+
+        transition(orderId, OrderStatus.PENDING_TRIGGER, OrderStatus.NEW, "stop triggered last=" + lastPrice);
+        jdbc.update("UPDATE orders SET triggered = TRUE, updated_at = NOW() WHERE id = ?", orderId);
+
+        MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                (String) row.get("symbol"),
+                orderId,
+                (UUID) row.get("account_id"),
+                side,
+                (BigDecimal) row.get("price"),
+                (BigDecimal) row.get("orig_qty"),
+                (String) row.get("tif"),
+                "LIMIT",
+                null));
+        if (match.trades() != null) {
+            for (TradeDto trade : match.trades()) {
+                clearingService.applyTrade(trade);
+            }
+        }
+        if (Boolean.TRUE.equals(match.expired())) {
+            expireRemaining(orderId, (UUID) row.get("reservation_id"), (String) row.get("tif"));
+        }
+        OrderView view = requireOrder(orderId);
+        boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+            userDataPublisher.publishExecutionReport(view, "NEW", null, lastPrice);
+        }
+        userDataPublisher.publishAccountPosition((UUID) row.get("account_id"));
+        return true;
     }
 
     @SuppressWarnings("unchecked")
@@ -393,7 +523,10 @@ public class OrderService {
             throw new BusinessException("ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
         }
 
-        matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
+        // Conditional stops are not on the book until triggered.
+        if (current != OrderStatus.PENDING_TRIGGER) {
+            matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
+        }
 
         UUID reservationId = (UUID) row.get("reservation_id");
         if (reservationId != null) {
@@ -411,7 +544,7 @@ public class OrderService {
         return jdbc.query(
                 """
                 SELECT * FROM orders
-                WHERE account_id = ? AND status IN ('NEW', 'PARTIALLY_FILLED')
+                WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 ORDER BY id DESC
                 """,
                 this::mapOrder,
@@ -506,6 +639,12 @@ public class OrderService {
     }
 
     private OrderView mapOrder(ResultSet rs, int rowNum) throws SQLException {
+        BigDecimal stop = null;
+        try {
+            stop = rs.getBigDecimal("stop_price");
+        } catch (SQLException ignored) {
+            // older rows / projections without column
+        }
         return new OrderView(
                 rs.getLong("id"),
                 rs.getString("client_order_id"),
@@ -515,6 +654,7 @@ public class OrderService {
                 rs.getString("ord_type"),
                 rs.getString("tif"),
                 rs.getBigDecimal("price"),
+                stop,
                 rs.getBigDecimal("orig_qty"),
                 rs.getBigDecimal("executed_qty"),
                 rs.getBigDecimal("cum_quote"),

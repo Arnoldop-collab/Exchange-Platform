@@ -48,6 +48,7 @@ public class OrderController {
             @NotBlank String type,
             @JsonAlias("timeInForce") String tif,
             BigDecimal price,
+            @JsonAlias("stopPrice") BigDecimal stopPrice,
             @DecimalMin("0.00000001") BigDecimal quantity,
             @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
             @NotBlank @Size(max = 64) String clientOrderId) {}
@@ -64,6 +65,7 @@ public class OrderController {
                 request.type(),
                 request.tif(),
                 request.price(),
+                request.stopPrice(),
                 request.quantity(),
                 request.quoteOrderQty(),
                 request.clientOrderId()));

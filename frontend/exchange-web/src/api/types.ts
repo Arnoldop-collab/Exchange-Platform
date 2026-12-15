@@ -36,6 +36,7 @@ export type OrderView = {
   type: string
   timeInForce?: string
   price: string | number
+  stopPrice?: string | number | null
   origQty: string | number
   executedQty: string | number
   cummulativeQuoteQty?: string | number

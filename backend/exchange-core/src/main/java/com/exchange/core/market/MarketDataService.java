@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -24,13 +25,19 @@ public class MarketDataService {
     private final InboxService inboxService;
     private final MatchingClient matchingClient;
     private final MarketWsHub wsHub;
+    private final ApplicationEventPublisher events;
 
     public MarketDataService(
-            JdbcTemplate jdbc, InboxService inboxService, MatchingClient matchingClient, MarketWsHub wsHub) {
+            JdbcTemplate jdbc,
+            InboxService inboxService,
+            MatchingClient matchingClient,
+            MarketWsHub wsHub,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.inboxService = inboxService;
         this.matchingClient = matchingClient;
         this.wsHub = wsHub;
+        this.events = events;
     }
 
     @EventListener
@@ -82,6 +89,7 @@ public class MarketDataService {
             for (String iv : KlineInterval.SUPPORTED) {
                 upsertKline(symbol, source, iv, tradedAt, price, qty, quoteQty);
             }
+            events.publishEvent(new LastPriceUpdatedEvent(symbol, price));
         }
         return inserted == 1;
     }

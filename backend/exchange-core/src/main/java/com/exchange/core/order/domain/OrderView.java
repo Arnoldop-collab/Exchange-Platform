@@ -20,6 +20,7 @@ public record OrderView(
         String type,
         @JsonIgnore String tif,
         BigDecimal price,
+        @JsonProperty("stopPrice") BigDecimal stopPrice,
         BigDecimal origQty,
         BigDecimal executedQty,
         @JsonIgnore BigDecimal cumQuote,

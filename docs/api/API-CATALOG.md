@@ -62,6 +62,7 @@
 | — | 头 `X-MBX-USED-WEIGHT-1M` / `429 Retry-After` | REST 请求权重限频 | M14 |
 | GET/POST | `/api/v1/mfa/*` | TOTP setup/enable/disable/status | M15 |
 | POST | `/api/v1/auth/login` | 可选 `totpCode`；开启 MFA 后必填 | M15 |
+| POST | `/api/v1/order` | 支持 `STOP_LOSS_LIMIT` / `TAKE_PROFIT_LIMIT` + `stopPrice` | M18 |
 
 ## Admin
 | Method | Path | 说明 | 状态 |

@@ -2,6 +2,7 @@ package com.exchange.core.clearing;
 
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.market.LastPriceUpdatedEvent;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderView;
@@ -12,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -24,16 +26,19 @@ public class ClearingService {
     private final LedgerService ledgerService;
     private final OutboxService outboxService;
     private final UserDataPublisher userDataPublisher;
+    private final ApplicationEventPublisher events;
 
     public ClearingService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             OutboxService outboxService,
-            UserDataPublisher userDataPublisher) {
+            UserDataPublisher userDataPublisher,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.outboxService = outboxService;
         this.userDataPublisher = userDataPublisher;
+        this.events = events;
     }
 
     @Transactional
@@ -125,6 +130,7 @@ public class ClearingService {
         payload.put("isBuyerMaker", !takerIsBuy);
         payload.put("source", "LOCAL");
         outboxService.enqueue("TRADE", trade.tradeId(), "TRADE_SETTLED", payload);
+        events.publishEvent(new LastPriceUpdatedEvent(trade.symbol(), trade.price()));
     }
 
     private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId, BigDecimal price) {
@@ -190,6 +196,7 @@ public class ClearingService {
                             rs.getString("ord_type"),
                             rs.getString("tif"),
                             rs.getBigDecimal("price"),
+                            rs.getBigDecimal("stop_price"),
                             rs.getBigDecimal("orig_qty"),
                             rs.getBigDecimal("executed_qty"),
                             rs.getBigDecimal("cum_quote"),

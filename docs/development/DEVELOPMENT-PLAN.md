@@ -30,9 +30,10 @@
 | M15 | TOTP MFA | Authenticator 二次验证登录门禁 | 见 M15-ACCEPTANCE |
 | M16 | 深度图 Depth | 累计深度 SVG + 订单簿量能条 + depth WS | 见 M16-ACCEPTANCE |
 | M17 | 风控后台 / 审计 | admin 审计/用户/订单 + LOCAL bootstrap | 见 M17-ACCEPTANCE |
-| M18 | 合约模拟 | 保证金强平 | 风险场景 |
-| M19 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M20 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M18 | 条件限价单 | STOP_LOSS_LIMIT / TAKE_PROFIT_LIMIT | 见 M18-ACCEPTANCE |
+| M19 | 合约模拟 | 保证金强平 | 风险场景 |
+| M20 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M21 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
