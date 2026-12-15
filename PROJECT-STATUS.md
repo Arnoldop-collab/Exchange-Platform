@@ -62,9 +62,14 @@
 
 ---
 
-## 5. 下一步建议
+## 5. 知识库
+
+- 面试与架构手册：[docs/interview/](docs/interview/)（对标币安**公开**能力 + 本仓实现；含题库）
+
+## 6. 下一步建议
 
 1. 人工评审 Blueprint  
 2. **P1** MFA/API Key HMAC，或 IOC/FOK + MARKET  
 3. 前端补强：K 线 UI、用户订单私有推送  
 4. 真实资金相关开发保持关闭  
+ 

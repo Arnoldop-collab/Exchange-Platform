@@ -5,6 +5,7 @@
 - [**Production Architecture Blueprint**](architecture/PRODUCTION-ARCHITECTURE-BLUEPRINT.md) — 五问评审与质量维度  
 - [**PROJECT-STATUS**](../PROJECT-STATUS.md) — 功能 vs 生产门禁  
 - [ARCH-020 生产准入](architecture/ARCH-020-production-readiness.md)
+- [**面试/架构知识库**](interview/README.md) — 核心架构手册 + 架构师/研发负责人题库
 
 ## 产品
 
