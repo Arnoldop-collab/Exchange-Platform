@@ -4,7 +4,9 @@ package com.exchange.matching.engine;
 public enum TimeInForce {
     GTC,
     IOC,
-    FOK;
+    FOK,
+    /** Post-only (LIMIT_MAKER): reject/expire if the order would take liquidity. */
+    GTX;
 
     public static TimeInForce parse(String raw) {
         if (raw == null || raw.isBlank()) {

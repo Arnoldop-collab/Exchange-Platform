@@ -214,28 +214,39 @@ public class OrderService {
         String side = cmd.side().toUpperCase();
         String type = cmd.type().toUpperCase();
         boolean market = "MARKET".equals(type);
+        boolean limitMaker = "LIMIT_MAKER".equals(type);
         boolean stopLimit = StopTriggerRules.isStopLimitType(type);
         if (!"BUY".equals(side) && !"SELL".equals(side)) {
             throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
-        if (!"LIMIT".equals(type) && !market && !stopLimit) {
+        if (!"LIMIT".equals(type) && !limitMaker && !market && !stopLimit) {
             throw new BusinessException(
                     "UNSUPPORTED_TYPE",
-                    "Supported types: LIMIT, MARKET, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
+                    "Supported types: LIMIT, LIMIT_MAKER, MARKET, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
                     HttpStatus.BAD_REQUEST);
         }
 
-        // Binance Spot: MARKET behaves like IOC (never rests). Stop-limits are GTC until triggered.
-        String tif = market
-                ? "IOC"
-                : (cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase());
+        // Binance Spot: MARKET→IOC; LIMIT_MAKER→GTX post-only; stop-limits GTC until triggered.
+        String tif;
+        if (market) {
+            tif = "IOC";
+        } else if (limitMaker) {
+            tif = "GTX";
+        } else {
+            tif = cmd.tif() == null ? "GTC" : cmd.tif().toUpperCase();
+        }
         if (stopLimit && !"GTC".equals(tif)) {
             throw new BusinessException(
                     "UNSUPPORTED_TIF", "Stop-limit orders support GTC only in LOCAL", HttpStatus.BAD_REQUEST);
         }
-        if (!market && !stopLimit && !"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
+        if (!market
+                && !stopLimit
+                && !"GTC".equals(tif)
+                && !"IOC".equals(tif)
+                && !"FOK".equals(tif)
+                && !"GTX".equals(tif)) {
             throw new BusinessException(
-                    "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK", HttpStatus.BAD_REQUEST);
+                    "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK, GTX", HttpStatus.BAD_REQUEST);
         }
 
         BigDecimal price;
@@ -385,6 +396,7 @@ public class OrderService {
             return view;
         }
 
+        String matchType = market ? "MARKET" : "LIMIT";
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
                 cmd.symbol().toUpperCase(),
                 orderId,
@@ -393,7 +405,7 @@ public class OrderService {
                 price,
                 qty,
                 tif,
-                "LIMIT".equals(type) || market ? type : "LIMIT",
+                matchType,
                 quoteOrderQty));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -624,6 +636,7 @@ public class OrderService {
         String reason = switch (tif) {
             case "IOC" -> "IOC unfilled remainder expired";
             case "FOK" -> "FOK could not fully fill";
+            case "GTX" -> "GTX post-only would take liquidity";
             case "MARKET" -> "MARKET unfilled remainder expired";
             default -> "STP EXPIRE_TAKER";
         };

@@ -92,4 +92,47 @@ class TimeInForceMatchingTest {
         assertEquals(1, buy.trades().size());
         assertEquals(0, buy.leavesQty().compareTo(BigDecimal.ZERO));
     }
+
+    @Test
+    void gtxExpiresWhenWouldTake() {
+        UUID seller = UUID.randomUUID();
+        UUID buyer = UUID.randomUUID();
+        engine.placeLimit("BTCUSDT", 40L, seller, Side.SELL, new BigDecimal("100"), new BigDecimal("1"));
+
+        MatchResult buy = engine.placeLimit(
+                "BTCUSDT",
+                41L,
+                buyer,
+                Side.BUY,
+                new BigDecimal("100"),
+                new BigDecimal("0.5"),
+                TimeInForce.GTX);
+
+        assertTrue(buy.expired());
+        assertFalse(buy.resting());
+        assertEquals(0, buy.trades().size());
+        assertEquals(1, engine.matcher("BTCUSDT").snapshotBook().askLevels());
+        assertEquals(0, engine.matcher("BTCUSDT").snapshotBook().bidLevels());
+    }
+
+    @Test
+    void gtxRestsWhenWouldNotTake() {
+        UUID seller = UUID.randomUUID();
+        UUID buyer = UUID.randomUUID();
+        engine.placeLimit("BTCUSDT", 50L, seller, Side.SELL, new BigDecimal("101"), new BigDecimal("1"));
+
+        MatchResult buy = engine.placeLimit(
+                "BTCUSDT",
+                51L,
+                buyer,
+                Side.BUY,
+                new BigDecimal("100"),
+                new BigDecimal("0.5"),
+                TimeInForce.GTX);
+
+        assertFalse(buy.expired());
+        assertTrue(buy.resting());
+        assertEquals(0, buy.trades().size());
+        assertEquals(1, engine.matcher("BTCUSDT").snapshotBook().bidLevels());
+    }
 }

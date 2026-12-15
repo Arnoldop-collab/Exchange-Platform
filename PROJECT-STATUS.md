@@ -46,7 +46,8 @@
 | M20 | cancelReplace 改单 | 完成验收 | 见 `docs/development/M20-ACCEPTANCE.md` |
 | M21 | 撤销全部挂单 openOrders | 完成验收 | 见 `docs/development/M21-ACCEPTANCE.md` |
 | M22 | 增量 depthUpdate | 完成验收 | 见 `docs/development/M22-ACCEPTANCE.md` |
-| M23+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M23 | GTX / LIMIT_MAKER | 完成验收 | 见 `docs/development/M23-ACCEPTANCE.md` |
+| M24+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -70,8 +71,9 @@
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21）~~ → **已关闭（LOCAL）**；缺按 side 过滤  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
-19. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-20. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
+20. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+21. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

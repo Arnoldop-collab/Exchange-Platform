@@ -34,10 +34,10 @@ export function TradePage() {
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
   const [orderType, setOrderType] = useState<
-    'LIMIT' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT' | 'OCO'
+    'LIMIT' | 'LIMIT_MAKER' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT' | 'OCO'
   >('LIMIT')
   const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
-  const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
+  const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK' | 'GTX'>('GTC')
   const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
   const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
   const loggedIn = Boolean(email)
@@ -326,12 +326,16 @@ export function TradePage() {
                 style={{ width: 170 }}
                 options={[
                   { value: 'LIMIT', label: 'LIMIT' },
+                  { value: 'LIMIT_MAKER', label: 'LIMIT_MAKER' },
                   { value: 'MARKET', label: 'MARKET' },
                   { value: 'STOP_LOSS_LIMIT', label: 'STOP_LOSS_LIMIT' },
                   { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
                   { value: 'OCO', label: 'OCO' },
                 ]}
-                onChange={(v) => setOrderType(v)}
+                onChange={(v) => {
+                  setOrderType(v)
+                  if (v === 'LIMIT_MAKER') setTif('GTX')
+                }}
               />
               {orderType === 'LIMIT' ? (
                 <Select
@@ -341,6 +345,7 @@ export function TradePage() {
                     { value: 'GTC', label: 'GTC' },
                     { value: 'IOC', label: 'IOC' },
                     { value: 'FOK', label: 'FOK' },
+                    { value: 'GTX', label: 'GTX' },
                   ]}
                   onChange={(v) => setTif(v)}
                 />
@@ -393,12 +398,13 @@ export function TradePage() {
                 const byQuote = orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE'
                 const stop =
                   orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
+                const maker = orderType === 'LIMIT_MAKER'
                 placeMut.mutate({
                   symbol: SYMBOL,
                   side,
                   type: orderType,
-                  tif: orderType === 'MARKET' ? 'IOC' : stop ? 'GTC' : tif,
-                  ...(orderType === 'LIMIT' || stop ? { price: String(v.price) } : {}),
+                  tif: orderType === 'MARKET' ? 'IOC' : maker ? 'GTX' : stop ? 'GTC' : tif,
+                  ...(orderType === 'LIMIT' || maker || stop ? { price: String(v.price) } : {}),
                   ...(stop ? { stopPrice: String(v.stopPrice) } : {}),
                   ...(byQuote
                     ? { quoteOrderQty: String(v.quoteOrderQty) }
@@ -408,6 +414,7 @@ export function TradePage() {
               }}
             >
               {orderType === 'LIMIT' ||
+              orderType === 'LIMIT_MAKER' ||
               orderType === 'STOP_LOSS_LIMIT' ||
               orderType === 'TAKE_PROFIT_LIMIT' ||
               orderType === 'OCO' ? (

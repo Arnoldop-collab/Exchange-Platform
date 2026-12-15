@@ -76,6 +76,14 @@ public class SymbolMatcher {
             return new MatchResult(orderId, qty, false, false, true, List.of());
         }
 
+        // Post-only (GTX / LIMIT_MAKER): never take; expire if it would immediately match.
+        if (timeInForce == TimeInForce.GTX) {
+            BookOrder bestOpp = book.bestOpposite(side);
+            if (book.canMatch(side, price, bestOpp)) {
+                return new MatchResult(orderId, qty, false, false, true, List.of());
+            }
+        }
+
         BookOrder taker = new BookOrder(orderId, accountId, side, price, qty, sequence.incrementAndGet());
         List<Trade> trades = new ArrayList<>();
 
@@ -120,6 +128,7 @@ public class SymbolMatcher {
                 return new MatchResult(
                         orderId, taker.leavesQty(), false, false, true, List.copyOf(trades));
             }
+            // GTX that passed the post-only gate always rests as maker.
             book.add(taker);
             return MatchResult.of(orderId, taker.leavesQty(), true, false, List.copyOf(trades));
         }
