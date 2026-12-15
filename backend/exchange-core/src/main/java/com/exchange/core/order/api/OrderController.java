@@ -11,7 +11,6 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
@@ -49,7 +48,8 @@ public class OrderController {
             @NotBlank String type,
             @JsonAlias("timeInForce") String tif,
             BigDecimal price,
-            @NotNull @DecimalMin("0.00000001") BigDecimal quantity,
+            @DecimalMin("0.00000001") BigDecimal quantity,
+            @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
             @NotBlank @Size(max = 64) String clientOrderId) {}
 
     @PostMapping({"/orders", "/order"})
@@ -65,6 +65,7 @@ public class OrderController {
                 request.tif(),
                 request.price(),
                 request.quantity(),
+                request.quoteOrderQty(),
                 request.clientOrderId()));
         return ApiResponse.ok(order, UUID.randomUUID().toString());
     }

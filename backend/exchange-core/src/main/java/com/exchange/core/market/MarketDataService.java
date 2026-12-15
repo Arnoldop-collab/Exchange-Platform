@@ -6,7 +6,6 @@ import com.exchange.core.outbox.OutboxEventMessage;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -79,7 +78,10 @@ public class MarketDataService {
                 Timestamp.from(tradedAt));
         if (inserted == 1) {
             upsertTicker(symbol, source, price, qty, quoteQty);
-            upsertKline(symbol, source, "1m", tradedAt, price, qty, quoteQty);
+            // Binance Spot–style multi-interval projection (LOCAL subset).
+            for (String iv : KlineInterval.SUPPORTED) {
+                upsertKline(symbol, source, iv, tradedAt, price, qty, quoteQty);
+            }
         }
         return inserted == 1;
     }
@@ -181,7 +183,7 @@ public class MarketDataService {
 
     public List<List<Object>> klines(String symbol, String interval, int limit) {
         int capped = Math.min(Math.max(limit, 1), 1000);
-        String iv = interval == null || interval.isBlank() ? "1m" : interval;
+        String iv = KlineInterval.requireSupported(interval);
         List<Map<String, Object>> rows = jdbc.query(
                 """
                 SELECT open_time, open, high, low, close, volume, quote_volume, trade_count
@@ -263,7 +265,7 @@ public class MarketDataService {
             BigDecimal price,
             BigDecimal qty,
             BigDecimal quoteQty) {
-        Instant openTime = tradedAt.truncatedTo(ChronoUnit.MINUTES);
+        Instant openTime = KlineInterval.bucketOpen(tradedAt, interval);
         jdbc.update(
                 """
                 INSERT INTO market_klines (

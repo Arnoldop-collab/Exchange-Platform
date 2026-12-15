@@ -4,11 +4,12 @@ import type { KlineRow } from '../api/types'
 
 type Props = {
   symbol: string
+  interval: string
   rows: KlineRow[] | undefined
   height?: number
 }
 
-export function KlineChart({ symbol, rows, height = 320 }: Props) {
+export function KlineChart({ symbol, interval, rows, height = 320 }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -77,7 +78,7 @@ export function KlineChart({ symbol, rows, height = 320 }: Props) {
     <div className="kline-wrap">
       <div className="kline-meta">
         <span>{symbol}</span>
-        <span className="muted">1m · LOCAL</span>
+        <span className="muted">{interval} · LOCAL</span>
       </div>
       <div ref={wrapRef} className="kline-chart" />
       {!rows?.length ? <div className="kline-empty">暂无 K 线（成交后由撮合清算投影生成）</div> : null}

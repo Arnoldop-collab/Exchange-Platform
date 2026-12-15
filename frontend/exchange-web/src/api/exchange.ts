@@ -33,7 +33,8 @@ export const exchangeApi = {
     type: string
     tif?: string
     price?: string
-    quantity: string
+    quantity?: string
+    quoteOrderQty?: string
     clientOrderId: string
   }) {
     return apiPost<OrderView>('/api/v1/order', body)

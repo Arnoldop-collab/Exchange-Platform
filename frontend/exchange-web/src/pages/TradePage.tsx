@@ -32,6 +32,8 @@ export function TradePage() {
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
   const [orderType, setOrderType] = useState<'LIMIT' | 'MARKET'>('LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
+  const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
+  const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
   useMarketWs(SYMBOL, true)
 
   const tickerQ = useQuery({
@@ -40,8 +42,8 @@ export function TradePage() {
     refetchInterval: 5000,
   })
   const klineQ = useQuery({
-    queryKey: ['klines', SYMBOL, '1m'],
-    queryFn: () => exchangeApi.klines(SYMBOL, '1m', 120),
+    queryKey: ['klines', SYMBOL, interval],
+    queryFn: () => exchangeApi.klines(SYMBOL, interval, 120),
     refetchInterval: 10000,
   })
   const depthQ = useQuery({
@@ -160,8 +162,24 @@ export function TradePage() {
       <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
         <Col span={24}>
           <section className="panel">
-            <Typography.Text className="panel-title">Kline</Typography.Text>
-            <KlineChart symbol={SYMBOL} rows={klineQ.data} />
+            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Typography.Text className="panel-title" style={{ marginBottom: 0 }}>
+                Kline
+              </Typography.Text>
+              <Select
+                size="small"
+                value={interval}
+                style={{ width: 90 }}
+                options={[
+                  { value: '1m', label: '1m' },
+                  { value: '5m', label: '5m' },
+                  { value: '15m', label: '15m' },
+                  { value: '1h', label: '1h' },
+                ]}
+                onChange={(v) => setInterval(v)}
+              />
+            </Space>
+            <KlineChart symbol={SYMBOL} interval={interval} rows={klineQ.data} />
           </section>
         </Col>
       </Row>
@@ -224,19 +242,32 @@ export function TradePage() {
                   ]}
                   onChange={(v) => setTif(v)}
                 />
+              ) : side === 'BUY' ? (
+                <Select
+                  value={marketMode}
+                  style={{ width: 120 }}
+                  options={[
+                    { value: 'BASE', label: 'by qty' },
+                    { value: 'QUOTE', label: 'by quote' },
+                  ]}
+                  onChange={(v) => setMarketMode(v)}
+                />
               ) : null}
             </Space>
             <Form
               layout="vertical"
-              initialValues={{ price: 50000, quantity: 0.01 }}
+              initialValues={{ price: 50000, quantity: 0.01, quoteOrderQty: 1000 }}
               onFinish={(v) => {
+                const byQuote = orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE'
                 placeMut.mutate({
                   symbol: SYMBOL,
                   side,
                   type: orderType,
                   tif: orderType === 'MARKET' ? 'IOC' : tif,
                   ...(orderType === 'LIMIT' ? { price: String(v.price) } : {}),
-                  quantity: String(v.quantity),
+                  ...(byQuote
+                    ? { quoteOrderQty: String(v.quoteOrderQty) }
+                    : { quantity: String(v.quantity) }),
                   clientOrderId: clientOrderId(side.toLowerCase()),
                 })
               }}
@@ -246,9 +277,15 @@ export function TradePage() {
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
-              <Form.Item name="quantity" label={t('qty')} rules={[{ required: true }]}>
-                <InputNumber style={{ width: '100%' }} min={0} step={0.001} />
-              </Form.Item>
+              {orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE' ? (
+                <Form.Item name="quoteOrderQty" label="Quote (USDT)" rules={[{ required: true }]}>
+                  <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                </Form.Item>
+              ) : (
+                <Form.Item name="quantity" label={t('qty')} rules={[{ required: true }]}>
+                  <InputNumber style={{ width: '100%' }} min={0} step={0.001} />
+                </Form.Item>
+              )}
               <Button type="primary" htmlType="submit" block loading={placeMut.isPending} danger={side === 'SELL'}>
                 {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL} {orderType}
               </Button>

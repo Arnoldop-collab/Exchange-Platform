@@ -59,6 +59,18 @@ public record JournalEntry(
                 1, "PLACE_MARKET", symbol, commandSeq, orderId, accountId, side, null, quantity, "IOC");
     }
 
+    /** quantity field stores quote budget for PLACE_MARKET_QUOTE. */
+    public static JournalEntry placeMarketQuote(
+            String symbol,
+            long commandSeq,
+            long orderId,
+            UUID accountId,
+            String side,
+            BigDecimal quoteBudget) {
+        return new JournalEntry(
+                1, "PLACE_MARKET_QUOTE", symbol, commandSeq, orderId, accountId, side, null, quoteBudget, "IOC");
+    }
+
     public static JournalEntry cancel(String symbol, long commandSeq, long orderId) {
         return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null, null);
     }

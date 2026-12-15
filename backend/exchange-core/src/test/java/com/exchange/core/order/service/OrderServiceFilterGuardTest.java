@@ -85,6 +85,7 @@ class OrderServiceFilterGuardTest {
                         "GTC",
                         new BigDecimal("50000.001"),
                         new BigDecimal("0.01"),
+                        null,
                         "cli-bad-tick")));
 
         assertEquals("PRICE_FILTER", ex.getCode());
@@ -107,6 +108,7 @@ class OrderServiceFilterGuardTest {
                         "GTC",
                         new BigDecimal("50000"),
                         new BigDecimal("0.0000005"),
+                        null,
                         "cli-bad-step")));
 
         assertEquals("LOT_SIZE", ex.getCode());
@@ -129,6 +131,7 @@ class OrderServiceFilterGuardTest {
                         "GTC",
                         new BigDecimal("0.01"),
                         new BigDecimal("0.01"),
+                        null,
                         "cli-bad-notional")));
 
         assertEquals("MIN_NOTIONAL", ex.getCode());

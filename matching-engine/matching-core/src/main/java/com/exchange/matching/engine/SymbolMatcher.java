@@ -178,6 +178,77 @@ public class SymbolMatcher {
     }
 
     /**
+     * MARKET buy by quote budget (Binance {@code quoteOrderQty}): spend up to {@code quoteBudget}
+     * against asks; never rests.
+     */
+    public synchronized MatchResult placeMarketByQuote(
+            long orderId, UUID accountId, Side side, BigDecimal quoteBudget) {
+        if (side != Side.BUY) {
+            throw new IllegalArgumentException("quoteOrderQty MARKET currently supports BUY only");
+        }
+        if (quoteBudget == null || quoteBudget.signum() <= 0) {
+            throw new IllegalArgumentException("quoteBudget must be positive");
+        }
+        commandSeq.incrementAndGet();
+        if (book.get(orderId) != null) {
+            BookOrder existing = book.get(orderId);
+            return MatchResult.of(orderId, existing.leavesQty(), true, false, List.of());
+        }
+
+        BigDecimal quoteLeft = quoteBudget;
+        BigDecimal filledBase = BigDecimal.ZERO;
+        List<Trade> trades = new ArrayList<>();
+
+        while (quoteLeft.signum() > 0) {
+            BookOrder maker = book.bestOpposite(side);
+            if (maker == null) {
+                break;
+            }
+            if (maker.accountId().equals(accountId) && stpMode == StpMode.EXPIRE_TAKER) {
+                return new MatchResult(orderId, quoteLeft, false, false, true, List.copyOf(trades));
+            }
+            BigDecimal tradePrice = maker.price();
+            if (tradePrice.signum() <= 0) {
+                break;
+            }
+            // Max base affordable with remaining quote (scale down, never overspend).
+            BigDecimal maxByQuote = quoteLeft.divide(tradePrice, 18, java.math.RoundingMode.DOWN);
+            if (maxByQuote.signum() <= 0) {
+                break;
+            }
+            BigDecimal tradeQty = maxByQuote.min(maker.leavesQty());
+            if (tradeQty.signum() <= 0) {
+                break;
+            }
+            BigDecimal tradeQuote = tradePrice.multiply(tradeQty);
+            maker.fill(tradeQty);
+            filledBase = filledBase.add(tradeQty);
+            quoteLeft = quoteLeft.subtract(tradeQuote);
+            long seq = tradeSeq.incrementAndGet();
+            String tradeId = symbol + "-" + engineEpoch + "-" + seq;
+            trades.add(new Trade(
+                    tradeId,
+                    symbol,
+                    tradePrice,
+                    tradeQty,
+                    maker.orderId(),
+                    orderId,
+                    maker.accountId(),
+                    accountId,
+                    side,
+                    seq));
+            book.consumeBestIfEmpty(side);
+            if (maker.isFullyFilled()) {
+                book.remove(maker.orderId());
+            }
+        }
+
+        boolean expired = quoteLeft.signum() > 0;
+        // leavesQty reports unspent quote remainder for OMS release semantics.
+        return new MatchResult(orderId, expired ? quoteLeft : BigDecimal.ZERO, false, false, expired, List.copyOf(trades));
+    }
+
+    /**
      * Walk opposing book (respecting STP skip of own account) to see if {@code qty} can fully fill
      * at limit {@code price}.
      */

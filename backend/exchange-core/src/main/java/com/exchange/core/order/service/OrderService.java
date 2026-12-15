@@ -57,6 +57,7 @@ public class OrderService {
             String tif,
             BigDecimal price,
             BigDecimal quantity,
+            BigDecimal quoteOrderQty,
             String clientOrderId) {}
 
     @Transactional
@@ -97,27 +98,57 @@ public class OrderService {
         String reserveAsset = "BUY".equals(side) ? quoteAsset : baseAsset;
         int priceScale = rules.priceScale();
 
+        boolean marketByQuote =
+                market && cmd.quoteOrderQty() != null && cmd.quoteOrderQty().signum() > 0;
+        if (market && marketByQuote && cmd.quantity() != null && cmd.quantity().signum() > 0) {
+            throw new BusinessException(
+                    "INVALID_ORDER", "MARKET: use quantity or quoteOrderQty, not both", HttpStatus.BAD_REQUEST);
+        }
+        if (market && !marketByQuote && (cmd.quantity() == null || cmd.quantity().signum() <= 0)) {
+            throw new BusinessException(
+                    "INVALID_ORDER", "MARKET requires quantity or quoteOrderQty", HttpStatus.BAD_REQUEST);
+        }
+        if (marketByQuote && !"BUY".equals(side)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_QUOTE_ORDER", "quoteOrderQty MARKET supports BUY only", HttpStatus.BAD_REQUEST);
+        }
+
+        BigDecimal quoteOrderQty = null;
+
         // Filters on raw input first (reject illegal tick/step), then canonicalize.
         if (market) {
-            BigDecimal ref = referencePrice(cmd.symbol().toUpperCase(), side);
-            PreTradeFilters.validateMarket(rules, cmd.quantity(), ref);
-            try {
-                qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
-            } catch (ArithmeticException ex) {
-                throw new BusinessException(
-                        "FILTER_FAILURE", "qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
-            }
             price = null;
-            if ("BUY".equals(side)) {
-                BigDecimal quoteEstimate = estimateBuyQuote(cmd.symbol().toUpperCase(), qty, priceScale);
-                BigDecimal feeBuffer = quoteEstimate
+            BigDecimal ref = referencePrice(cmd.symbol().toUpperCase(), side);
+            if (marketByQuote) {
+                quoteOrderQty = cmd.quoteOrderQty().setScale(priceScale, RoundingMode.HALF_UP);
+                if (quoteOrderQty.compareTo(rules.minNotional()) < 0) {
+                    throw new BusinessException("MIN_NOTIONAL", "quoteOrderQty below minNotional", HttpStatus.BAD_REQUEST);
+                }
+                qty = estimateBaseFromQuote(cmd.symbol().toUpperCase(), quoteOrderQty, rules);
+                PreTradeFilters.validateMarket(rules, qty.signum() > 0 ? qty : rules.minQty(), ref);
+                BigDecimal feeBuffer = quoteOrderQty
                         .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
                         .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
-                BigDecimal slip =
-                        quoteEstimate.multiply(new BigDecimal("0.05")).setScale(priceScale, RoundingMode.HALF_UP);
-                reserveAmount = quoteEstimate.add(feeBuffer).add(slip);
+                reserveAmount = quoteOrderQty.add(feeBuffer);
             } else {
-                reserveAmount = qty;
+                PreTradeFilters.validateMarket(rules, cmd.quantity(), ref);
+                try {
+                    qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
+                } catch (ArithmeticException ex) {
+                    throw new BusinessException(
+                            "FILTER_FAILURE", "qty scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+                }
+                if ("BUY".equals(side)) {
+                    BigDecimal quoteEstimate = estimateBuyQuote(cmd.symbol().toUpperCase(), qty, priceScale);
+                    BigDecimal feeBuffer = quoteEstimate
+                            .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                            .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+                    BigDecimal slip =
+                            quoteEstimate.multiply(new BigDecimal("0.05")).setScale(priceScale, RoundingMode.HALF_UP);
+                    reserveAmount = quoteEstimate.add(feeBuffer).add(slip);
+                } else {
+                    reserveAmount = qty;
+                }
             }
         } else {
             PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
@@ -184,7 +215,8 @@ public class OrderService {
                 price,
                 qty,
                 tif,
-                type));
+                type,
+                quoteOrderQty));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -192,11 +224,46 @@ public class OrderService {
         }
         if (Boolean.TRUE.equals(match.expired())) {
             expireRemaining(orderId, reservation.reservationId(), market ? "MARKET" : tif);
-        } else if (market && match.leavesQty() != null && match.leavesQty().signum() == 0) {
-            // Fully filled market — release any unused quote reservation remainder.
+        } else if (market) {
+            // Release unused quote reservation remainder after market fill.
             ledgerService.release(reservation.reservationId(), "order-market-release:" + orderId);
         }
         return requireOrder(orderId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private BigDecimal estimateBaseFromQuote(String symbol, BigDecimal quoteBudget, SymbolRules rules) {
+        Map<String, Object> book = matchingClient.book(symbol, 200);
+        Object asksObj = book.get("asks");
+        BigDecimal quoteLeft = quoteBudget;
+        BigDecimal base = BigDecimal.ZERO;
+        if (asksObj instanceof List<?> asks) {
+            for (Object row : asks) {
+                if (quoteLeft.signum() <= 0) {
+                    break;
+                }
+                if (!(row instanceof List<?> lvl) || lvl.size() < 2) {
+                    continue;
+                }
+                BigDecimal px = new BigDecimal(String.valueOf(lvl.get(0)));
+                BigDecimal avail = new BigDecimal(String.valueOf(lvl.get(1)));
+                if (px.signum() <= 0) {
+                    continue;
+                }
+                BigDecimal maxByQuote = quoteLeft.divide(px, rules.qtyScale(), RoundingMode.DOWN);
+                BigDecimal take = maxByQuote.min(avail);
+                if (take.signum() <= 0) {
+                    break;
+                }
+                base = base.add(take);
+                quoteLeft = quoteLeft.subtract(px.multiply(take));
+            }
+        }
+        if (base.signum() <= 0) {
+            // Fallback: minQty so LOT_SIZE validation can run against reference.
+            return rules.minQty();
+        }
+        return base.setScale(rules.qtyScale(), RoundingMode.HALF_UP);
     }
 
     @SuppressWarnings("unchecked")

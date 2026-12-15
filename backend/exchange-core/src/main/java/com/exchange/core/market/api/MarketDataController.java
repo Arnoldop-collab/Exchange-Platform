@@ -59,6 +59,12 @@ public class MarketDataController {
         return ApiResponse.ok(marketDataService.klines(symbol, interval, limit), UUID.randomUUID().toString());
     }
 
+    /** Supported LOCAL intervals (Binance Spot naming subset). */
+    @GetMapping("/klines/intervals")
+    public ApiResponse<List<String>> klineIntervals() {
+        return ApiResponse.ok(com.exchange.core.market.KlineInterval.SUPPORTED, UUID.randomUUID().toString());
+    }
+
     private static void requireSymbol(String symbol) {
         if (symbol == null || symbol.isBlank()) {
             throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
