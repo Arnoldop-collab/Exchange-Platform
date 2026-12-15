@@ -97,6 +97,11 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             throw new ApiKeyAuthException("INVALID_API_KEY", "API key invalid or revoked", 401);
         }
 
+        String clientIp = ClientIp.from(request);
+        if (!IpAllowlist.allows(record.ipAllowlist(), clientIp)) {
+            throw new ApiKeyAuthException("IP_NOT_ALLOWED", "client IP not in API key allowlist", 403);
+        }
+
         String body = request.bodyAsString();
         String pathAndQuery = request.getRequestURI();
         if (request.getQueryString() != null && !request.getQueryString().isBlank()) {

@@ -1,0 +1,78 @@
+package com.exchange.core.common.ratelimit;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Iterator;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+
+/**
+ * In-memory sliding-window weight limiter (LOCAL). Not multi-instance; Redis needed for HA.
+ */
+@Service
+public class RateLimitService {
+
+    public record Decision(boolean allowed, int usedWeight, int limit, long retryAfterMs) {}
+
+    private final RateLimitProperties props;
+    private final ConcurrentHashMap<String, Deque<long[]>> windows = new ConcurrentHashMap<>();
+
+    public RateLimitService(RateLimitProperties props) {
+        this.props = props;
+    }
+
+    public Decision tryAcquire(String bucketKey, int weight) {
+        if (!props.isEnabled()) {
+            return new Decision(true, 0, props.getRequestsPerMinute(), 0);
+        }
+        int limit = Math.max(1, props.getRequestsPerMinute());
+        int w = Math.max(1, weight);
+        long now = System.currentTimeMillis();
+        long windowMs = 60_000L;
+
+        Deque<long[]> q = windows.computeIfAbsent(bucketKey, k -> new ArrayDeque<>());
+        synchronized (q) {
+            while (!q.isEmpty() && q.peekFirst()[0] <= now - windowMs) {
+                q.removeFirst();
+            }
+            int used = 0;
+            for (long[] e : q) {
+                used += (int) e[1];
+            }
+            if (used + w > limit) {
+                long retryAfter = q.isEmpty() ? windowMs : Math.max(1, q.peekFirst()[0] + windowMs - now);
+                return new Decision(false, used, limit, retryAfter);
+            }
+            q.addLast(new long[] {now, w});
+            return new Decision(true, used + w, limit, 0);
+        }
+    }
+
+    public int weightFor(String method, String path) {
+        String m = method == null ? "GET" : method.toUpperCase();
+        String p = path == null ? "" : path;
+        if (("POST".equals(m) || "DELETE".equals(m))
+                && (p.startsWith("/api/v1/order") || p.startsWith("/api/v1/orders"))) {
+            return props.getOrderWeight();
+        }
+        return props.getDefaultWeight();
+    }
+
+    /** Test helper / ops: drop idle buckets (best-effort). */
+    void purgeIdle(long olderThanMs) {
+        long cutoff = System.currentTimeMillis() - olderThanMs;
+        Iterator<ConcurrentHashMap.Entry<String, Deque<long[]>>> it = windows.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            Deque<long[]> q = e.getValue();
+            synchronized (q) {
+                while (!q.isEmpty() && q.peekFirst()[0] < cutoff) {
+                    q.removeFirst();
+                }
+                if (q.isEmpty()) {
+                    it.remove();
+                }
+            }
+        }
+    }
+}

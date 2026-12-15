@@ -58,6 +58,8 @@
 | WS | `/ws/v1/market` | SUBSCRIBE trade/ticker | M6 |
 | POST/PUT/DELETE | `/api/v1/userDataStream` | listenKey 签发/续期/关闭 | M13 |
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |
+| PUT | `/api/v1/apiKeys/{id}/ipAllowlist` | API Key IP 白名单 | M14 |
+| — | 头 `X-MBX-USED-WEIGHT-1M` / `429 Retry-After` | REST 请求权重限频 | M14 |
 
 ## Admin
 | Method | Path | 说明 | 状态 |

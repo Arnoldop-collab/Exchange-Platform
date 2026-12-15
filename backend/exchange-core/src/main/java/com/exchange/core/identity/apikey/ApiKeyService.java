@@ -25,36 +25,45 @@ public class ApiKeyService {
         this.jdbc = jdbc;
     }
 
-    public record CreatedApiKey(UUID id, String apiKey, String apiSecret, String label, String permissions) {}
+    public record CreatedApiKey(
+            UUID id, String apiKey, String apiSecret, String label, String permissions, String ipAllowlist) {}
 
     public record ApiKeyView(
-            UUID id, String apiKey, String label, String permissions, String status, OffsetDateTime createdAt) {}
+            UUID id,
+            String apiKey,
+            String label,
+            String permissions,
+            String status,
+            String ipAllowlist,
+            OffsetDateTime createdAt) {}
 
     @Transactional
-    public CreatedApiKey create(UUID userId, String label, String permissions) {
+    public CreatedApiKey create(UUID userId, String label, String permissions, String ipAllowlist) {
         assertUserActive(userId);
         String perms = normalizePermissions(permissions);
+        String allow = IpAllowlist.normalize(ipAllowlist);
         UUID id = UUID.randomUUID();
         String apiKey = "ex_" + randomHex(16);
         String apiSecret = randomHex(32);
         jdbc.update(
                 """
-                INSERT INTO api_keys (id, user_id, api_key, api_secret, label, permissions, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')
+                INSERT INTO api_keys (id, user_id, api_key, api_secret, label, permissions, status, ip_allowlist)
+                VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)
                 """,
                 id,
                 userId,
                 apiKey,
                 apiSecret,
                 label == null ? "" : label.trim(),
-                perms);
-        return new CreatedApiKey(id, apiKey, apiSecret, label == null ? "" : label.trim(), perms);
+                perms,
+                allow);
+        return new CreatedApiKey(id, apiKey, apiSecret, label == null ? "" : label.trim(), perms, allow);
     }
 
     public List<ApiKeyView> list(UUID userId) {
         return jdbc.query(
                 """
-                SELECT id, api_key, label, permissions, status, created_at
+                SELECT id, api_key, label, permissions, status, ip_allowlist, created_at
                 FROM api_keys WHERE user_id = ? ORDER BY created_at DESC
                 """,
                 (rs, i) -> new ApiKeyView(
@@ -63,8 +72,29 @@ public class ApiKeyService {
                         rs.getString("label"),
                         rs.getString("permissions"),
                         rs.getString("status"),
+                        rs.getString("ip_allowlist") == null ? "" : rs.getString("ip_allowlist"),
                         rs.getObject("created_at", OffsetDateTime.class)),
                 userId);
+    }
+
+    @Transactional
+    public ApiKeyView updateIpAllowlist(UUID userId, UUID keyId, String ipAllowlist) {
+        String allow = IpAllowlist.normalize(ipAllowlist);
+        int n = jdbc.update(
+                """
+                UPDATE api_keys SET ip_allowlist = ?
+                WHERE id = ? AND user_id = ? AND status = 'ACTIVE'
+                """,
+                allow,
+                keyId,
+                userId);
+        if (n != 1) {
+            throw new BusinessException("API_KEY_NOT_FOUND", "API key not found or revoked", HttpStatus.NOT_FOUND);
+        }
+        return list(userId).stream()
+                .filter(v -> v.id().equals(keyId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException("API_KEY_NOT_FOUND", "API key not found", HttpStatus.NOT_FOUND));
     }
 
     @Transactional
@@ -84,7 +114,7 @@ public class ApiKeyService {
     public ApiKeyRecord findActiveByApiKey(String apiKey) {
         return jdbc.query(
                 """
-                SELECT id, user_id, api_key, api_secret, label, permissions, status,
+                SELECT id, user_id, api_key, api_secret, label, permissions, status, ip_allowlist,
                        created_at, revoked_at, last_used_at
                 FROM api_keys WHERE api_key = ? AND status = 'ACTIVE'
                 """,
@@ -154,6 +184,7 @@ public class ApiKeyService {
     }
 
     private static ApiKeyRecord map(ResultSet rs) throws SQLException {
+        String allow = rs.getString("ip_allowlist");
         return new ApiKeyRecord(
                 (UUID) rs.getObject("id"),
                 (UUID) rs.getObject("user_id"),
@@ -162,6 +193,7 @@ public class ApiKeyService {
                 rs.getString("label"),
                 rs.getString("permissions"),
                 rs.getString("status"),
+                allow == null ? "" : allow,
                 rs.getObject("created_at", OffsetDateTime.class),
                 rs.getObject("revoked_at", OffsetDateTime.class),
                 rs.getObject("last_used_at", OffsetDateTime.class));

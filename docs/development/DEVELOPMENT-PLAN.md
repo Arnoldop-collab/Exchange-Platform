@@ -26,10 +26,11 @@
 | M11 | MARKET + K线 UI | 市价吃单 + lightweight-charts | 见 M11-ACCEPTANCE |
 | M12 | quoteOrderQty + 多周期 K | MARKET BUY 按报价预算；1m/5m/15m/1h | 见 M12-ACCEPTANCE |
 | M13 | 用户私有 WS | listenKey + executionReport/余额推送 | 见 M13-ACCEPTANCE |
-| M14 | MFA / 风控后台 | 审计权限、二次认证 | 安全测试 |
-| M15 | 合约模拟 | 保证金强平 | 风险场景 |
-| M16 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M17 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M14 | IP 白名单 + REST 限频 | API Key IP 限制；请求权重 429 | 见 M14-ACCEPTANCE |
+| M15 | MFA / 风控后台 | 审计权限、二次认证 | 安全测试 |
+| M16 | 合约模拟 | 保证金强平 | 风险场景 |
+| M17 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M18 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

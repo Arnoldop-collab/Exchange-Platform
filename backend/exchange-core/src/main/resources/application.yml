@@ -49,6 +49,11 @@ exchange:
   features:
     real-withdraw: false
     mainnet-signing: false
+  rate-limit:
+    enabled: ${EXCHANGE_RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${EXCHANGE_RATE_LIMIT_RPM:600}
+    order-weight: 5
+    default-weight: 1
   security:
     jwt:
       # Override via EXCHANGE_JWT_SECRET in real environments (min 32 chars)

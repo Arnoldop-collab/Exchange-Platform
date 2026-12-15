@@ -14,6 +14,7 @@ public record ApiKeyRecord(
         String label,
         String permissions,
         String status,
+        String ipAllowlist,
         OffsetDateTime createdAt,
         OffsetDateTime revokedAt,
         OffsetDateTime lastUsedAt) {

@@ -1,0 +1,37 @@
+package com.exchange.core.common.ratelimit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class RateLimitServiceTest {
+
+    @Test
+    void rejectsWhenWeightExceeded() {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setEnabled(true);
+        props.setRequestsPerMinute(10);
+        props.setDefaultWeight(1);
+        props.setOrderWeight(5);
+        RateLimitService svc = new RateLimitService(props);
+
+        assertTrue(svc.tryAcquire("ip:1", 5).allowed());
+        assertTrue(svc.tryAcquire("ip:1", 5).allowed());
+        var denied = svc.tryAcquire("ip:1", 1);
+        assertFalse(denied.allowed());
+        assertEquals(10, denied.usedWeight());
+        assertEquals(10, denied.limit());
+    }
+
+    @Test
+    void orderPathUsesHigherWeight() {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setOrderWeight(5);
+        props.setDefaultWeight(1);
+        RateLimitService svc = new RateLimitService(props);
+        assertEquals(5, svc.weightFor("POST", "/api/v1/order"));
+        assertEquals(1, svc.weightFor("GET", "/api/v1/balances"));
+    }
+}

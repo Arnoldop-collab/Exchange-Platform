@@ -1,5 +1,6 @@
 package com.exchange.core.common.config;
 
+import com.exchange.core.common.ratelimit.RateLimitProperties;
 import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
 import com.exchange.core.identity.security.JwtAuthenticationFilter;
 import com.exchange.core.identity.security.JwtProperties;
@@ -19,7 +20,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, RateLimitProperties.class})
 public class SecurityConfig {
 
     @Bean
@@ -72,6 +73,7 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 // JWT first; API-key HMAC overrides when X-MBX-APIKEY is present.
+                // RateLimitFilter is a servlet @Component (runs once outside this chain).
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(apiKeyAuthenticationFilter, JwtAuthenticationFilter.class);
         return http.build();
