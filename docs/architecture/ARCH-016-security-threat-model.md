@@ -34,8 +34,8 @@
 
 ## 3. 控制基线（分阶段）
 
-**现在：** JWT、密码哈希、RBAC 雏形、密钥不进库。  
-**下一阶段：** MFA、API Key+HMAC、IP 白名单、admin 审计、依赖扫描。  
+**现在：** JWT、密码哈希、RBAC 雏形、密钥不进库；**M9** 用户 API Key + HMAC 签名（LOCAL；secret 未 KMS）。  
+**下一阶段：** MFA、IP 白名单、secret KMS、admin 审计、依赖扫描。  
 **真实资金前：** 渗透测试、托管域独立、提现双人、密钥仪式。
 
 ## 4. 明确禁止

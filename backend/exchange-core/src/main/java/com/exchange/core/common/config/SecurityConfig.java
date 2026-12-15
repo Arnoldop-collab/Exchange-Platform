@@ -1,5 +1,6 @@
 package com.exchange.core.common.config;
 
+import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
 import com.exchange.core.identity.security.JwtAuthenticationFilter;
 import com.exchange.core.identity.security.JwtProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,7 +28,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter)
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
+            JwtAuthenticationFilter jwtAuthenticationFilter)
             throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -66,7 +70,9 @@ public class SecurityConfig {
                         .authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                // JWT first; API-key HMAC overrides when X-MBX-APIKEY is present.
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(apiKeyAuthenticationFilter, JwtAuthenticationFilter.class);
         return http.build();
     }
 }

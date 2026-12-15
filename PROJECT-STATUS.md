@@ -32,7 +32,8 @@
 | M6 | 行情 + Outbox | 完成验收 | 见 `docs/development/M6-ACCEPTANCE.md` |
 | M7 | 现货交易前端接真 REST/WS | 完成验收 | 见 `docs/development/M7-ACCEPTANCE.md` |
 | M8 | 盘前过滤器 + exchangeInfo | 完成验收 | 见 `docs/development/M8-ACCEPTANCE.md` |
-| M9+ | MFA/API Key、IOC/FOK、钱包/合约/K8s | 未开始 | — |
+| M9 | API Key + HMAC 签名 | 完成验收 | 见 `docs/development/M9-ACCEPTANCE.md` |
+| M10+ | MFA、IOC/FOK、钱包/合约/K8s | 未开始 | — |
 
 ---
 
@@ -43,7 +44,7 @@
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
 5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8 已关闭 PRICE/LOT/MIN_NOTIONAL**；缺 PERCENT_PRICE/限频/独立 risk  
-6. **P1** 安全：MFA、API Key HMAC、管理审计（ARCH-016）  
+6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**；缺私有 WS/K 线 UI  
 8. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
 9. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
@@ -69,7 +70,7 @@
 ## 6. 下一步建议
 
 1. 人工评审 Blueprint  
-2. **P1** MFA/API Key HMAC，或 IOC/FOK + MARKET  
+2. **P1** MFA，或 IOC/FOK + MARKET  
 3. 前端补强：K 线 UI、用户订单私有推送  
 4. 真实资金相关开发保持关闭  
  

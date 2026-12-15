@@ -221,7 +221,7 @@ sequenceDiagram
 | `DELETE /api/v3/order` | `DELETE /api/v1/order/{id}` |
 | `openOrders` / `myTrades` | 同名风格路径 |
 | depth / ticker / trades / klines | M6 REST + `/ws/v1/market` |
-| API Key HMAC | **未实现**（面试说缺口） |
+| API Key HMAC | **M9** `X-MBX-APIKEY` + HMAC-SHA256（缺 KMS/MFA） |
 | MARKET / IOC / FOK | **未实现** |
 
 ---

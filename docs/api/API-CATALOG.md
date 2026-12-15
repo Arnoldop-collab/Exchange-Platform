@@ -16,6 +16,10 @@
 | GET | `/api/v1/auth/me` | 当前用户资料（需 Bearer） | M1 |
 | POST | `/api/v1/auth/refresh` | 刷新 | Planned |
 | POST | `/api/v1/auth/logout` | 登出 | Planned |
+| POST | `/api/v1/apiKeys` | 创建 API Key（JWT；secret 仅一次） | M9 |
+| GET | `/api/v1/apiKeys` | 列出 API Key（无 secret） | M9 |
+| DELETE | `/api/v1/apiKeys/{id}` | 吊销 | M9 |
+| — | 头 `X-MBX-APIKEY` + HMAC | 签名访问私有 REST（与 JWT 并存） | M9 |
 
 ## Spot / Orders
 | Method | Path | 说明 | 状态 |

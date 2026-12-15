@@ -21,7 +21,8 @@
 | M6 | 行情与 WS | ticker/depth/trades/kline | 恢复+延迟证据 |
 | M7 | 现货交易前端 | 模拟交易闭环 | E2E |
 | M8 | 盘前过滤器 + exchangeInfo | PRICE/LOT/MIN_NOTIONAL | 拒绝无冻结 |
-| M9 | 钱包模拟 / TIF 扩展 | 充提模拟或 IOC/FOK | 签名仍禁用 |
+| M9 | API Key + HMAC | 程序化签名访问 | secret KMS 仍缺 |
+| M9b | 钱包模拟 / TIF 扩展 | 充提模拟或 IOC/FOK | 签名仍禁用 |
 | M10 | 合约模拟 | 保证金强平 | 风险场景 |
 | M11 | 风控与后台 | 审计权限 | 安全测试 |
 | M12 | 安全压测灾备 | 演练与基线 | 生产准入评审 |

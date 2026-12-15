@@ -40,6 +40,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (Exception ignored) {
+                // Invalid bearer must not wipe a successful API-key authentication set later;
+                // if we failed while attempting bearer, clear only bearer attempt.
                 SecurityContextHolder.clearContext();
             }
         }
