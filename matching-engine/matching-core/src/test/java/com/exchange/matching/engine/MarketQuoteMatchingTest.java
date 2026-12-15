@@ -39,4 +39,35 @@ class MarketQuoteMatchingTest {
         assertEquals(0, buy.trades().size());
         assertEquals(0, buy.leavesQty().compareTo(new BigDecimal("100")));
     }
+
+    @Test
+    void sellByQuoteReceivesAcrossBids() {
+        UUID buyer = UUID.randomUUID();
+        UUID seller = UUID.randomUUID();
+        engine.placeLimit("BTCUSDT", 20L, buyer, Side.BUY, new BigDecimal("100"), new BigDecimal("1"));
+        engine.placeLimit("BTCUSDT", 21L, buyer, Side.BUY, new BigDecimal("90"), new BigDecimal("1"));
+
+        // Target 150 quote: 1.0 @ 100 (=100) + floor(50/90) @ 90
+        MatchResult sell = engine.placeMarketByQuote(
+                "BTCUSDT", 22L, seller, Side.SELL, new BigDecimal("150"));
+
+        assertEquals(2, sell.trades().size());
+        assertEquals(0, sell.trades().get(0).qty().compareTo(new BigDecimal("1")));
+        assertTrue(sell.trades().get(1).qty().signum() > 0);
+        assertFalse(sell.resting());
+        BigDecimal received = sell.trades().stream()
+                .map(t -> t.price().multiply(t.qty()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertTrue(received.compareTo(new BigDecimal("150")) <= 0);
+    }
+
+    @Test
+    void sellByQuoteExpiresWhenBookEmpty() {
+        UUID seller = UUID.randomUUID();
+        MatchResult sell = engine.placeMarketByQuote(
+                "ETHUSDT", 30L, seller, Side.SELL, new BigDecimal("100"));
+        assertTrue(sell.expired());
+        assertEquals(0, sell.trades().size());
+        assertEquals(0, sell.leavesQty().compareTo(new BigDecimal("100")));
+    }
 }

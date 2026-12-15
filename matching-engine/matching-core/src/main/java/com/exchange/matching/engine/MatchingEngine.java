@@ -97,6 +97,16 @@ public class MatchingEngine {
 
     public MatchResult placeMarketByQuote(
             String symbol, long orderId, UUID accountId, Side side, BigDecimal quoteBudget) {
+        return placeMarketByQuote(symbol, orderId, accountId, side, quoteBudget, null);
+    }
+
+    public MatchResult placeMarketByQuote(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal quoteBudget,
+            BigDecimal maxBaseQty) {
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
         synchronized (matcher) {
@@ -106,7 +116,7 @@ public class MatchingEngine {
                         JournalEntry.placeMarketQuote(sym, nextCmd, orderId, accountId, side.name(), quoteBudget));
                 persistence.flush();
             }
-            MatchResult result = matcher.placeMarketByQuote(orderId, accountId, side, quoteBudget);
+            MatchResult result = matcher.placeMarketByQuote(orderId, accountId, side, quoteBudget, maxBaseQty);
             maybeSnapshot(matcher);
             return result;
         }

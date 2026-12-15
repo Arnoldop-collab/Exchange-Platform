@@ -48,7 +48,8 @@
 | M22 | 增量 depthUpdate | 完成验收 | 见 `docs/development/M22-ACCEPTANCE.md` |
 | M23 | GTX / LIMIT_MAKER | 完成验收 | 见 `docs/development/M23-ACCEPTANCE.md` |
 | M24 | PERCENT_PRICE 过滤器 | 完成验收 | 见 `docs/development/M24-ACCEPTANCE.md` |
-| M25+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M25 | MARKET SELL quoteOrderQty | 完成验收 | 见 `docs/development/M25-ACCEPTANCE.md` |
+| M26+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -61,7 +62,7 @@
 5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE**；缺独立 risk / MAX_NUM_* 
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
-8. ~~quoteOrderQty + 多周期 K 线（M12）~~ → **已关闭（LOCAL 子集）**；缺 SELL-by-quote / 全量 interval  
+8. ~~quoteOrderQty + 多周期 K 线（M12/M25）~~ → **已关闭 BUY+SELL quoteOrderQty**；缺全量 kline interval 
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
 10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
@@ -74,8 +75,9 @@
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
 19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
 20. ~~PERCENT_PRICE（M24）~~ → **已关闭（LOCAL）**；缺 avgPriceMins 加权窗  
-21. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-22. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
+22. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+23. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

@@ -349,7 +349,7 @@ export function TradePage() {
                   ]}
                   onChange={(v) => setTif(v)}
                 />
-              ) : orderType === 'MARKET' && side === 'BUY' ? (
+              ) : orderType === 'MARKET' ? (
                 <Select
                   value={marketMode}
                   style={{ width: 120 }}
@@ -395,7 +395,7 @@ export function TradePage() {
                   })
                   return
                 }
-                const byQuote = orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE'
+                const byQuote = orderType === 'MARKET' && marketMode === 'QUOTE'
                 const stop =
                   orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
                 const maker = orderType === 'LIMIT_MAKER'
@@ -432,7 +432,7 @@ export function TradePage() {
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
-              {orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE' ? (
+              {orderType === 'MARKET' && marketMode === 'QUOTE' ? (
                 <Form.Item name="quoteOrderQty" label="Quote (USDT)" rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>

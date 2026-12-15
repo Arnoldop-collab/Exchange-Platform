@@ -44,12 +44,14 @@ public class MatchingController {
         String type = request.type() == null || request.type().isBlank() ? "LIMIT" : request.type().toUpperCase();
         if ("MARKET".equals(type)) {
             if (request.quoteOrderQty() != null && request.quoteOrderQty().signum() > 0) {
+                // quantity from OMS is origQty cap so executedQty never exceeds origQty.
                 return engine.placeMarketByQuote(
                         request.symbol(),
                         request.orderId(),
                         request.accountId(),
                         side,
-                        request.quoteOrderQty());
+                        request.quoteOrderQty(),
+                        request.quantity());
             }
             return engine.placeMarket(
                     request.symbol(), request.orderId(), request.accountId(), side, request.quantity());

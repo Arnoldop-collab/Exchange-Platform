@@ -268,11 +268,6 @@ public class OrderService {
             throw new BusinessException(
                     "INVALID_ORDER", "MARKET requires quantity or quoteOrderQty", HttpStatus.BAD_REQUEST);
         }
-        if (marketByQuote && !"BUY".equals(side)) {
-            throw new BusinessException(
-                    "UNSUPPORTED_QUOTE_ORDER", "quoteOrderQty MARKET supports BUY only", HttpStatus.BAD_REQUEST);
-        }
-
         BigDecimal quoteOrderQty = null;
 
         // Filters on raw input first (reject illegal tick/step), then canonicalize.
@@ -284,12 +279,24 @@ public class OrderService {
                 if (quoteOrderQty.compareTo(rules.minNotional()) < 0) {
                     throw new BusinessException("MIN_NOTIONAL", "quoteOrderQty below minNotional", HttpStatus.BAD_REQUEST);
                 }
-                qty = estimateBaseFromQuote(cmd.symbol().toUpperCase(), quoteOrderQty, rules);
-                PreTradeFilters.validateMarket(rules, qty.signum() > 0 ? qty : rules.minQty(), ref);
-                BigDecimal feeBuffer = quoteOrderQty
-                        .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
-                        .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
-                reserveAmount = quoteOrderQty.add(feeBuffer);
+                qty = estimateBaseFromQuote(cmd.symbol().toUpperCase(), quoteOrderQty, rules, side);
+                if (qty.signum() <= 0) {
+                    throw new BusinessException(
+                            "NO_LIQUIDITY",
+                            "No opposing book for quoteOrderQty MARKET",
+                            HttpStatus.BAD_REQUEST);
+                }
+                PreTradeFilters.validateMarket(rules, qty, ref);
+                if ("BUY".equals(side)) {
+                    BigDecimal feeBuffer = quoteOrderQty
+                            .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                            .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+                    reserveAmount = quoteOrderQty.add(feeBuffer);
+                } else {
+                    // SELL freezes base; pad estimate for adverse walk / fee on quote proceeds.
+                    BigDecimal slip = qty.multiply(new BigDecimal("0.05")).setScale(rules.qtyScale(), RoundingMode.HALF_UP);
+                    reserveAmount = qty.add(slip.max(rules.minQty()));
+                }
             } else {
                 PreTradeFilters.validateMarket(rules, cmd.quantity(), ref);
                 try {
@@ -534,13 +541,15 @@ public class OrderService {
     }
 
     @SuppressWarnings("unchecked")
-    private BigDecimal estimateBaseFromQuote(String symbol, BigDecimal quoteBudget, SymbolRules rules) {
+    private BigDecimal estimateBaseFromQuote(
+            String symbol, BigDecimal quoteBudget, SymbolRules rules, String side) {
         Map<String, Object> book = matchingClient.book(symbol, 200);
-        Object asksObj = book.get("asks");
+        // BUY spends quote on asks; SELL receives quote from bids.
+        Object levelsObj = "BUY".equals(side) ? book.get("asks") : book.get("bids");
         BigDecimal quoteLeft = quoteBudget;
         BigDecimal base = BigDecimal.ZERO;
-        if (asksObj instanceof List<?> asks) {
-            for (Object row : asks) {
+        if (levelsObj instanceof List<?> levels) {
+            for (Object row : levels) {
                 if (quoteLeft.signum() <= 0) {
                     break;
                 }
@@ -562,10 +571,10 @@ public class OrderService {
             }
         }
         if (base.signum() <= 0) {
-            // Fallback: minQty so LOT_SIZE validation can run against reference.
-            return rules.minQty();
+            return BigDecimal.ZERO;
         }
-        return base.setScale(rules.qtyScale(), RoundingMode.HALF_UP);
+        // DOWN so matching (also DOWN) never fills above OMS origQty when capped.
+        return base.setScale(rules.qtyScale(), RoundingMode.DOWN);
     }
 
     @SuppressWarnings("unchecked")

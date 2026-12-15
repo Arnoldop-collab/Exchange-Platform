@@ -187,13 +187,20 @@ public class SymbolMatcher {
     }
 
     /**
-     * MARKET buy by quote budget (Binance {@code quoteOrderQty}): spend up to {@code quoteBudget}
-     * against asks; never rests.
+     * MARKET by quote budget (Binance {@code quoteOrderQty}):
+     * BUY — spend up to {@code quoteBudget} against asks;
+     * SELL — sell base to receive up to {@code quoteBudget} against bids.
+     * Never rests. {@code leavesQty} is unmet quote remainder when expired.
      */
     public synchronized MatchResult placeMarketByQuote(
             long orderId, UUID accountId, Side side, BigDecimal quoteBudget) {
-        if (side != Side.BUY) {
-            throw new IllegalArgumentException("quoteOrderQty MARKET currently supports BUY only");
+        return placeMarketByQuote(orderId, accountId, side, quoteBudget, null);
+    }
+
+    public synchronized MatchResult placeMarketByQuote(
+            long orderId, UUID accountId, Side side, BigDecimal quoteBudget, BigDecimal maxBaseQty) {
+        if (side != Side.BUY && side != Side.SELL) {
+            throw new IllegalArgumentException("side must be BUY or SELL");
         }
         if (quoteBudget == null || quoteBudget.signum() <= 0) {
             throw new IllegalArgumentException("quoteBudget must be positive");
@@ -209,6 +216,9 @@ public class SymbolMatcher {
         List<Trade> trades = new ArrayList<>();
 
         while (quoteLeft.signum() > 0) {
+            if (maxBaseQty != null && filledBase.compareTo(maxBaseQty) >= 0) {
+                break;
+            }
             BookOrder maker = book.bestOpposite(side);
             if (maker == null) {
                 break;
@@ -226,6 +236,13 @@ public class SymbolMatcher {
                 break;
             }
             BigDecimal tradeQty = maxByQuote.min(maker.leavesQty());
+            if (maxBaseQty != null) {
+                BigDecimal room = maxBaseQty.subtract(filledBase);
+                if (room.signum() <= 0) {
+                    break;
+                }
+                tradeQty = tradeQty.min(room);
+            }
             if (tradeQty.signum() <= 0) {
                 break;
             }
