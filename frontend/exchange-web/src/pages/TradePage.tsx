@@ -33,9 +33,10 @@ export function TradePage() {
   const logout = useAuthStore((s) => s.logout)
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
-  const [orderType, setOrderType] = useState<'LIMIT' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>(
-    'LIMIT',
-  )
+  const [orderType, setOrderType] = useState<
+    'LIMIT' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT' | 'OCO'
+  >('LIMIT')
+  const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
   const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
   const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
@@ -79,19 +80,32 @@ export function TradePage() {
     refetchInterval: 5000,
   })
 
+  const invalidateTrade = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['openOrders'] }),
+      qc.invalidateQueries({ queryKey: ['balances'] }),
+      qc.invalidateQueries({ queryKey: ['myTrades', SYMBOL] }),
+      qc.invalidateQueries({ queryKey: ['depth', SYMBOL] }),
+      qc.invalidateQueries({ queryKey: ['ticker', SYMBOL] }),
+      qc.invalidateQueries({ queryKey: ['publicTrades', SYMBOL] }),
+      qc.invalidateQueries({ queryKey: ['klines', SYMBOL] }),
+    ])
+  }
+
   const placeMut = useMutation({
     mutationFn: exchangeApi.placeOrder,
     onSuccess: async () => {
       message.success(t('orderPlaced'))
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['openOrders'] }),
-        qc.invalidateQueries({ queryKey: ['balances'] }),
-        qc.invalidateQueries({ queryKey: ['myTrades', SYMBOL] }),
-        qc.invalidateQueries({ queryKey: ['depth', SYMBOL] }),
-        qc.invalidateQueries({ queryKey: ['ticker', SYMBOL] }),
-        qc.invalidateQueries({ queryKey: ['publicTrades', SYMBOL] }),
-        qc.invalidateQueries({ queryKey: ['klines', SYMBOL] }),
-      ])
+      await invalidateTrade()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const placeOcoMut = useMutation({
+    mutationFn: exchangeApi.placeOco,
+    onSuccess: async () => {
+      message.success(t('orderPlaced'))
+      await invalidateTrade()
     },
     onError: (e) => message.error(errorMessage(e)),
   })
@@ -297,6 +311,7 @@ export function TradePage() {
                   { value: 'MARKET', label: 'MARKET' },
                   { value: 'STOP_LOSS_LIMIT', label: 'STOP_LOSS_LIMIT' },
                   { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
+                  { value: 'OCO', label: 'OCO' },
                 ]}
                 onChange={(v) => setOrderType(v)}
               />
@@ -321,12 +336,42 @@ export function TradePage() {
                   ]}
                   onChange={(v) => setMarketMode(v)}
                 />
+              ) : orderType === 'OCO' ? (
+                <Select
+                  value={ocoStopType}
+                  style={{ width: 170 }}
+                  options={[
+                    { value: 'STOP_LOSS_LIMIT', label: 'stop: SL' },
+                    { value: 'TAKE_PROFIT_LIMIT', label: 'stop: TP' },
+                  ]}
+                  onChange={(v) => setOcoStopType(v)}
+                />
               ) : null}
             </Space>
             <Form
               layout="vertical"
-              initialValues={{ price: 50000, stopPrice: 49000, quantity: 0.01, quoteOrderQty: 1000 }}
+              initialValues={{
+                price: 50000,
+                stopPrice: 49000,
+                stopLimitPrice: 48500,
+                quantity: 0.01,
+                quoteOrderQty: 1000,
+              }}
               onFinish={(v) => {
+                if (orderType === 'OCO') {
+                  const listId = clientOrderId('oco')
+                  placeOcoMut.mutate({
+                    symbol: SYMBOL,
+                    side,
+                    quantity: String(v.quantity),
+                    price: String(v.price),
+                    stopPrice: String(v.stopPrice),
+                    stopLimitPrice: String(v.stopLimitPrice),
+                    stopLimitType: ocoStopType,
+                    listClientOrderId: listId,
+                  })
+                  return
+                }
                 const byQuote = orderType === 'MARKET' && side === 'BUY' && marketMode === 'QUOTE'
                 const stop =
                   orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
@@ -346,13 +391,19 @@ export function TradePage() {
             >
               {orderType === 'LIMIT' ||
               orderType === 'STOP_LOSS_LIMIT' ||
-              orderType === 'TAKE_PROFIT_LIMIT' ? (
-                <Form.Item name="price" label={t('price')} rules={[{ required: true }]}>
+              orderType === 'TAKE_PROFIT_LIMIT' ||
+              orderType === 'OCO' ? (
+                <Form.Item name="price" label={orderType === 'OCO' ? 'Limit price' : t('price')} rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
-              {orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT' ? (
+              {orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT' || orderType === 'OCO' ? (
                 <Form.Item name="stopPrice" label={t('stopPrice')} rules={[{ required: true }]}>
+                  <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                </Form.Item>
+              ) : null}
+              {orderType === 'OCO' ? (
+                <Form.Item name="stopLimitPrice" label="Stop limit price" rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
@@ -365,7 +416,13 @@ export function TradePage() {
                   <InputNumber style={{ width: '100%' }} min={0} step={0.001} />
                 </Form.Item>
               )}
-              <Button type="primary" htmlType="submit" block loading={placeMut.isPending} danger={side === 'SELL'}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                loading={placeMut.isPending || placeOcoMut.isPending}
+                danger={side === 'SELL'}
+              >
                 {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL} {orderType}
               </Button>
             </Form>
@@ -480,6 +537,12 @@ export function TradePage() {
               dataSource={openQ.data ?? []}
               columns={[
                 { title: 'ID', dataIndex: 'orderId', width: 70 },
+                {
+                  title: 'List',
+                  dataIndex: 'orderListId',
+                  width: 70,
+                  render: (v) => (v && v > 0 ? v : '—'),
+                },
                 { title: t('side'), dataIndex: 'side' },
                 { title: t('price'), dataIndex: 'price', render: (v) => fmtNum(v, 2) },
                 { title: t('qty'), dataIndex: 'origQty', render: (v) => fmtNum(v, 6) },

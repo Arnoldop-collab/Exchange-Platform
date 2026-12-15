@@ -27,6 +27,7 @@ public record OrderView(
         String status,
         @JsonIgnore UUID reservationId,
         @JsonIgnore String mode,
+        @JsonIgnore Long orderListIdRaw,
         @JsonIgnore OffsetDateTime createdAt,
         @JsonIgnore OffsetDateTime updatedAt) {
 
@@ -52,6 +53,6 @@ public record OrderView(
 
     @JsonGetter("orderListId")
     public long orderListId() {
-        return -1L;
+        return orderListIdRaw == null ? -1L : orderListIdRaw;
     }
 }

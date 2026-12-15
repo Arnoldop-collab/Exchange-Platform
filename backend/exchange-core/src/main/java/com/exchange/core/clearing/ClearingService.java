@@ -5,6 +5,7 @@ import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.market.LastPriceUpdatedEvent;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
+import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.outbox.OutboxService;
 import com.exchange.core.userdata.UserDataPublisher;
@@ -177,6 +178,9 @@ public class ClearingService {
         if (view != null) {
             userDataPublisher.publishExecutionReport(view, "TRADE", qty, price);
             userDataPublisher.publishAccountPosition(view.accountId());
+            if (to == OrderStatus.FILLED && view.orderListIdRaw() != null) {
+                events.publishEvent(new OrderTerminalEvent(orderId, OrderStatus.FILLED.name(), view.orderListIdRaw()));
+            }
         }
     }
 
@@ -186,6 +190,11 @@ public class ClearingService {
                 rs -> {
                     if (!rs.next()) {
                         return null;
+                    }
+                    Long listId = null;
+                    Object rawList = rs.getObject("order_list_id");
+                    if (rawList instanceof Number n) {
+                        listId = n.longValue();
                     }
                     return new OrderView(
                             rs.getLong("id"),
@@ -203,6 +212,7 @@ public class ClearingService {
                             rs.getString("status"),
                             (UUID) rs.getObject("reservation_id"),
                             rs.getString("mode"),
+                            listId,
                             rs.getObject("created_at", OffsetDateTime.class),
                             rs.getObject("updated_at", OffsetDateTime.class));
                 },

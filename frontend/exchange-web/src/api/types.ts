@@ -41,6 +41,16 @@ export type OrderView = {
   executedQty: string | number
   cummulativeQuoteQty?: string | number
   status: string
+  orderListId?: number
+}
+
+export type OcoOrderListView = {
+  orderListId: number
+  listClientOrderId: string
+  symbol: string
+  contingencyType: string
+  listStatus: string
+  orders: OrderView[]
 }
 
 export type TradeView = {

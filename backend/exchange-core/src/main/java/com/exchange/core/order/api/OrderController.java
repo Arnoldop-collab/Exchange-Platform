@@ -3,8 +3,10 @@ package com.exchange.core.order.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
+import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
 import com.exchange.core.order.service.SymbolCatalog;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -68,8 +70,57 @@ public class OrderController {
                 request.stopPrice(),
                 request.quantity(),
                 request.quoteOrderQty(),
-                request.clientOrderId()));
+                request.clientOrderId(),
+                null));
         return ApiResponse.ok(order, UUID.randomUUID().toString());
+    }
+
+    public record PlaceOcoRequest(
+            @NotBlank String symbol,
+            @NotBlank String side,
+            @DecimalMin("0.00000001") BigDecimal quantity,
+            @DecimalMin("0.00000001") BigDecimal price,
+            @JsonAlias("stopPrice") @DecimalMin("0.00000001") BigDecimal stopPrice,
+            @JsonAlias("stopLimitPrice") @DecimalMin("0.00000001") BigDecimal stopLimitPrice,
+            @JsonAlias("stopLimitType") String stopLimitType,
+            @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
+            @Size(max = 64) @JsonAlias("limitClientOrderId") String limitClientOrderId,
+            @Size(max = 64) @JsonAlias("stopClientOrderId") String stopClientOrderId) {}
+
+    /** Binance Spot–style OCO: LIMIT + stop-limit; one fill/cancel cancels the other. */
+    @PostMapping({"/order/oco", "/orderList/oco"})
+    public ApiResponse<OcoOrderListView> placeOco(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOcoRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OcoOrderListView list = orderService.placeOco(new PlaceOcoCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.side(),
+                request.quantity(),
+                request.price(),
+                request.stopPrice(),
+                request.stopLimitPrice(),
+                request.stopLimitType(),
+                request.listClientOrderId(),
+                request.limitClientOrderId(),
+                request.stopClientOrderId()));
+        return ApiResponse.ok(list, UUID.randomUUID().toString());
+    }
+
+    @GetMapping({"/orderList/{listId}", "/orderLists/{listId}"})
+    public ApiResponse<OcoOrderListView> getOrderList(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable("listId") long listId) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(orderService.getOrderList(accountId, listId), UUID.randomUUID().toString());
+    }
+
+    @DeleteMapping({"/orderList/{listId}", "/orderLists/{listId}"})
+    public ApiResponse<OcoOrderListView> cancelOrderList(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable("listId") long listId) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.cancelOrderList(principal.userId(), accountId, listId), UUID.randomUUID().toString());
     }
 
     @DeleteMapping({"/orders/{orderId}", "/order/{orderId}"})

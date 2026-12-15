@@ -42,7 +42,8 @@
 | M16 | 深度图 Depth Chart | 完成验收 | 见 `docs/development/M16-ACCEPTANCE.md` |
 | M17 | 风控/运营后台审计 | 完成验收 | 见 `docs/development/M17-ACCEPTANCE.md` |
 | M18 | STOP_LOSS/TAKE_PROFIT_LIMIT | 完成验收 | 见 `docs/development/M18-ACCEPTANCE.md` |
-| M19+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M19 | OCO（LIMIT + stop-limit） | 完成验收 | 见 `docs/development/M19-ACCEPTANCE.md` |
+| M20+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -61,9 +62,10 @@
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；缺增量 depthUpdate  
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
-14. ~~条件限价单（M18）~~ → **已关闭（STOP/TP LIMIT）**；缺 OCO / 市价条件单  
-15. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-16. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+14. ~~条件限价单（M18）~~ → **已关闭（STOP/TP LIMIT）**；缺市价条件单 / trailing  
+15. ~~OCO（M19）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTO/OTOCO / 多实例事件总线  
+16. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+17. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 
@@ -87,6 +89,6 @@
 
 1. 人工评审 Blueprint  
 2. **P1** secret KMS / 备份恢复码  
-3. 增量 depthUpdate / 提现审批流  
+3. 增量 depthUpdate / OTOCO / 提现审批流  
 4. 真实资金相关开发保持关闭  
 

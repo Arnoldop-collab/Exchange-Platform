@@ -7,7 +7,9 @@ import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
+import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderStatus;
+import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.filter.PreTradeFilters;
@@ -18,9 +20,11 @@ import java.math.RoundingMode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -37,6 +41,7 @@ public class OrderService {
     private final ClearingService clearingService;
     private final SymbolCatalog symbolCatalog;
     private final UserDataPublisher userDataPublisher;
+    private final ApplicationEventPublisher events;
 
     public OrderService(
             JdbcTemplate jdbc,
@@ -44,13 +49,15 @@ public class OrderService {
             MatchingClient matchingClient,
             ClearingService clearingService,
             SymbolCatalog symbolCatalog,
-            UserDataPublisher userDataPublisher) {
+            UserDataPublisher userDataPublisher,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
         this.clearingService = clearingService;
         this.symbolCatalog = symbolCatalog;
         this.userDataPublisher = userDataPublisher;
+        this.events = events;
     }
 
     public record PlaceOrderCommand(
@@ -64,7 +71,22 @@ public class OrderService {
             BigDecimal stopPrice,
             BigDecimal quantity,
             BigDecimal quoteOrderQty,
-            String clientOrderId) {}
+            String clientOrderId,
+            Long orderListId) {}
+
+    public record PlaceOcoCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            String side,
+            BigDecimal quantity,
+            BigDecimal price,
+            BigDecimal stopPrice,
+            BigDecimal stopLimitPrice,
+            String stopLimitType,
+            String listClientOrderId,
+            String limitClientOrderId,
+            String stopClientOrderId) {}
 
     @Transactional
     public OrderView place(PlaceOrderCommand cmd) {
@@ -208,14 +230,16 @@ public class OrderService {
         OrderStatus initialStatus = stopLimit ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW;
         BigDecimal persistPrice = price;
         BigDecimal persistStop = stopPrice;
+        Long orderListId = cmd.orderListId();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var ps = connection.prepareStatement(
                     """
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
-                      price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE)
+                      price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered,
+                      order_list_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -230,6 +254,11 @@ public class OrderService {
             ps.setBigDecimal(10, qty);
             ps.setString(11, initialStatus.name());
             ps.setObject(12, reservation.reservationId());
+            if (orderListId == null) {
+                ps.setObject(13, null);
+            } else {
+                ps.setLong(13, orderListId);
+            }
             return ps;
         }, keyHolder);
 
@@ -486,44 +515,190 @@ public class OrderService {
         OrderView view = requireOrder(orderId);
         userDataPublisher.publishExecutionReport(view, "EXPIRED", null, null);
         userDataPublisher.publishAccountPosition(view.accountId());
+        publishTerminalIfListed(view, OrderStatus.EXPIRED.name());
     }
 
     @Transactional
     public OrderView cancel(UUID userId, UUID accountId, long orderId) {
         assertAccountOwner(userId, accountId);
-        Map<String, Object> row = jdbc.query(
-                """
-                SELECT id, status, reservation_id, account_id, symbol
-                FROM orders WHERE id = ? FOR UPDATE
-                """,
-                rs -> {
-                    if (!rs.next()) {
-                        return null;
-                    }
-                    return Map.of(
-                            "id", rs.getLong("id"),
-                            "status", rs.getString("status"),
-                            "reservation_id", rs.getObject("reservation_id"),
-                            "account_id", rs.getObject("account_id"),
-                            "symbol", rs.getString("symbol"));
-                },
-                orderId);
+        Map<String, Object> row = loadOrderForUpdate(orderId);
         if (row == null) {
             throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
         }
         if (!accountId.equals(row.get("account_id"))) {
             throw new BusinessException("ORDER_FORBIDDEN", "Order does not belong to account", HttpStatus.FORBIDDEN);
         }
+        return cancelOneInternal(orderId, row, "canceled by user", true);
+    }
 
+    /**
+     * After a listed order reaches FILLED/CANCELED/EXPIRED, cancel remaining open legs and close the list.
+     */
+    @Transactional
+    public void onOrderTerminal(OrderTerminalEvent event) {
+        if (event == null || event.orderListId() == null) {
+            return;
+        }
+        String st = event.status();
+        if (!"FILLED".equals(st) && !"CANCELED".equals(st) && !"EXPIRED".equals(st)) {
+            return;
+        }
+        cancelOpenSiblings(event.orderId(), event.orderListId());
+        refreshListStatus(event.orderListId());
+    }
+
+    @Transactional
+    public OcoOrderListView placeOco(PlaceOcoCommand cmd) {
+        String listClientOrderId = cmd.listClientOrderId() == null ? "" : cmd.listClientOrderId().trim();
+        if (listClientOrderId.isEmpty() || listClientOrderId.length() > 64) {
+            throw new BusinessException(
+                    "INVALID_LIST_CLIENT_ORDER_ID", "listClientOrderId required (max 64)", HttpStatus.BAD_REQUEST);
+        }
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OcoOrderListView existing = findListByClientOrderId(cmd.accountId(), listClientOrderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        String side = cmd.side() == null ? "" : cmd.side().toUpperCase();
+        if (!"BUY".equals(side) && !"SELL".equals(side)) {
+            throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.quantity() == null || cmd.quantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "quantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.price() == null || cmd.price().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "limit price required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.stopPrice() == null || cmd.stopPrice().signum() <= 0) {
+            throw new BusinessException("STOP_PRICE_REQUIRED", "stopPrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.stopLimitPrice() == null || cmd.stopLimitPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "stopLimitPrice required", HttpStatus.BAD_REQUEST);
+        }
+
+        String stopType = cmd.stopLimitType() == null || cmd.stopLimitType().isBlank()
+                ? "STOP_LOSS_LIMIT"
+                : cmd.stopLimitType().trim().toUpperCase();
+        if (!StopTriggerRules.isStopLimitType(stopType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OCO stop leg must be STOP_LOSS_LIMIT or TAKE_PROFIT_LIMIT",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        symbolCatalog.requireTrading(cmd.symbol());
+
+        String limitClientOrderId = resolveLegClientId(cmd.limitClientOrderId(), listClientOrderId, "L");
+        String stopClientOrderId = resolveLegClientId(cmd.stopClientOrderId(), listClientOrderId, "S");
+        if (limitClientOrderId.equals(stopClientOrderId)) {
+            throw new BusinessException(
+                    "INVALID_CLIENT_ORDER_ID", "limit and stop clientOrderId must differ", HttpStatus.BAD_REQUEST);
+        }
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var ps = connection.prepareStatement(
+                    """
+                    INSERT INTO order_lists (account_id, symbol, list_client_order_id, contingency_type, list_status)
+                    VALUES (?, ?, ?, 'OCO', 'EXECUTING')
+                    """,
+                    new String[] {"id"});
+            ps.setObject(1, cmd.accountId());
+            ps.setString(2, cmd.symbol().toUpperCase());
+            ps.setString(3, listClientOrderId);
+            return ps;
+        }, keyHolder);
+        long listId = keyHolder.getKey().longValue();
+
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                side,
+                "LIMIT",
+                "GTC",
+                cmd.price(),
+                null,
+                cmd.quantity(),
+                null,
+                limitClientOrderId,
+                listId));
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                side,
+                stopType,
+                "GTC",
+                cmd.stopLimitPrice(),
+                cmd.stopPrice(),
+                cmd.quantity(),
+                null,
+                stopClientOrderId,
+                listId));
+
+        return requireOrderList(cmd.accountId(), listId);
+    }
+
+    @Transactional
+    public OcoOrderListView cancelOrderList(UUID userId, UUID accountId, long listId) {
+        assertAccountOwner(userId, accountId);
+        OcoOrderListView list = requireOrderList(accountId, listId);
+        List<Long> openIds = jdbc.query(
+                """
+                SELECT id FROM orders
+                WHERE order_list_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                ORDER BY id
+                FOR UPDATE
+                """,
+                (rs, i) -> rs.getLong(1),
+                listId);
+        for (Long orderId : openIds) {
+            Map<String, Object> row = loadOrderForUpdate(orderId);
+            if (row != null) {
+                cancelOneInternal(orderId, row, "canceled order list", false);
+            }
+        }
+        refreshListStatus(listId);
+        return requireOrderList(accountId, listId);
+    }
+
+    public OcoOrderListView getOrderList(UUID accountId, long listId) {
+        return requireOrderList(accountId, listId);
+    }
+
+    private void cancelOpenSiblings(long terminalOrderId, long listId) {
+        List<Long> openIds = jdbc.query(
+                """
+                SELECT id FROM orders
+                WHERE order_list_id = ? AND id <> ?
+                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                ORDER BY id
+                FOR UPDATE
+                """,
+                (rs, i) -> rs.getLong(1),
+                listId,
+                terminalOrderId);
+        for (Long orderId : openIds) {
+            Map<String, Object> row = loadOrderForUpdate(orderId);
+            if (row != null) {
+                cancelOneInternal(orderId, row, "OCO sibling canceled", false);
+            }
+        }
+    }
+
+    private OrderView cancelOneInternal(
+            long orderId, Map<String, Object> row, String reason, boolean publishTerminal) {
         OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
         if (current == OrderStatus.CANCELED) {
             return requireOrder(orderId);
         }
         if (!current.canTransitionTo(OrderStatus.CANCELED)) {
-            throw new BusinessException("ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
+            throw new BusinessException(
+                    "ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
         }
 
-        // Conditional stops are not on the book until triggered.
         if (current != OrderStatus.PENDING_TRIGGER) {
             matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
         }
@@ -533,11 +708,128 @@ public class OrderService {
             ledgerService.release(reservationId, "order-release:" + orderId);
         }
 
-        transition(orderId, current, OrderStatus.CANCELED, "canceled by user");
+        transition(orderId, current, OrderStatus.CANCELED, reason);
         OrderView view = requireOrder(orderId);
         userDataPublisher.publishExecutionReport(view, "CANCELED", null, null);
-        userDataPublisher.publishAccountPosition(accountId);
+        userDataPublisher.publishAccountPosition(view.accountId());
+        if (publishTerminal) {
+            publishTerminalIfListed(view, OrderStatus.CANCELED.name());
+        }
         return view;
+    }
+
+    private void publishTerminalIfListed(OrderView view, String status) {
+        if (view == null || view.orderListIdRaw() == null) {
+            return;
+        }
+        events.publishEvent(new OrderTerminalEvent(view.orderId(), status, view.orderListIdRaw()));
+    }
+
+    private void refreshListStatus(long listId) {
+        Integer open = jdbc.query(
+                """
+                SELECT 1 FROM orders
+                WHERE order_list_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                LIMIT 1
+                """,
+                rs -> rs.next() ? 1 : null,
+                listId);
+        if (open == null) {
+            jdbc.update(
+                    "UPDATE order_lists SET list_status = 'ALL_DONE', updated_at = NOW() WHERE id = ? AND list_status <> 'ALL_DONE'",
+                    listId);
+        }
+    }
+
+    private Map<String, Object> loadOrderForUpdate(long orderId) {
+        return jdbc.query(
+                """
+                SELECT id, status, reservation_id, account_id, symbol, order_list_id
+                FROM orders WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getLong("id"));
+                    m.put("status", rs.getString("status"));
+                    m.put("reservation_id", rs.getObject("reservation_id"));
+                    m.put("account_id", rs.getObject("account_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("order_list_id", rs.getObject("order_list_id"));
+                    return m;
+                },
+                orderId);
+    }
+
+    private static String resolveLegClientId(String explicit, String listClientOrderId, String suffix) {
+        if (explicit != null && !explicit.isBlank()) {
+            String v = explicit.trim();
+            if (v.length() > 64) {
+                throw new BusinessException(
+                        "INVALID_CLIENT_ORDER_ID", "clientOrderId max 64", HttpStatus.BAD_REQUEST);
+            }
+            return v;
+        }
+        String generated = listClientOrderId + "-" + suffix;
+        if (generated.length() > 64) {
+            generated = generated.substring(0, 64);
+        }
+        return generated;
+    }
+
+    private OcoOrderListView findListByClientOrderId(UUID accountId, String listClientOrderId) {
+        Long id = jdbc.query(
+                "SELECT id FROM order_lists WHERE account_id = ? AND list_client_order_id = ?",
+                rs -> rs.next() ? rs.getLong(1) : null,
+                accountId,
+                listClientOrderId);
+        return id == null ? null : loadOrderList(accountId, id);
+    }
+
+    private OcoOrderListView requireOrderList(UUID accountId, long listId) {
+        OcoOrderListView view = loadOrderList(accountId, listId);
+        if (view == null) {
+            throw new BusinessException("ORDER_LIST_NOT_FOUND", "Order list not found", HttpStatus.NOT_FOUND);
+        }
+        return view;
+    }
+
+    private OcoOrderListView loadOrderList(UUID accountId, long listId) {
+        Map<String, Object> head = jdbc.query(
+                """
+                SELECT id, list_client_order_id, symbol, contingency_type, list_status
+                FROM order_lists WHERE id = ? AND account_id = ?
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getLong("id"));
+                    m.put("list_client_order_id", rs.getString("list_client_order_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("contingency_type", rs.getString("contingency_type"));
+                    m.put("list_status", rs.getString("list_status"));
+                    return m;
+                },
+                listId,
+                accountId);
+        if (head == null) {
+            return null;
+        }
+        List<OrderView> orders = jdbc.query(
+                "SELECT * FROM orders WHERE order_list_id = ? ORDER BY id",
+                this::mapOrder,
+                listId);
+        return new OcoOrderListView(
+                (Long) head.get("id"),
+                (String) head.get("list_client_order_id"),
+                (String) head.get("symbol"),
+                (String) head.get("contingency_type"),
+                (String) head.get("list_status"),
+                orders);
     }
 
     public List<OrderView> listOpen(UUID accountId) {
@@ -645,6 +937,15 @@ public class OrderService {
         } catch (SQLException ignored) {
             // older rows / projections without column
         }
+        Long listId = null;
+        try {
+            Object raw = rs.getObject("order_list_id");
+            if (raw instanceof Number n) {
+                listId = n.longValue();
+            }
+        } catch (SQLException ignored) {
+            // pre-V12 projections
+        }
         return new OrderView(
                 rs.getLong("id"),
                 rs.getString("client_order_id"),
@@ -661,6 +962,7 @@ public class OrderService {
                 rs.getString("status"),
                 (UUID) rs.getObject("reservation_id"),
                 rs.getString("mode"),
+                listId,
                 rs.getObject("created_at", OffsetDateTime.class),
                 rs.getObject("updated_at", OffsetDateTime.class));
     }

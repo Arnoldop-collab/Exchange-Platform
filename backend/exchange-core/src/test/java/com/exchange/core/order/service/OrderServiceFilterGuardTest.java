@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 
@@ -49,6 +50,9 @@ class OrderServiceFilterGuardTest {
     @Mock
     UserDataPublisher userDataPublisher;
 
+    @Mock
+    ApplicationEventPublisher events;
+
     OrderService orderService;
 
     private final UUID userId = UUID.randomUUID();
@@ -71,7 +75,7 @@ class OrderServiceFilterGuardTest {
     @BeforeEach
     void setUp() {
         orderService = new OrderService(
-                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher);
+                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher, events);
     }
 
     @Test
@@ -92,7 +96,8 @@ class OrderServiceFilterGuardTest {
                         null,
                         new BigDecimal("0.01"),
                         null,
-                        "cli-bad-tick")));
+                        "cli-bad-tick",
+                        null)));
 
         assertEquals("PRICE_FILTER", ex.getCode());
         verify(ledgerService, never()).reserve(any(), anyString(), any(), anyString(), anyString(), anyString());
@@ -116,7 +121,8 @@ class OrderServiceFilterGuardTest {
                         null,
                         new BigDecimal("0.0000005"),
                         null,
-                        "cli-bad-step")));
+                        "cli-bad-step",
+                        null)));
 
         assertEquals("LOT_SIZE", ex.getCode());
         verify(ledgerService, never()).reserve(any(), anyString(), any(), anyString(), anyString(), anyString());
@@ -140,7 +146,8 @@ class OrderServiceFilterGuardTest {
                         null,
                         new BigDecimal("0.01"),
                         null,
-                        "cli-bad-notional")));
+                        "cli-bad-notional",
+                        null)));
 
         assertEquals("MIN_NOTIONAL", ex.getCode());
         verify(ledgerService, never()).reserve(any(), anyString(), any(), anyString(), anyString(), anyString());

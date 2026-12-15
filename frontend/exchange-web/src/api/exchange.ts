@@ -4,6 +4,7 @@ import type {
   BalanceRow,
   Depth,
   KlineRow,
+  OcoOrderListView,
   OrderView,
   PublicTrade,
   Ticker,
@@ -55,6 +56,23 @@ export const exchangeApi = {
     clientOrderId: string
   }) {
     return apiPost<OrderView>('/api/v1/order', body)
+  },
+  placeOco(body: {
+    symbol: string
+    side: string
+    quantity: string
+    price: string
+    stopPrice: string
+    stopLimitPrice: string
+    stopLimitType?: string
+    listClientOrderId: string
+    limitClientOrderId?: string
+    stopClientOrderId?: string
+  }) {
+    return apiPost<OcoOrderListView>('/api/v1/order/oco', body)
+  },
+  cancelOrderList(listId: number) {
+    return apiDelete<OcoOrderListView>(`/api/v1/orderList/${listId}`)
   },
   klines(symbol: string, interval = '1m', limit = 120) {
     return apiGet<KlineRow[]>('/api/v1/klines', { symbol, interval, limit })
