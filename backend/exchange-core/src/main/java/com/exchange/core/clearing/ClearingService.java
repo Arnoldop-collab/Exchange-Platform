@@ -4,7 +4,9 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
+import com.exchange.core.outbox.OutboxService;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -17,10 +19,12 @@ public class ClearingService {
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final OutboxService outboxService;
 
-    public ClearingService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public ClearingService(JdbcTemplate jdbc, LedgerService ledgerService, OutboxService outboxService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.outboxService = outboxService;
     }
 
     @Transactional
@@ -98,6 +102,20 @@ public class ClearingService {
                 makerFee,
                 takerFee,
                 quote);
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("tradeId", trade.tradeId());
+        payload.put("symbol", trade.symbol());
+        payload.put("price", trade.price());
+        payload.put("qty", trade.qty());
+        payload.put("quoteQty", quoteAmount);
+        payload.put("makerOrderId", trade.makerOrderId());
+        payload.put("takerOrderId", trade.takerOrderId());
+        payload.put("takerSide", trade.takerSide());
+        payload.put("sequenceId", trade.sequenceId());
+        payload.put("isBuyerMaker", !takerIsBuy);
+        payload.put("source", "LOCAL");
+        outboxService.enqueue("TRADE", trade.tradeId(), "TRADE_SETTLED", payload);
     }
 
     private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId) {

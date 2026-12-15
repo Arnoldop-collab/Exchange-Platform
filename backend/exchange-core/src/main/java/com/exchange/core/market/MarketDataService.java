@@ -1,0 +1,311 @@
+package com.exchange.core.market;
+
+import com.exchange.core.matching.MatchingClient;
+import com.exchange.core.outbox.InboxService;
+import com.exchange.core.outbox.OutboxEventMessage;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class MarketDataService {
+
+    public static final String CONSUMER = "market-data";
+
+    private final JdbcTemplate jdbc;
+    private final InboxService inboxService;
+    private final MatchingClient matchingClient;
+    private final MarketWsHub wsHub;
+
+    public MarketDataService(
+            JdbcTemplate jdbc, InboxService inboxService, MatchingClient matchingClient, MarketWsHub wsHub) {
+        this.jdbc = jdbc;
+        this.inboxService = inboxService;
+        this.matchingClient = matchingClient;
+        this.wsHub = wsHub;
+    }
+
+    @EventListener
+    @Transactional
+    public void onOutbox(OutboxEventMessage message) {
+        if (!"TRADE_SETTLED".equals(message.eventType())) {
+            return;
+        }
+        // Apply first (idempotent projections), then claim inbox so retries survive mid-failure.
+        applyTradeSettled(message.payload());
+        if (!inboxService.claim(CONSUMER, message.eventId())) {
+            return;
+        }
+        broadcastTrade(message.payload());
+    }
+
+    /** @return true if tape row was newly inserted */
+    public boolean applyTradeSettled(Map<String, Object> payload) {
+        String symbol = String.valueOf(payload.get("symbol")).toUpperCase();
+        String tradeId = String.valueOf(payload.get("tradeId"));
+        BigDecimal price = decimal(payload.get("price"));
+        BigDecimal qty = decimal(payload.get("qty"));
+        BigDecimal quoteQty = decimal(payload.get("quoteQty"));
+        boolean isBuyerMaker = Boolean.TRUE.equals(payload.get("isBuyerMaker"))
+                || "true".equalsIgnoreCase(String.valueOf(payload.get("isBuyerMaker")));
+        long sequenceId = longVal(payload.get("sequenceId"));
+        String source = payload.get("source") == null ? "LOCAL" : String.valueOf(payload.get("source"));
+        Instant tradedAt = Instant.now();
+
+        int inserted = jdbc.update(
+                """
+                INSERT INTO market_trade_tape (
+                  trade_id, symbol, source, price, qty, quote_qty, is_buyer_maker, sequence_id, traded_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (trade_id) DO NOTHING
+                """,
+                tradeId,
+                symbol,
+                source,
+                price,
+                qty,
+                quoteQty,
+                isBuyerMaker,
+                sequenceId,
+                Timestamp.from(tradedAt));
+        if (inserted == 1) {
+            upsertTicker(symbol, source, price, qty, quoteQty);
+            upsertKline(symbol, source, "1m", tradedAt, price, qty, quoteQty);
+        }
+        return inserted == 1;
+    }
+
+    private void broadcastTrade(Map<String, Object> payload) {
+        String symbol = String.valueOf(payload.get("symbol")).toUpperCase();
+        String tradeId = String.valueOf(payload.get("tradeId"));
+        BigDecimal price = decimal(payload.get("price"));
+        BigDecimal qty = decimal(payload.get("qty"));
+        boolean isBuyerMaker = Boolean.TRUE.equals(payload.get("isBuyerMaker"))
+                || "true".equalsIgnoreCase(String.valueOf(payload.get("isBuyerMaker")));
+        String source = payload.get("source") == null ? "LOCAL" : String.valueOf(payload.get("source"));
+
+        Map<String, Object> tradeMsg = new HashMap<>();
+        tradeMsg.put("e", "trade");
+        tradeMsg.put("s", symbol);
+        tradeMsg.put("t", tradeId);
+        tradeMsg.put("p", price);
+        tradeMsg.put("q", qty);
+        tradeMsg.put("m", isBuyerMaker);
+        tradeMsg.put("T", Instant.now().toEpochMilli());
+        tradeMsg.put("source", source);
+        wsHub.broadcast("trade@" + symbol, tradeMsg);
+        wsHub.broadcast("ticker@" + symbol, ticker(symbol));
+    }
+
+    public Map<String, Object> ticker(String symbol) {
+        String sym = symbol.toUpperCase();
+        Map<String, Object> row = jdbc.query(
+                "SELECT * FROM market_ticker WHERE symbol = ?",
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("source", rs.getString("source"));
+                    m.put("lastPrice", rs.getBigDecimal("last_price"));
+                    m.put("bidPrice", rs.getBigDecimal("bid_price"));
+                    m.put("askPrice", rs.getBigDecimal("ask_price"));
+                    m.put("highPrice", rs.getBigDecimal("high_24h"));
+                    m.put("lowPrice", rs.getBigDecimal("low_24h"));
+                    m.put("volume", rs.getBigDecimal("volume_24h"));
+                    m.put("quoteVolume", rs.getBigDecimal("quote_volume_24h"));
+                    m.put("openPrice", rs.getBigDecimal("open_24h"));
+                    m.put("priceChange", rs.getBigDecimal("price_change"));
+                    m.put("priceChangePercent", rs.getBigDecimal("price_change_percent"));
+                    m.put("count", rs.getLong("trade_count_24h"));
+                    m.put("closeTime", rs.getTimestamp("updated_at").toInstant().toEpochMilli());
+                    return m;
+                },
+                sym);
+        if (row == null) {
+            Map<String, Object> empty = new HashMap<>();
+            empty.put("symbol", sym);
+            empty.put("source", "LOCAL");
+            empty.put("lastPrice", null);
+            return empty;
+        }
+        return row;
+    }
+
+    public Map<String, Object> depth(String symbol, int limit) {
+        Map<String, Object> book = matchingClient.book(symbol, limit);
+        Map<String, Object> out = new HashMap<>();
+        out.put("lastUpdateId", book.get("lastUpdateId"));
+        out.put("bids", book.getOrDefault("bids", List.of()));
+        out.put("asks", book.getOrDefault("asks", List.of()));
+        out.put("source", "LOCAL");
+        out.put("symbol", symbol.toUpperCase());
+        return out;
+    }
+
+    public List<Map<String, Object>> recentTrades(String symbol, int limit) {
+        int capped = Math.min(Math.max(limit, 1), 1000);
+        return jdbc.query(
+                """
+                SELECT trade_id, symbol, source, price, qty, quote_qty, is_buyer_maker, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ?
+                ORDER BY traded_at DESC, id DESC
+                LIMIT ?
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getString("trade_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("source", rs.getString("source"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("qty", rs.getBigDecimal("qty"));
+                    m.put("quoteQty", rs.getBigDecimal("quote_qty"));
+                    m.put("isBuyerMaker", rs.getBoolean("is_buyer_maker"));
+                    m.put("time", rs.getTimestamp("traded_at").toInstant().toEpochMilli());
+                    return m;
+                },
+                symbol.toUpperCase(),
+                capped);
+    }
+
+    public List<List<Object>> klines(String symbol, String interval, int limit) {
+        int capped = Math.min(Math.max(limit, 1), 1000);
+        String iv = interval == null || interval.isBlank() ? "1m" : interval;
+        List<Map<String, Object>> rows = jdbc.query(
+                """
+                SELECT open_time, open, high, low, close, volume, quote_volume, trade_count
+                FROM market_klines
+                WHERE symbol = ? AND interval = ?
+                ORDER BY open_time DESC
+                LIMIT ?
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("openTime", rs.getTimestamp("open_time").toInstant().toEpochMilli());
+                    m.put("open", rs.getBigDecimal("open"));
+                    m.put("high", rs.getBigDecimal("high"));
+                    m.put("low", rs.getBigDecimal("low"));
+                    m.put("close", rs.getBigDecimal("close"));
+                    m.put("volume", rs.getBigDecimal("volume"));
+                    m.put("quoteVolume", rs.getBigDecimal("quote_volume"));
+                    m.put("trades", rs.getInt("trade_count"));
+                    return m;
+                },
+                symbol.toUpperCase(),
+                iv,
+                capped);
+        List<List<Object>> out = new ArrayList<>();
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            Map<String, Object> r = rows.get(i);
+            out.add(List.of(
+                    r.get("openTime"),
+                    r.get("open").toString(),
+                    r.get("high").toString(),
+                    r.get("low").toString(),
+                    r.get("close").toString(),
+                    r.get("volume").toString(),
+                    r.get("quoteVolume").toString(),
+                    r.get("trades")));
+        }
+        return out;
+    }
+
+    private void upsertTicker(
+            String symbol, String source, BigDecimal price, BigDecimal qty, BigDecimal quoteQty) {
+        jdbc.update(
+                """
+                INSERT INTO market_ticker (
+                  symbol, source, last_price, high_24h, low_24h, volume_24h, quote_volume_24h,
+                  open_24h, price_change, price_change_percent, trade_count_24h, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, NOW())
+                ON CONFLICT (symbol) DO UPDATE SET
+                  last_price = EXCLUDED.last_price,
+                  high_24h = GREATEST(COALESCE(market_ticker.high_24h, EXCLUDED.last_price), EXCLUDED.last_price),
+                  low_24h = LEAST(COALESCE(market_ticker.low_24h, EXCLUDED.last_price), EXCLUDED.last_price),
+                  volume_24h = market_ticker.volume_24h + EXCLUDED.volume_24h,
+                  quote_volume_24h = market_ticker.quote_volume_24h + EXCLUDED.quote_volume_24h,
+                  open_24h = COALESCE(market_ticker.open_24h, EXCLUDED.open_24h),
+                  price_change = EXCLUDED.last_price - COALESCE(market_ticker.open_24h, EXCLUDED.last_price),
+                  price_change_percent = CASE
+                    WHEN COALESCE(market_ticker.open_24h, 0) = 0 THEN 0
+                    ELSE ROUND(((EXCLUDED.last_price - market_ticker.open_24h) / market_ticker.open_24h) * 100, 8)
+                  END,
+                  trade_count_24h = market_ticker.trade_count_24h + 1,
+                  source = EXCLUDED.source,
+                  updated_at = NOW()
+                """,
+                symbol,
+                source,
+                price,
+                price,
+                price,
+                qty,
+                quoteQty,
+                price);
+    }
+
+    private void upsertKline(
+            String symbol,
+            String source,
+            String interval,
+            Instant tradedAt,
+            BigDecimal price,
+            BigDecimal qty,
+            BigDecimal quoteQty) {
+        Instant openTime = tradedAt.truncatedTo(ChronoUnit.MINUTES);
+        jdbc.update(
+                """
+                INSERT INTO market_klines (
+                  symbol, interval, open_time, source, open, high, low, close, volume, quote_volume, trade_count, closed
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, FALSE)
+                ON CONFLICT (symbol, interval, open_time) DO UPDATE SET
+                  high = GREATEST(market_klines.high, EXCLUDED.high),
+                  low = LEAST(market_klines.low, EXCLUDED.low),
+                  close = EXCLUDED.close,
+                  volume = market_klines.volume + EXCLUDED.volume,
+                  quote_volume = market_klines.quote_volume + EXCLUDED.quote_volume,
+                  trade_count = market_klines.trade_count + 1
+                """,
+                symbol,
+                interval,
+                Timestamp.from(openTime),
+                source,
+                price,
+                price,
+                price,
+                price,
+                qty,
+                quoteQty);
+    }
+
+    private static BigDecimal decimal(Object v) {
+        if (v == null) {
+            return BigDecimal.ZERO;
+        }
+        if (v instanceof BigDecimal bd) {
+            return bd;
+        }
+        return new BigDecimal(String.valueOf(v));
+    }
+
+    private static long longVal(Object v) {
+        if (v == null) {
+            return 0L;
+        }
+        if (v instanceof Number n) {
+            return n.longValue();
+        }
+        return Long.parseLong(String.valueOf(v));
+    }
+}

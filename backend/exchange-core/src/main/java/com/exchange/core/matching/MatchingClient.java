@@ -2,6 +2,7 @@ package com.exchange.core.matching;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -60,5 +61,13 @@ public class MatchingClient {
                 .body(request)
                 .retrieve()
                 .body(MatchResultDto.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> book(String symbol, int limit) {
+        return restClient.get()
+                .uri("/api/v1/matching/books/{symbol}?limit={limit}", symbol.toUpperCase(), limit)
+                .retrieve()
+                .body(Map.class);
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -50,13 +51,17 @@ public class MatchingController {
     }
 
     @GetMapping("/books/{symbol}")
-    public Map<String, Object> book(@PathVariable("symbol") String symbol) {
+    public Map<String, Object> book(
+            @PathVariable("symbol") String symbol, @RequestParam(name = "limit", defaultValue = "20") int limit) {
         var matcher = engine.matcher(symbol);
         var book = matcher.snapshotBook();
         return Map.of(
                 "symbol", symbol.toUpperCase(),
+                "lastUpdateId", matcher.commandSeq(),
                 "bidLevels", book.bidLevels(),
                 "askLevels", book.askLevels(),
+                "bids", book.bidDepth(limit),
+                "asks", book.askDepth(limit),
                 "commandSeq", matcher.commandSeq(),
                 "tradeSeq", matcher.tradeSeq());
     }

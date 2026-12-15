@@ -109,6 +109,34 @@ public class OrderBook {
         return asks.size();
     }
 
+    /** Aggregated [price, qty] levels for market data depth (Binance-style). */
+    public List<List<BigDecimal>> bidDepth(int limit) {
+        return depthLevels(bids, limit);
+    }
+
+    public List<List<BigDecimal>> askDepth(int limit) {
+        return depthLevels(asks, limit);
+    }
+
+    private static List<List<BigDecimal>> depthLevels(
+            NavigableMap<BigDecimal, Deque<BookOrder>> side, int limit) {
+        int capped = Math.min(Math.max(limit, 1), 500);
+        List<List<BigDecimal>> levels = new ArrayList<>();
+        for (Map.Entry<BigDecimal, Deque<BookOrder>> e : side.entrySet()) {
+            BigDecimal qty = BigDecimal.ZERO;
+            for (BookOrder o : e.getValue()) {
+                qty = qty.add(o.leavesQty());
+            }
+            if (qty.signum() > 0) {
+                levels.add(List.of(e.getKey(), qty));
+            }
+            if (levels.size() >= capped) {
+                break;
+            }
+        }
+        return List.copyOf(levels);
+    }
+
     public BookOrder get(long orderId) {
         return index.get(orderId);
     }

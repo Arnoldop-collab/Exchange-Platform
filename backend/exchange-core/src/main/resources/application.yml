@@ -42,6 +42,8 @@ springdoc:
 exchange:
   matching:
     base-url: ${MATCHING_BASE_URL:http://localhost:18092}
+  outbox:
+    poll-ms: 200
   financial:
     allow-float: false
   features:

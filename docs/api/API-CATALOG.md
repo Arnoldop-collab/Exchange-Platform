@@ -43,11 +43,13 @@
 ## Market
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
-| GET | `/api/v1/markets` | 交易对 | Planned |
-| GET | `/api/v1/ticker/{symbol}` | Ticker | Planned |
-| GET | `/api/v1/depth/{symbol}` | 深度 | Planned |
-| GET | `/api/v1/klines` | K线 | Planned |
-| WS | `/ws/v1/market` | 行情订阅 | Planned |
+| GET | `/api/v1/markets` | 交易对 | M3 |
+| GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
+| GET | `/api/v1/ticker/24hr?symbol=` | 24h Ticker | M6 |
+| GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |
+| GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
+| GET | `/api/v1/klines` | K线（1m 本地聚合） | M6 |
+| WS | `/ws/v1/market` | SUBSCRIBE trade/ticker | M6 |
 
 ## Admin
 | Method | Path | 说明 | 状态 |

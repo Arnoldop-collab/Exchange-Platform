@@ -45,6 +45,17 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/markets", "/api/v1/meta/**")
                         .permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/ticker/**",
+                                "/api/v1/ticker/24hr",
+                                "/api/v1/depth",
+                                "/api/v1/klines",
+                                "/api/v1/trades/public",
+                                "/api/v1/historicalTrades")
+                        .permitAll()
+                        .requestMatchers("/ws/**")
+                        .permitAll()
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
                         .anyRequest()
