@@ -7,6 +7,7 @@ import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
+import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderTerminalEvent;
@@ -87,6 +88,117 @@ public class OrderService {
             String listClientOrderId,
             String limitClientOrderId,
             String stopClientOrderId) {}
+
+    public record CancelReplaceCommand(
+            UUID userId,
+            UUID accountId,
+            Long cancelOrderId,
+            String cancelClientOrderId,
+            String cancelReplaceMode,
+            String symbol,
+            String side,
+            String type,
+            String tif,
+            BigDecimal price,
+            BigDecimal stopPrice,
+            BigDecimal quantity,
+            BigDecimal quoteOrderQty,
+            String clientOrderId) {}
+
+    /**
+     * Binance Spot–style cancel-then-place.
+     * STOP_ON_FAILURE: cancel must succeed before place.
+     * ALLOW_FAILURE: place even when cancel fails.
+     */
+    @Transactional
+    public CancelReplaceView cancelReplace(CancelReplaceCommand cmd) {
+        String mode = cmd.cancelReplaceMode() == null || cmd.cancelReplaceMode().isBlank()
+                ? "STOP_ON_FAILURE"
+                : cmd.cancelReplaceMode().trim().toUpperCase();
+        if (!"STOP_ON_FAILURE".equals(mode) && !"ALLOW_FAILURE".equals(mode)) {
+            throw new BusinessException(
+                    "INVALID_CANCEL_REPLACE_MODE",
+                    "cancelReplaceMode must be STOP_ON_FAILURE or ALLOW_FAILURE",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.clientOrderId() == null || cmd.clientOrderId().isBlank()) {
+            throw new BusinessException(
+                    "INVALID_CLIENT_ORDER_ID", "new clientOrderId required", HttpStatus.BAD_REQUEST);
+        }
+
+        OrderView target = resolveCancelTarget(cmd.accountId(), cmd.cancelOrderId(), cmd.cancelClientOrderId());
+        if (target.orderListIdRaw() != null) {
+            throw new BusinessException(
+                    "OCO_CANCEL_REPLACE_UNSUPPORTED",
+                    "cancelReplace does not support OCO legs; cancel the orderList instead",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        OrderView canceled = null;
+        boolean cancelOk = false;
+        BusinessException cancelError = null;
+        try {
+            canceled = cancel(cmd.userId(), cmd.accountId(), target.orderId());
+            cancelOk = true;
+        } catch (BusinessException ex) {
+            cancelError = ex;
+            if ("STOP_ON_FAILURE".equals(mode)) {
+                throw new BusinessException(
+                        "CANCEL_REJECTED",
+                        "Cancel failed under STOP_ON_FAILURE: " + ex.getMessage(),
+                        ex.getStatus() == null ? HttpStatus.CONFLICT : ex.getStatus());
+            }
+        }
+
+        try {
+            OrderView placed = place(new PlaceOrderCommand(
+                    cmd.userId(),
+                    cmd.accountId(),
+                    cmd.symbol(),
+                    cmd.side(),
+                    cmd.type(),
+                    cmd.tif(),
+                    cmd.price(),
+                    cmd.stopPrice(),
+                    cmd.quantity(),
+                    cmd.quoteOrderQty(),
+                    cmd.clientOrderId(),
+                    null));
+            return new CancelReplaceView(
+                    cancelOk ? "SUCCESS" : "FAILURE",
+                    canceled,
+                    "SUCCESS",
+                    placed);
+        } catch (BusinessException placeEx) {
+            if (cancelOk) {
+                throw new BusinessException(
+                        "NEW_ORDER_REJECTED",
+                        "Cancel succeeded but new order rejected: " + placeEx.getMessage(),
+                        placeEx.getStatus() == null ? HttpStatus.BAD_REQUEST : placeEx.getStatus());
+            }
+            if (cancelError != null) {
+                throw cancelError;
+            }
+            throw placeEx;
+        }
+    }
+
+    private OrderView resolveCancelTarget(UUID accountId, Long cancelOrderId, String cancelClientOrderId) {
+        if (cancelOrderId != null) {
+            return get(accountId, cancelOrderId);
+        }
+        if (cancelClientOrderId != null && !cancelClientOrderId.isBlank()) {
+            OrderView view = findByClientOrderId(accountId, cancelClientOrderId.trim());
+            if (view == null) {
+                throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+            }
+            return view;
+        }
+        throw new BusinessException(
+                "CANCEL_TARGET_REQUIRED",
+                "cancelOrderId or cancelClientOrderId required",
+                HttpStatus.BAD_REQUEST);
+    }
 
     @Transactional
     public OrderView place(PlaceOrderCommand cmd) {

@@ -53,6 +53,13 @@ export type OcoOrderListView = {
   orders: OrderView[]
 }
 
+export type CancelReplaceView = {
+  cancelResult: string
+  cancelResponse?: OrderView | null
+  newOrderResult: string
+  newOrderResponse?: OrderView | null
+}
+
 export type TradeView = {
   symbol: string
   id: number

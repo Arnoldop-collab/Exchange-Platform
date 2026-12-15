@@ -26,7 +26,10 @@
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
 | POST | `/api/v1/order` / `/api/v1/orders` | LIMIT GTC/IOC/FOK + MARKET（对标 Binance） | M3/M5/M10/M11 |
+| POST | `/api/v1/order/oco` | OCO 双腿下单 | M19 |
+| POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
+| DELETE | `/api/v1/orderList/{id}` | 撤销 OCO 列表 | M19 |
 | GET | `/api/v1/openOrders` / `/orders/open` | 当前委托 | M3/M5 |
 | GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |

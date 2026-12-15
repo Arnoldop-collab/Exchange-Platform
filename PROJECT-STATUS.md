@@ -43,7 +43,8 @@
 | M17 | 风控/运营后台审计 | 完成验收 | 见 `docs/development/M17-ACCEPTANCE.md` |
 | M18 | STOP_LOSS/TAKE_PROFIT_LIMIT | 完成验收 | 见 `docs/development/M18-ACCEPTANCE.md` |
 | M19 | OCO（LIMIT + stop-limit） | 完成验收 | 见 `docs/development/M19-ACCEPTANCE.md` |
-| M20+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M20 | cancelReplace 改单 | 完成验收 | 见 `docs/development/M20-ACCEPTANCE.md` |
+| M21+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -64,8 +65,9 @@
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件限价单（M18）~~ → **已关闭（STOP/TP LIMIT）**；缺市价条件单 / trailing  
 15. ~~OCO（M19）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTO/OTOCO / 多实例事件总线  
-16. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-17. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
+17. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+18. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

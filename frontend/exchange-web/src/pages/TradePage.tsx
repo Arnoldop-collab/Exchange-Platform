@@ -122,6 +122,15 @@ export function TradePage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const replaceMut = useMutation({
+    mutationFn: exchangeApi.cancelReplace,
+    onSuccess: async () => {
+      message.success('Replaced')
+      await invalidateTrade()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
   const depositMut = useMutation({
     mutationFn: (v: { assetCode: string; amount: string }) =>
       exchangeApi.simulateDeposit(v.assetCode, v.amount, clientOrderId('dep')),
@@ -550,14 +559,48 @@ export function TradePage() {
                 {
                   title: t('actions'),
                   render: (_, r) => (
-                    <Button
-                      size="small"
-                      danger
-                      loading={cancelMut.isPending}
-                      onClick={() => cancelMut.mutate(r.orderId)}
-                    >
-                      {t('cancel')}
-                    </Button>
+                    <Space size={4}>
+                      {(!r.orderListId || r.orderListId < 0) &&
+                      (r.type === 'LIMIT' ||
+                        r.type === 'STOP_LOSS_LIMIT' ||
+                        r.type === 'TAKE_PROFIT_LIMIT') ? (
+                        <Button
+                          size="small"
+                          loading={replaceMut.isPending}
+                          onClick={() => {
+                            const px = toNum(r.price)
+                            const nextPx =
+                              r.side === 'BUY'
+                                ? Math.max(0.01, px - 1)
+                                : px + 1
+                            replaceMut.mutate({
+                              cancelOrderId: r.orderId,
+                              cancelReplaceMode: 'STOP_ON_FAILURE',
+                              symbol: r.symbol,
+                              side: r.side,
+                              type: r.type,
+                              tif: r.timeInForce || 'GTC',
+                              price: String(nextPx),
+                              ...(r.stopPrice != null && r.stopPrice !== ''
+                                ? { stopPrice: String(r.stopPrice) }
+                                : {}),
+                              quantity: String(r.origQty),
+                              clientOrderId: clientOrderId('cr'),
+                            })
+                          }}
+                        >
+                          Replace
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="small"
+                        danger
+                        loading={cancelMut.isPending}
+                        onClick={() => cancelMut.mutate(r.orderId)}
+                      >
+                        {t('cancel')}
+                      </Button>
+                    </Space>
                   ),
                 },
               ]}

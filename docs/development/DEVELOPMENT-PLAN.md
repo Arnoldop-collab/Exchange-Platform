@@ -32,9 +32,10 @@
 | M17 | 风控后台 / 审计 | admin 审计/用户/订单 + LOCAL bootstrap | 见 M17-ACCEPTANCE |
 | M18 | 条件限价单 | STOP_LOSS_LIMIT / TAKE_PROFIT_LIMIT | 见 M18-ACCEPTANCE |
 | M19 | OCO 订单组 | LIMIT + stop-limit 互斥撤销 | 见 M19-ACCEPTANCE |
-| M20 | 合约模拟 | 保证金强平 | 风险场景 |
-| M21 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M22 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M20 | cancelReplace 改单 | 撤旧挂新（STOP_ON_FAILURE） | 见 M20-ACCEPTANCE |
+| M21 | 合约模拟 | 保证金强平 | 风险场景 |
+| M22 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M23 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

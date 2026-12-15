@@ -4,6 +4,7 @@ import type {
   BalanceRow,
   Depth,
   KlineRow,
+  CancelReplaceView,
   OcoOrderListView,
   OrderView,
   PublicTrade,
@@ -79,6 +80,22 @@ export const exchangeApi = {
   },
   cancelOrder(orderId: number) {
     return apiDelete<OrderView>(`/api/v1/order/${orderId}`)
+  },
+  cancelReplace(body: {
+    cancelOrderId?: number
+    cancelClientOrderId?: string
+    cancelReplaceMode?: string
+    symbol: string
+    side: string
+    type: string
+    tif?: string
+    price?: string
+    stopPrice?: string
+    quantity?: string
+    quoteOrderQty?: string
+    clientOrderId: string
+  }) {
+    return apiPost<CancelReplaceView>('/api/v1/order/cancelReplace', body)
   },
   openOrders() {
     return apiGet<OrderView[]>('/api/v1/openOrders')

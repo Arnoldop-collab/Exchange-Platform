@@ -3,9 +3,11 @@ package com.exchange.core.order.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
+import com.exchange.core.order.service.OrderService.CancelReplaceCommand;
 import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
 import com.exchange.core.order.service.SymbolCatalog;
@@ -121,6 +123,43 @@ public class OrderController {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
                 orderService.cancelOrderList(principal.userId(), accountId, listId), UUID.randomUUID().toString());
+    }
+
+    public record CancelReplaceRequest(
+            Long cancelOrderId,
+            @JsonAlias("cancelOrigClientOrderId") String cancelClientOrderId,
+            @JsonAlias("cancelReplaceMode") String cancelReplaceMode,
+            @NotBlank String symbol,
+            @NotBlank String side,
+            @NotBlank String type,
+            @JsonAlias("timeInForce") String tif,
+            BigDecimal price,
+            @JsonAlias("stopPrice") BigDecimal stopPrice,
+            @DecimalMin("0.00000001") BigDecimal quantity,
+            @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
+            @NotBlank @Size(max = 64) String clientOrderId) {}
+
+    /** Binance Spot–style cancel an open order then place a new one. */
+    @PostMapping({"/order/cancelReplace", "/orders/cancelReplace"})
+    public ApiResponse<CancelReplaceView> cancelReplace(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody CancelReplaceRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        CancelReplaceView view = orderService.cancelReplace(new CancelReplaceCommand(
+                principal.userId(),
+                accountId,
+                request.cancelOrderId(),
+                request.cancelClientOrderId(),
+                request.cancelReplaceMode(),
+                request.symbol(),
+                request.side(),
+                request.type(),
+                request.tif(),
+                request.price(),
+                request.stopPrice(),
+                request.quantity(),
+                request.quoteOrderQty(),
+                request.clientOrderId()));
+        return ApiResponse.ok(view, UUID.randomUUID().toString());
     }
 
     @DeleteMapping({"/orders/{orderId}", "/order/{orderId}"})
