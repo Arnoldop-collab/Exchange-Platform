@@ -67,7 +67,7 @@ public class SecurityConfig {
                         .requestMatchers("/ws/**")
                         .permitAll()
                         .requestMatchers("/api/v1/admin/**")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("ADMIN", "RISK")
                         .anyRequest()
                         .authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)

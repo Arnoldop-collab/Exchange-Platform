@@ -40,7 +40,8 @@
 | M14 | API Key IP 白名单 + REST 限频 | 完成验收 | 见 `docs/development/M14-ACCEPTANCE.md` |
 | M15 | TOTP MFA（二次验证） | 完成验收 | 见 `docs/development/M15-ACCEPTANCE.md` |
 | M16 | 深度图 Depth Chart | 完成验收 | 见 `docs/development/M16-ACCEPTANCE.md` |
-| M17+ | secret KMS、风控后台、合约/K8s/压测 | 未开始 | — |
+| M17 | 风控/运营后台审计 | 完成验收 | 见 `docs/development/M17-ACCEPTANCE.md` |
+| M18+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -58,8 +59,9 @@
 10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；缺增量 depthUpdate  
-13. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-14. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
+14. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+15. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 
@@ -83,6 +85,6 @@
 
 1. 人工评审 Blueprint  
 2. **P1** secret KMS / 备份恢复码  
-3. 风控后台审计 / 增量 depthUpdate  
+3. 增量 depthUpdate / 提现审批流  
 4. 真实资金相关开发保持关闭  
 
