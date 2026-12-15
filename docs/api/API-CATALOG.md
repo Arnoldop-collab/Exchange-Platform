@@ -30,6 +30,7 @@
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
 | DELETE | `/api/v1/orderList/{id}` | 撤销 OCO 列表 | M19 |
+| DELETE | `/api/v1/openOrders` | 撤销全部挂单（可选 symbol） | M21 |
 | GET | `/api/v1/openOrders` / `/orders/open` | 当前委托 | M3/M5 |
 | GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |

@@ -169,6 +169,17 @@ public class OrderController {
         return ApiResponse.ok(orderService.cancel(principal.userId(), accountId, orderId), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot–style cancel all open orders (optional symbol). */
+    @DeleteMapping({"/openOrders", "/orders/open"})
+    public ApiResponse<List<OrderView>> cancelOpenOrders(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String symbol) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.cancelOpenOrders(principal.userId(), accountId, symbol),
+                UUID.randomUUID().toString());
+    }
+
     @GetMapping({"/orders/open", "/openOrders"})
     public ApiResponse<List<OrderView>> openOrders(@AuthenticationPrincipal UserPrincipal principal) {
         UUID accountId = requireSpotAccount(principal.userId());

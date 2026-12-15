@@ -100,6 +100,9 @@ export const exchangeApi = {
   openOrders() {
     return apiGet<OrderView[]>('/api/v1/openOrders')
   },
+  cancelOpenOrders(symbol?: string) {
+    return apiDelete<OrderView[]>('/api/v1/openOrders', symbol ? { symbol } : undefined)
+  },
   myTrades(symbol: string, limit = 50) {
     return apiGet<TradeView[]>('/api/v1/myTrades', { symbol, limit })
   },

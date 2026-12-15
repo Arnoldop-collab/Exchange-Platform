@@ -131,6 +131,15 @@ export function TradePage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const cancelAllMut = useMutation({
+    mutationFn: () => exchangeApi.cancelOpenOrders(SYMBOL),
+    onSuccess: async (rows) => {
+      message.success(`Canceled ${rows?.length ?? 0}`)
+      await invalidateTrade()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
   const depositMut = useMutation({
     mutationFn: (v: { assetCode: string; amount: string }) =>
       exchangeApi.simulateDeposit(v.assetCode, v.amount, clientOrderId('dep')),
@@ -538,7 +547,18 @@ export function TradePage() {
       <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
         <Col xs={24} lg={12}>
           <section className="panel">
-            <Typography.Text className="panel-title">{t('openOrders')}</Typography.Text>
+            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Typography.Text className="panel-title">{t('openOrders')}</Typography.Text>
+              <Button
+                size="small"
+                danger
+                disabled={!openQ.data?.length}
+                loading={cancelAllMut.isPending}
+                onClick={() => cancelAllMut.mutate()}
+              >
+                Cancel all
+              </Button>
+            </Space>
             <Table
               size="small"
               pagination={false}

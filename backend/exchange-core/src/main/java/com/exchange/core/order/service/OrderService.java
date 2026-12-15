@@ -643,6 +643,54 @@ public class OrderService {
         return cancelOneInternal(orderId, row, "canceled by user", true);
     }
 
+    /** Binance Spot–style cancel all open orders for an account (optional symbol filter). */
+    @Transactional
+    public List<OrderView> cancelOpenOrders(UUID userId, UUID accountId, String symbol) {
+        assertAccountOwner(userId, accountId);
+        String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
+        List<Long> openIds = sym == null
+                ? jdbc.query(
+                        """
+                        SELECT id FROM orders
+                        WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                        ORDER BY id
+                        FOR UPDATE
+                        """,
+                        (rs, i) -> rs.getLong(1),
+                        accountId)
+                : jdbc.query(
+                        """
+                        SELECT id FROM orders
+                        WHERE account_id = ? AND symbol = ?
+                          AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                        ORDER BY id
+                        FOR UPDATE
+                        """,
+                        (rs, i) -> rs.getLong(1),
+                        accountId,
+                        sym);
+        List<OrderView> canceled = new java.util.ArrayList<>();
+        for (Long orderId : openIds) {
+            Map<String, Object> row = loadOrderForUpdate(orderId);
+            if (row == null) {
+                continue;
+            }
+            OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+            if (!current.isOpen()) {
+                continue;
+            }
+            // Skip publishTerminal per leg when bulk-canceling list mates; refresh lists at end.
+            canceled.add(cancelOneInternal(orderId, row, "canceled openOrders", false));
+        }
+        // Close any OCO lists that no longer have open legs.
+        for (OrderView v : canceled) {
+            if (v.orderListIdRaw() != null) {
+                refreshListStatus(v.orderListIdRaw());
+            }
+        }
+        return canceled;
+    }
+
     /**
      * After a listed order reaches FILLED/CANCELED/EXPIRED, cancel remaining open legs and close the list.
      */
