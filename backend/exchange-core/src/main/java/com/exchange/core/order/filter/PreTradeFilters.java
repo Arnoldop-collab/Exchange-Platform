@@ -8,14 +8,19 @@ import org.springframework.http.HttpStatus;
 /**
  * Binance-style pre-trade filters executed before ledger reserve.
  *
- * <p>Order: PRICE_FILTER → LOT_SIZE → MIN_NOTIONAL. Illegal tick/step is rejected; never silently
- * rounded to pass.
+ * <p>Order: PRICE_FILTER → PERCENT_PRICE → LOT_SIZE → MIN_NOTIONAL. Illegal tick/step is rejected;
+ * never silently rounded to pass.
  */
 public final class PreTradeFilters {
 
     private PreTradeFilters() {}
 
     public static void validateLimit(SymbolRules rules, BigDecimal price, BigDecimal quantity) {
+        validateLimit(rules, price, quantity, null);
+    }
+
+    public static void validateLimit(
+            SymbolRules rules, BigDecimal price, BigDecimal quantity, BigDecimal referencePrice) {
         if (price == null) {
             throw new BusinessException("PRICE_REQUIRED", "LIMIT order requires price", HttpStatus.BAD_REQUEST);
         }
@@ -27,6 +32,7 @@ public final class PreTradeFilters {
         }
 
         applyPriceFilter(rules, price);
+        applyPercentPriceFilter(rules, price, referencePrice);
         applyLotSizeFilter(rules, quantity);
         applyMinNotionalFilter(rules, price, quantity);
     }
@@ -97,6 +103,35 @@ public final class PreTradeFilters {
             throw new BusinessException(
                     "MIN_NOTIONAL",
                     "notional below minNotional=" + rules.minNotional().toPlainString(),
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Binance Spot PERCENT_PRICE: {@code ref * multiplierDown <= price <= ref * multiplierUp}.
+     * Skipped when reference price is unavailable (bootstrap / empty book).
+     */
+    static void applyPercentPriceFilter(SymbolRules rules, BigDecimal price, BigDecimal referencePrice) {
+        if (referencePrice == null || referencePrice.signum() <= 0) {
+            return;
+        }
+        BigDecimal up = rules.percentMultiplierUp();
+        BigDecimal down = rules.percentMultiplierDown();
+        if (up == null || down == null || up.signum() <= 0 || down.signum() <= 0) {
+            return;
+        }
+        BigDecimal max = referencePrice.multiply(up);
+        BigDecimal min = referencePrice.multiply(down);
+        if (price.compareTo(max) > 0 || price.compareTo(min) < 0) {
+            throw new BusinessException(
+                    "PERCENT_PRICE",
+                    "price outside percent band vs ref="
+                            + referencePrice.toPlainString()
+                            + " (down="
+                            + down.toPlainString()
+                            + ", up="
+                            + up.toPlainString()
+                            + ")",
                     HttpStatus.BAD_REQUEST);
         }
     }

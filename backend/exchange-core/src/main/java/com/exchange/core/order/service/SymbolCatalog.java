@@ -36,7 +36,8 @@ public class SymbolCatalog {
                 """
                 SELECT symbol, base_asset, quote_asset, price_scale, qty_scale,
                        price_tick, qty_step, min_qty, min_notional, status,
-                       maker_fee_bps, taker_fee_bps
+                       maker_fee_bps, taker_fee_bps,
+                       percent_multiplier_up, percent_multiplier_down
                 FROM symbols WHERE symbol = ?
                 """,
                 rs -> rs.next() ? mapRules(rs) : null,
@@ -48,7 +49,8 @@ public class SymbolCatalog {
                 """
                 SELECT symbol, base_asset, quote_asset, price_scale, qty_scale,
                        price_tick, qty_step, min_qty, min_notional, status,
-                       maker_fee_bps, taker_fee_bps
+                       maker_fee_bps, taker_fee_bps,
+                       percent_multiplier_up, percent_multiplier_down
                 FROM symbols ORDER BY symbol
                 """,
                 (rs, i) -> mapRules(rs));
@@ -104,6 +106,7 @@ public class SymbolCatalog {
         s.put("quotePrecision", r.priceScale());
         s.put("filters", List.of(
                 priceFilter(r),
+                percentPriceFilter(r),
                 lotSizeFilter(r),
                 minNotionalFilter(r)));
         return s;
@@ -136,11 +139,28 @@ public class SymbolCatalog {
         return f;
     }
 
+    private static Map<String, Object> percentPriceFilter(SymbolRules r) {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("filterType", "PERCENT_PRICE");
+        f.put("multiplierUp", plain(r.percentMultiplierUp()));
+        f.put("multiplierDown", plain(r.percentMultiplierDown()));
+        f.put("avgPriceMins", 0);
+        return f;
+    }
+
     private static String plain(BigDecimal v) {
         return v.stripTrailingZeros().toPlainString();
     }
 
     private static SymbolRules mapRules(java.sql.ResultSet rs) throws java.sql.SQLException {
+        BigDecimal up = rs.getBigDecimal("percent_multiplier_up");
+        BigDecimal down = rs.getBigDecimal("percent_multiplier_down");
+        if (up == null) {
+            up = new BigDecimal("5");
+        }
+        if (down == null) {
+            down = new BigDecimal("0.2");
+        }
         return new SymbolRules(
                 rs.getString("symbol"),
                 rs.getString("base_asset"),
@@ -153,6 +173,8 @@ public class SymbolCatalog {
                 rs.getBigDecimal("min_notional"),
                 rs.getString("status"),
                 rs.getInt("maker_fee_bps"),
-                rs.getInt("taker_fee_bps"));
+                rs.getInt("taker_fee_bps"),
+                up,
+                down);
     }
 }

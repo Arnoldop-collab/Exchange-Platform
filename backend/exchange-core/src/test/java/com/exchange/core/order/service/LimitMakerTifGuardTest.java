@@ -65,7 +65,9 @@ class LimitMakerTifGuardTest {
             new BigDecimal("5"),
             "TRADING",
             10,
-            10);
+            10,
+            new BigDecimal("5"),
+            new BigDecimal("0.2"));
 
     @BeforeEach
     void setUp() {

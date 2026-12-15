@@ -47,7 +47,8 @@
 | M21 | 撤销全部挂单 openOrders | 完成验收 | 见 `docs/development/M21-ACCEPTANCE.md` |
 | M22 | 增量 depthUpdate | 完成验收 | 见 `docs/development/M22-ACCEPTANCE.md` |
 | M23 | GTX / LIMIT_MAKER | 完成验收 | 见 `docs/development/M23-ACCEPTANCE.md` |
-| M24+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M24 | PERCENT_PRICE 过滤器 | 完成验收 | 见 `docs/development/M24-ACCEPTANCE.md` |
+| M25+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -57,7 +58,7 @@
 2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
-5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8 已关闭 PRICE/LOT/MIN_NOTIONAL**；缺 PERCENT_PRICE/限频/独立 risk  
+5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE**；缺独立 risk / MAX_NUM_* 
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12）~~ → **已关闭（LOCAL 子集）**；缺 SELL-by-quote / 全量 interval  
@@ -72,8 +73,9 @@
 17. ~~cancel openOrders（M21）~~ → **已关闭（LOCAL）**；缺按 side 过滤  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
 19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
-20. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-21. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+20. ~~PERCENT_PRICE（M24）~~ → **已关闭（LOCAL）**；缺 avgPriceMins 加权窗  
+21. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+22. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

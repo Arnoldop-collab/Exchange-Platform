@@ -36,9 +36,10 @@
 | M21 | 撤销全部挂单 | DELETE openOrders | 见 M21-ACCEPTANCE |
 | M22 | 增量 depthUpdate | Diff Depth Stream | 见 M22-ACCEPTANCE |
 | M23 | GTX / LIMIT_MAKER | Post-only 拒吃单 | 见 M23-ACCEPTANCE |
-| M24 | 合约模拟 | 保证金强平 | 风险场景 |
-| M25 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M26 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M24 | PERCENT_PRICE | 相对参考价百分比带 | 见 M24-ACCEPTANCE |
+| M25 | 合约模拟 | 保证金强平 | 风险场景 |
+| M26 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M27 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

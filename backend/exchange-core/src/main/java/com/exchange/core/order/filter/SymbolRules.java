@@ -15,4 +15,6 @@ public record SymbolRules(
         BigDecimal minNotional,
         String status,
         int makerFeeBps,
-        int takerFeeBps) {}
+        int takerFeeBps,
+        BigDecimal percentMultiplierUp,
+        BigDecimal percentMultiplierDown) {}

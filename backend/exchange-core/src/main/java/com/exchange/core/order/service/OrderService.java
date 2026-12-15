@@ -312,7 +312,8 @@ public class OrderService {
             }
         } else {
             // LIMIT or stop-limit: require limit price (+ stopPrice for conditional).
-            PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity());
+            BigDecimal percentRef = optionalReferencePrice(cmd.symbol().toUpperCase(), side);
+            PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity(), percentRef);
             try {
                 price = PreTradeFilters.canonicalPrice(rules, cmd.price());
                 qty = PreTradeFilters.canonicalQty(rules, cmd.quantity());
@@ -569,22 +570,58 @@ public class OrderService {
 
     @SuppressWarnings("unchecked")
     private BigDecimal referencePrice(String symbol, String side) {
-        Map<String, Object> book = matchingClient.book(symbol, 50);
-        Object levelsObj = "BUY".equals(side) ? book.get("asks") : book.get("bids");
-        if (levelsObj instanceof List<?> levels && !levels.isEmpty()) {
-            Object first = levels.getFirst();
-            if (first instanceof List<?> lvl && !lvl.isEmpty()) {
-                return new BigDecimal(String.valueOf(lvl.getFirst()));
-            }
-        }
-        BigDecimal last = jdbc.query(
-                "SELECT last_price FROM market_ticker WHERE symbol = ?",
-                rs -> rs.next() ? rs.getBigDecimal(1) : null,
-                symbol);
-        if (last != null && last.signum() > 0) {
-            return last;
+        BigDecimal ref = optionalReferencePrice(symbol, side);
+        if (ref != null) {
+            return ref;
         }
         throw new BusinessException("NO_LIQUIDITY", "No book or ticker for MARKET", HttpStatus.BAD_REQUEST);
+    }
+
+    /** Best opposite / last / mid for PERCENT_PRICE; null when book+ticker empty (bootstrap). */
+    @SuppressWarnings("unchecked")
+    private BigDecimal optionalReferencePrice(String symbol, String side) {
+        try {
+            Map<String, Object> book = matchingClient.book(symbol, 50);
+            Object levelsObj = "BUY".equals(side) ? book.get("asks") : book.get("bids");
+            if (levelsObj instanceof List<?> levels && !levels.isEmpty()) {
+                Object first = levels.getFirst();
+                if (first instanceof List<?> lvl && !lvl.isEmpty()) {
+                    return new BigDecimal(String.valueOf(lvl.getFirst()));
+                }
+            }
+            // Mid from both sides when side-specific book empty.
+            Object bidsObj = book.get("bids");
+            Object asksObj = book.get("asks");
+            BigDecimal bid = null;
+            BigDecimal ask = null;
+            if (bidsObj instanceof List<?> bids && !bids.isEmpty() && bids.getFirst() instanceof List<?> bl && !bl.isEmpty()) {
+                bid = new BigDecimal(String.valueOf(bl.getFirst()));
+            }
+            if (asksObj instanceof List<?> asks && !asks.isEmpty() && asks.getFirst() instanceof List<?> al && !al.isEmpty()) {
+                ask = new BigDecimal(String.valueOf(al.getFirst()));
+            }
+            if (bid != null && ask != null) {
+                return bid.add(ask).divide(new BigDecimal("2"), 8, RoundingMode.HALF_UP);
+            }
+            if (bid != null) {
+                return bid;
+            }
+            if (ask != null) {
+                return ask;
+            }
+        } catch (Exception ignored) {
+            // matching down — fall through to ticker
+        }
+        return jdbc.query(
+                "SELECT last_price FROM market_ticker WHERE symbol = ?",
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    BigDecimal last = rs.getBigDecimal(1);
+                    return last != null && last.signum() > 0 ? last : null;
+                },
+                symbol);
     }
 
     @SuppressWarnings("unchecked")

@@ -23,7 +23,9 @@ class PreTradeFiltersTest {
             new BigDecimal("5"),
             "TRADING",
             10,
-            10);
+            10,
+            new BigDecimal("5"),
+            new BigDecimal("0.2"));
 
     @Test
     void acceptsValidLimit() {
@@ -96,5 +98,46 @@ class PreTradeFiltersTest {
     void isMultipleOfHandlesScaleDifferences() {
         assertTrue(PreTradeFilters.isMultipleOf(new BigDecimal("0.010000"), new BigDecimal("0.000001")));
         assertTrue(PreTradeFilters.isMultipleOf(new BigDecimal("50000"), new BigDecimal("0.01")));
+    }
+
+    @Test
+    void rejectsPercentPriceAboveBand() {
+        // ref=10000 → max=50000; price 50000.01 would fail PRICE tick first — use 60000
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> PreTradeFilters.validateLimit(
+                        BTCUSDT,
+                        new BigDecimal("60000"),
+                        new BigDecimal("0.01"),
+                        new BigDecimal("10000")));
+        assertEquals("PERCENT_PRICE", ex.getCode());
+    }
+
+    @Test
+    void rejectsPercentPriceBelowBand() {
+        // ref=10000 → min=2000
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> PreTradeFilters.validateLimit(
+                        BTCUSDT,
+                        new BigDecimal("1000"),
+                        new BigDecimal("0.01"),
+                        new BigDecimal("10000")));
+        assertEquals("PERCENT_PRICE", ex.getCode());
+    }
+
+    @Test
+    void acceptsPercentPriceInsideBand() {
+        assertDoesNotThrow(() -> PreTradeFilters.validateLimit(
+                BTCUSDT,
+                new BigDecimal("30000"),
+                new BigDecimal("0.01"),
+                new BigDecimal("10000")));
+    }
+
+    @Test
+    void skipsPercentPriceWhenNoReference() {
+        assertDoesNotThrow(() -> PreTradeFilters.validateLimit(
+                BTCUSDT, new BigDecimal("50000"), new BigDecimal("0.01"), null));
     }
 }
