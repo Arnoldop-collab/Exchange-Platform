@@ -71,7 +71,64 @@
 }
 
 .ob-row {
-  padding: 2px 0;
+  position: relative;
+  padding: 2px 4px;
+  z-index: 0;
+}
+
+.ob-row > span {
+  position: relative;
+  z-index: 1;
+}
+
+.ob-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ob-row.ask .ob-bar {
+  right: 0;
+  left: auto;
+  background: rgba(246, 70, 93, 0.18);
+}
+
+.ob-row.bid .ob-bar {
+  background: rgba(14, 203, 129, 0.18);
+}
+
+.depth-chart-wrap {
+  position: relative;
+  min-height: 200px;
+}
+
+.depth-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.depth-meta .muted {
+  color: var(--muted);
+}
+
+.depth-svg {
+  width: 100%;
+  height: 220px;
+  background: #0b0e11;
+  border-radius: 4px;
+}
+
+.depth-empty {
+  height: 180px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .ob-row.ask span:first-child,

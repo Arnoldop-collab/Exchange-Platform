@@ -17,10 +17,12 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorMessage } from '../api/client'
 import { exchangeApi } from '../api/exchange'
+import { DepthChart } from '../components/DepthChart'
 import { KlineChart } from '../components/KlineChart'
 import { useMarketWs } from '../hooks/useMarketWs'
 import { useUserDataWs } from '../hooks/useUserDataWs'
 import { useAuthStore } from '../store/authStore'
+import { toNum } from '../utils/depthMath'
 import { clientOrderId, fmtNum } from '../utils/format'
 
 const SYMBOL = 'BTCUSDT'
@@ -51,8 +53,8 @@ export function TradePage() {
   })
   const depthQ = useQuery({
     queryKey: ['depth', SYMBOL],
-    queryFn: () => exchangeApi.depth(SYMBOL, 12),
-    refetchInterval: 3000,
+    queryFn: () => exchangeApi.depth(SYMBOL, 40),
+    refetchInterval: 5000,
   })
   const publicQ = useQuery({
     queryKey: ['publicTrades', SYMBOL],
@@ -147,8 +149,17 @@ export function TradePage() {
   })
 
   const last = tickerQ.data?.lastPrice
-  const asks = useMemo(() => [...(depthQ.data?.asks ?? [])].reverse(), [depthQ.data])
+  const asksRaw = depthQ.data?.asks ?? []
   const bids = depthQ.data?.bids ?? []
+  const asks = useMemo(() => [...asksRaw].reverse(), [asksRaw])
+  const maxAskQty = useMemo(
+    () => asksRaw.reduce((m, [, q]) => Math.max(m, toNum(q)), 0) || 1,
+    [asksRaw],
+  )
+  const maxBidQty = useMemo(
+    () => bids.reduce((m, [, q]) => Math.max(m, toNum(q)), 0) || 1,
+    [bids],
+  )
 
   return (
     <div className="trade-shell">
@@ -200,7 +211,7 @@ export function TradePage() {
       </header>
 
       <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
-        <Col span={24}>
+        <Col xs={24} lg={14}>
           <section className="panel">
             <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
               <Typography.Text className="panel-title" style={{ marginBottom: 0 }}>
@@ -222,6 +233,12 @@ export function TradePage() {
             <KlineChart symbol={SYMBOL} interval={interval} rows={klineQ.data} />
           </section>
         </Col>
+        <Col xs={24} lg={10}>
+          <section className="panel">
+            <Typography.Text className="panel-title">{t('depthChart')}</Typography.Text>
+            <DepthChart symbol={SYMBOL} bids={bids} asks={asksRaw} />
+          </section>
+        </Col>
       </Row>
 
       <Row gutter={[12, 12]} className="trade-grid">
@@ -233,8 +250,12 @@ export function TradePage() {
               <span>{t('qty')}</span>
             </div>
             <div className="ob-asks">
-              {asks.map(([p, q]) => (
+              {asks.slice(0, 12).map(([p, q]) => (
                 <div key={`a-${p}`} className="ob-row ask">
+                  <span
+                    className="ob-bar"
+                    style={{ width: `${Math.min(100, (toNum(q) / maxAskQty) * 100)}%` }}
+                  />
                   <span>{fmtNum(p, 2)}</span>
                   <span>{fmtNum(q, 6)}</span>
                 </div>
@@ -242,8 +263,12 @@ export function TradePage() {
             </div>
             <div className="ob-mid">{fmtNum(last, 2)}</div>
             <div className="ob-bids">
-              {bids.map(([p, q]) => (
+              {bids.slice(0, 12).map(([p, q]) => (
                 <div key={`b-${p}`} className="ob-row bid">
+                  <span
+                    className="ob-bar"
+                    style={{ width: `${Math.min(100, (toNum(q) / maxBidQty) * 100)}%` }}
+                  />
                   <span>{fmtNum(p, 2)}</span>
                   <span>{fmtNum(q, 6)}</span>
                 </div>

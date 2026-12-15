@@ -19,7 +19,7 @@ export function useMarketWs(symbol: string, enabled: boolean) {
       ws.send(
         JSON.stringify({
           method: 'SUBSCRIBE',
-          params: [`${s}@trade`, `${s}@ticker`],
+          params: [`${s}@trade`, `${s}@ticker`, `${s}@depth`],
           id: 1,
         }),
       )
@@ -27,13 +27,19 @@ export function useMarketWs(symbol: string, enabled: boolean) {
 
     ws.onmessage = (ev) => {
       try {
-        const msg = JSON.parse(String(ev.data)) as { stream?: string }
+        const msg = JSON.parse(String(ev.data)) as { stream?: string; data?: unknown }
         const stream = msg.stream ?? ''
         const sym = symbolRef.current
         if (stream.startsWith('trade@')) {
           void qc.invalidateQueries({ queryKey: ['publicTrades', sym] })
-          void qc.invalidateQueries({ queryKey: ['depth', sym] })
           void qc.invalidateQueries({ queryKey: ['klines', sym] })
+        }
+        if (stream.startsWith('depth@')) {
+          if (msg.data) {
+            qc.setQueryData(['depth', sym], msg.data)
+          } else {
+            void qc.invalidateQueries({ queryKey: ['depth', sym] })
+          }
         }
         if (stream.startsWith('ticker@')) {
           void qc.invalidateQueries({ queryKey: ['ticker', sym] })
@@ -55,7 +61,7 @@ export function useMarketWs(symbol: string, enabled: boolean) {
         ws.send(
           JSON.stringify({
             method: 'UNSUBSCRIBE',
-            params: [`${s}@trade`, `${s}@ticker`],
+            params: [`${s}@trade`, `${s}@ticker`, `${s}@depth`],
             id: 2,
           }),
         )

@@ -220,7 +220,7 @@ sequenceDiagram
 | `POST /api/v3/order` LIMIT GTC | `POST /api/v1/order` |
 | `DELETE /api/v3/order` | `DELETE /api/v1/order/{id}` |
 | `openOrders` / `myTrades` | 同名风格路径 |
-| depth / ticker / trades / klines | M6 REST + `/ws/v1/market` |
+| depth / ticker / trades / klines | M6 REST + `/ws/v1/market`；**M16** 累计深度图 + `depth@symbol` 快照推送 |
 | userDataStream / 私有推送 | **M13** `listenKey` + `/ws/v1/userData`（单机内存） |
 | API Key HMAC | **M9** `X-MBX-APIKEY` + HMAC-SHA256（缺 KMS/MFA） |
 | LIMIT IOC / FOK / MARKET / quoteOrderQty | **M10–M12**（quoteOrderQty 仅 BUY；K 线 1m/5m/15m/1h） |

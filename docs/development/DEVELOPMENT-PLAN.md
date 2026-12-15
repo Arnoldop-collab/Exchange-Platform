@@ -28,10 +28,11 @@
 | M13 | 用户私有 WS | listenKey + executionReport/余额推送 | 见 M13-ACCEPTANCE |
 | M14 | IP 白名单 + REST 限频 | API Key IP 限制；请求权重 429 | 见 M14-ACCEPTANCE |
 | M15 | TOTP MFA | Authenticator 二次验证登录门禁 | 见 M15-ACCEPTANCE |
-| M16 | 风控后台 / 审计 | 管理审计与权限 | 安全测试 |
-| M17 | 合约模拟 | 保证金强平 | 风险场景 |
-| M18 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M19 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M16 | 深度图 Depth | 累计深度 SVG + 订单簿量能条 + depth WS | 见 M16-ACCEPTANCE |
+| M17 | 风控后台 / 审计 | 管理审计与权限 | 安全测试 |
+| M18 | 合约模拟 | 保证金强平 | 风险场景 |
+| M19 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M20 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

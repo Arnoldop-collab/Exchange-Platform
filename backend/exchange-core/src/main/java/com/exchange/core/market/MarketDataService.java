@@ -106,6 +106,8 @@ public class MarketDataService {
         tradeMsg.put("source", source);
         wsHub.broadcast("trade@" + symbol, tradeMsg);
         wsHub.broadcast("ticker@" + symbol, ticker(symbol));
+        // Binance-style depth refresh hint after book-changing trade.
+        wsHub.broadcast("depth@" + symbol, depth(symbol, 50));
     }
 
     public Map<String, Object> ticker(String symbol) {
