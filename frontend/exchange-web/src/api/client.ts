@@ -37,8 +37,14 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
   return res.data.data
 }
 
-export async function apiDelete<T>(url: string): Promise<T> {
-  const res = await http.delete<ApiResponse<T>>(url)
+export async function apiPut<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+  const res = await http.put<ApiResponse<T>>(url, null, { params })
+  assertOk(res.data)
+  return res.data.data
+}
+
+export async function apiDelete<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+  const res = await http.delete<ApiResponse<T>>(url, { params })
   assertOk(res.data)
   return res.data.data
 }

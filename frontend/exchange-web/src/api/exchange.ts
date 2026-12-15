@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from './client'
+import { apiDelete, apiGet, apiPost, apiPut } from './client'
 import type {
   AuthData,
   BalanceRow,
@@ -59,5 +59,14 @@ export const exchangeApi = {
   },
   publicTrades(symbol: string, limit = 30) {
     return apiGet<PublicTrade[]>('/api/v1/trades/public', { symbol, limit })
+  },
+  createUserDataStream() {
+    return apiPost<{ listenKey: string; expiresAt: string }>('/api/v1/userDataStream')
+  },
+  keepaliveUserDataStream(listenKey: string) {
+    return apiPut<{ listenKey: string; expiresAt: string }>('/api/v1/userDataStream', { listenKey })
+  },
+  closeUserDataStream(listenKey: string) {
+    return apiDelete<{ listenKey: string; closed: boolean }>('/api/v1/userDataStream', { listenKey })
   },
 }

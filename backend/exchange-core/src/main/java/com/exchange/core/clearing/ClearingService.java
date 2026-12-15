@@ -4,8 +4,11 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.OrderStatus;
+import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.outbox.OutboxService;
+import com.exchange.core.userdata.UserDataPublisher;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,11 +23,17 @@ public class ClearingService {
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
     private final OutboxService outboxService;
+    private final UserDataPublisher userDataPublisher;
 
-    public ClearingService(JdbcTemplate jdbc, LedgerService ledgerService, OutboxService outboxService) {
+    public ClearingService(
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            OutboxService outboxService,
+            UserDataPublisher userDataPublisher) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.outboxService = outboxService;
+        this.userDataPublisher = userDataPublisher;
     }
 
     @Transactional
@@ -78,8 +87,8 @@ public class ClearingService {
                 sellFee,
                 trade.tradeId());
 
-        applyFill(trade.makerOrderId(), trade.qty(), quoteAmount, trade.tradeId());
-        applyFill(trade.takerOrderId(), trade.qty(), quoteAmount, trade.tradeId());
+        applyFill(trade.makerOrderId(), trade.qty(), quoteAmount, trade.tradeId(), trade.price());
+        applyFill(trade.takerOrderId(), trade.qty(), quoteAmount, trade.tradeId(), trade.price());
 
         jdbc.update(
                 """
@@ -118,7 +127,7 @@ public class ClearingService {
         outboxService.enqueue("TRADE", trade.tradeId(), "TRADE_SETTLED", payload);
     }
 
-    private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId) {
+    private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId, BigDecimal price) {
         Map<String, Object> order = requireOrder(orderId);
         BigDecimal executed = ((BigDecimal) order.get("executed_qty")).add(qty);
         BigDecimal cumQuote = ((BigDecimal) order.get("cum_quote")).add(quoteAmount);
@@ -158,6 +167,39 @@ public class ClearingService {
                 ledgerService.release(reservationId, "order-fill-release:" + orderId);
             }
         }
+        OrderView view = loadOrderView(orderId);
+        if (view != null) {
+            userDataPublisher.publishExecutionReport(view, "TRADE", qty, price);
+            userDataPublisher.publishAccountPosition(view.accountId());
+        }
+    }
+
+    private OrderView loadOrderView(long orderId) {
+        return jdbc.query(
+                "SELECT * FROM orders WHERE id = ?",
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return new OrderView(
+                            rs.getLong("id"),
+                            rs.getString("client_order_id"),
+                            (UUID) rs.getObject("account_id"),
+                            rs.getString("symbol"),
+                            rs.getString("side"),
+                            rs.getString("ord_type"),
+                            rs.getString("tif"),
+                            rs.getBigDecimal("price"),
+                            rs.getBigDecimal("orig_qty"),
+                            rs.getBigDecimal("executed_qty"),
+                            rs.getBigDecimal("cum_quote"),
+                            rs.getString("status"),
+                            (UUID) rs.getObject("reservation_id"),
+                            rs.getString("mode"),
+                            rs.getObject("created_at", OffsetDateTime.class),
+                            rs.getObject("updated_at", OffsetDateTime.class));
+                },
+                orderId);
     }
 
     private Map<String, Object> requireOrder(long orderId) {

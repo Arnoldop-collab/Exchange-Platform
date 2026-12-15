@@ -11,6 +11,7 @@ import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.filter.PreTradeFilters;
 import com.exchange.core.order.filter.SymbolRules;
+import com.exchange.core.userdata.UserDataPublisher;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
@@ -34,18 +35,21 @@ public class OrderService {
     private final MatchingClient matchingClient;
     private final ClearingService clearingService;
     private final SymbolCatalog symbolCatalog;
+    private final UserDataPublisher userDataPublisher;
 
     public OrderService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             MatchingClient matchingClient,
             ClearingService clearingService,
-            SymbolCatalog symbolCatalog) {
+            SymbolCatalog symbolCatalog,
+            UserDataPublisher userDataPublisher) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
         this.clearingService = clearingService;
         this.symbolCatalog = symbolCatalog;
+        this.userDataPublisher = userDataPublisher;
     }
 
     public record PlaceOrderCommand(
@@ -228,7 +232,17 @@ public class OrderService {
             // Release unused quote reservation remainder after market fill.
             ledgerService.release(reservation.reservationId(), "order-market-release:" + orderId);
         }
-        return requireOrder(orderId);
+        OrderView view = requireOrder(orderId);
+        boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
+        // Fills already emitted from ClearingService; publish NEW for resting / no-fill accepts.
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+        } else if (!hadTrades) {
+            // EXPIRED/CANCELED paths publish inside expireRemaining/cancel.
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+        }
+        return view;
     }
 
     @SuppressWarnings("unchecked")
@@ -339,6 +353,9 @@ public class OrderService {
             default -> "STP EXPIRE_TAKER";
         };
         transition(orderId, current, OrderStatus.EXPIRED, reason);
+        OrderView view = requireOrder(orderId);
+        userDataPublisher.publishExecutionReport(view, "EXPIRED", null, null);
+        userDataPublisher.publishAccountPosition(view.accountId());
     }
 
     @Transactional
@@ -384,7 +401,10 @@ public class OrderService {
         }
 
         transition(orderId, current, OrderStatus.CANCELED, "canceled by user");
-        return requireOrder(orderId);
+        OrderView view = requireOrder(orderId);
+        userDataPublisher.publishExecutionReport(view, "CANCELED", null, null);
+        userDataPublisher.publishAccountPosition(accountId);
+        return view;
     }
 
     public List<OrderView> listOpen(UUID accountId) {

@@ -19,6 +19,7 @@ import { errorMessage } from '../api/client'
 import { exchangeApi } from '../api/exchange'
 import { KlineChart } from '../components/KlineChart'
 import { useMarketWs } from '../hooks/useMarketWs'
+import { useUserDataWs } from '../hooks/useUserDataWs'
 import { useAuthStore } from '../store/authStore'
 import { clientOrderId, fmtNum } from '../utils/format'
 
@@ -34,7 +35,9 @@ export function TradePage() {
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK'>('GTC')
   const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
   const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
+  const loggedIn = Boolean(email)
   useMarketWs(SYMBOL, true)
+  useUserDataWs(loggedIn)
 
   const tickerQ = useQuery({
     queryKey: ['ticker', SYMBOL],

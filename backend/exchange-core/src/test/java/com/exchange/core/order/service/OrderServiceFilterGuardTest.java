@@ -14,6 +14,7 @@ import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.order.filter.SymbolRules;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
+import com.exchange.core.userdata.UserDataPublisher;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,9 @@ class OrderServiceFilterGuardTest {
     @Mock
     SymbolCatalog symbolCatalog;
 
+    @Mock
+    UserDataPublisher userDataPublisher;
+
     OrderService orderService;
 
     private final UUID userId = UUID.randomUUID();
@@ -66,7 +70,8 @@ class OrderServiceFilterGuardTest {
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(jdbc, ledgerService, matchingClient, clearingService, symbolCatalog);
+        orderService = new OrderService(
+                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher);
     }
 
     @Test

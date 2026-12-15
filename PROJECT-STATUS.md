@@ -36,7 +36,8 @@
 | M10 | LIMIT IOC / FOK | 完成验收 | 见 `docs/development/M10-ACCEPTANCE.md` |
 | M11 | MARKET + K 线行情 UI | 完成验收 | 见 `docs/development/M11-ACCEPTANCE.md` |
 | M12 | quoteOrderQty + 多周期 K 线 | 完成验收 | 见 `docs/development/M12-ACCEPTANCE.md` |
-| M13+ | MFA、钱包/合约/K8s/压测 | 未开始 | — |
+| M13 | 用户私有 WS（listenKey） | 完成验收 | 见 `docs/development/M13-ACCEPTANCE.md` |
+| M14+ | MFA、钱包/合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -48,10 +49,11 @@
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
 5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8 已关闭 PRICE/LOT/MIN_NOTIONAL**；缺 PERCENT_PRICE/限频/独立 risk  
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
-7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**；缺私有 WS  
+7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12）~~ → **已关闭（LOCAL 子集）**；缺 SELL-by-quote / 全量 interval  
-9. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-10. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享 / MFA  
+10. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+11. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 
@@ -75,6 +77,6 @@
 
 1. 人工评审 Blueprint  
 2. **P1** MFA / IP 白名单 / secret KMS  
-3. 前端补强：用户订单私有推送、深度图  
+3. 前端补强：深度图  
 4. 真实资金相关开发保持关闭  
 
