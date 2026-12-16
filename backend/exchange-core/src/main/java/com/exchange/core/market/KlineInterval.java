@@ -11,12 +11,13 @@ import org.springframework.http.HttpStatus;
 
 /**
  * LOCAL kline intervals aligned with Binance Spot public interval names (UTC buckets).
- * Subset: fixed-second periods plus {@code 1d}/{@code 1w} calendar buckets.
+ * Subset: fixed-second periods plus {@code 1d}/{@code 1w}/{@code 1M} calendar buckets.
+ * Note: {@code 1m} is one minute; {@code 1M} is one month (Binance naming).
  */
 public final class KlineInterval {
 
     public static final List<String> SUPPORTED =
-            List.of("1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w");
+            List.of("1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M");
 
     private KlineInterval() {}
 
@@ -43,6 +44,10 @@ public final class KlineInterval {
                 LocalDate d = tradedAt.atZone(ZoneOffset.UTC).toLocalDate();
                 LocalDate monday = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
                 yield monday.atStartOfDay(ZoneOffset.UTC).toInstant();
+            }
+            case "1M" -> {
+                LocalDate d = tradedAt.atZone(ZoneOffset.UTC).toLocalDate().withDayOfMonth(1);
+                yield d.atStartOfDay(ZoneOffset.UTC).toInstant();
             }
             default -> {
                 long periodSec = periodSeconds(iv);

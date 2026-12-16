@@ -54,12 +54,27 @@ class KlineIntervalTest {
     }
 
     @Test
+    void bucketsOneMonthUtc() {
+        Instant t = Instant.parse("2026-12-16T18:17:42Z");
+        Instant open = KlineInterval.bucketOpen(t, "1M");
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), open);
+    }
+
+    @Test
+    void minuteAndMonthAreDistinct() {
+        Instant t = Instant.parse("2026-12-16T04:17:42Z");
+        assertEquals(Instant.parse("2026-12-16T04:17:00Z"), KlineInterval.bucketOpen(t, "1m"));
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), KlineInterval.bucketOpen(t, "1M"));
+    }
+
+    @Test
     void supportedListIncludesNewIntervals() {
         assertTrue(KlineInterval.SUPPORTED.contains("3m"));
         assertTrue(KlineInterval.SUPPORTED.contains("30m"));
         assertTrue(KlineInterval.SUPPORTED.contains("4h"));
         assertTrue(KlineInterval.SUPPORTED.contains("1d"));
         assertTrue(KlineInterval.SUPPORTED.contains("1w"));
+        assertTrue(KlineInterval.SUPPORTED.contains("1M"));
     }
 
     @Test

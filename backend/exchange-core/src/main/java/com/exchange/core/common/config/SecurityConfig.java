@@ -64,6 +64,7 @@ public class SecurityConfig {
                                 "/api/v1/depth",
                                 "/api/v1/klines",
                                 "/api/v1/klines/**",
+                                "/api/v1/uiKlines",
                                 "/api/v1/trades/public",
                                 "/api/v1/historicalTrades",
                                 "/api/v1/aggTrades")

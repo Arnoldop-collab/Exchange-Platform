@@ -64,8 +64,8 @@
 | GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
 | GET | `/api/v1/historicalTrades?symbol=` | 历史成交（numeric id / fromId） | M34 |
 | GET | `/api/v1/aggTrades?symbol=` | 归集成交（同价同侧合并） | M34 |
-| GET | `/api/v1/klines` | K线（1m/3m/5m/15m/30m/1h/2h/4h/1d/1w） | M6/M12/M30 |
-| GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12/M30 |
+| GET | `/api/v1/klines` / `/uiKlines` | K线（含 1M 月线；1m≠1M） | M6/M12/M30/M40 |
+| GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12/M30/M40 |
 | WS | `/ws/v1/market` | SUBSCRIBE trade/aggTrade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29/M36 |
 | POST/PUT/DELETE | `/api/v1/userDataStream` | listenKey 签发/续期/关闭 | M13 |
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |

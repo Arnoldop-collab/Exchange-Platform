@@ -126,7 +126,8 @@ public class MarketDataController {
                 UUID.randomUUID().toString());
     }
 
-    @GetMapping("/klines")
+    /** Binance Spot klines; {@code /uiKlines} is a compatible alias. */
+    @GetMapping({"/klines", "/uiKlines"})
     public ApiResponse<List<List<Object>>> klines(
             @RequestParam String symbol,
             @RequestParam(defaultValue = "1m") String interval,
