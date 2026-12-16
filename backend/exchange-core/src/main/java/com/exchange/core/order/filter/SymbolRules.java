@@ -19,4 +19,6 @@ public record SymbolRules(
         BigDecimal percentMultiplierUp,
         BigDecimal percentMultiplierDown,
         int maxNumOrders,
-        int maxNumAlgoOrders) {}
+        int maxNumAlgoOrders,
+        /** Binance PERCENT_PRICE.avgPriceMins; 0 = use book/last as reference. */
+        int avgPriceMins) {}

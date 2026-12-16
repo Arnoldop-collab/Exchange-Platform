@@ -75,7 +75,8 @@ class OrderServiceFilterGuardTest {
             new BigDecimal("5"),
             new BigDecimal("0.2"),
             200,
-            5);
+            5,
+            0);
 
     @BeforeEach
     void setUp() {

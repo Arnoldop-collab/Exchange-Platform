@@ -27,7 +27,8 @@ class OpenOrderLimitsTest {
             new BigDecimal("5"),
             new BigDecimal("0.2"),
             3,
-            1);
+            1,
+            0);
 
     @Test
     void acceptsUnderCap() {

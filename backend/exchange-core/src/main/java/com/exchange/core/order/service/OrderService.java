@@ -16,7 +16,9 @@ import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
+import com.exchange.core.market.AvgPrice;
 import com.exchange.core.order.filter.OpenOrderLimits;
+import com.exchange.core.order.filter.PercentPriceReference;
 import com.exchange.core.order.filter.PreTradeFilters;
 import com.exchange.core.order.filter.SymbolRules;
 import com.exchange.core.userdata.UserDataPublisher;
@@ -345,7 +347,7 @@ public class OrderService {
             }
         } else {
             // LIMIT or stop-limit: require limit price (+ stopPrice for conditional).
-            BigDecimal percentRef = optionalReferencePrice(cmd.symbol().toUpperCase(), side);
+            BigDecimal percentRef = percentPriceReference(cmd.symbol().toUpperCase(), side, rules);
             PreTradeFilters.validateLimit(rules, cmd.price(), cmd.quantity(), percentRef);
             try {
                 price = PreTradeFilters.canonicalPrice(rules, cmd.price());
@@ -690,6 +692,42 @@ public class OrderService {
                     return last != null && last.signum() > 0 ? last : null;
                 },
                 symbol);
+    }
+
+    /**
+     * PERCENT_PRICE reference: when {@code avgPriceMins > 0}, prefer tape VWAP over book/last
+     * (Binance Spot {@code avgPriceMins} semantics).
+     */
+    private BigDecimal percentPriceReference(String symbol, String side, SymbolRules rules) {
+        BigDecimal vwap = null;
+        if (rules.avgPriceMins() > 0) {
+            vwap = volumeWeightedAvg(symbol, rules.avgPriceMins());
+        }
+        return PercentPriceReference.resolve(rules, vwap, optionalReferencePrice(symbol, side));
+    }
+
+    /** LOCAL tape VWAP over the last {@code mins} minutes; null when no prints. */
+    private BigDecimal volumeWeightedAvg(String symbol, int mins) {
+        int window = Math.min(Math.max(mins, 1), 60);
+        java.time.Instant since = java.time.Instant.now().minus(window, java.time.temporal.ChronoUnit.MINUTES);
+        List<AvgPrice.TradePrint> prints = jdbc.query(
+                """
+                SELECT price, qty, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ? AND traded_at >= ?
+                ORDER BY traded_at ASC, id ASC
+                """,
+                (rs, i) -> new AvgPrice.TradePrint(
+                        rs.getBigDecimal("price"),
+                        rs.getBigDecimal("qty"),
+                        rs.getTimestamp("traded_at").toInstant().toEpochMilli()),
+                symbol,
+                java.sql.Timestamp.from(since));
+        Object price = AvgPrice.fromTrades(window, prints, java.time.Instant.now().toEpochMilli()).get("price");
+        if (price == null) {
+            return null;
+        }
+        return new BigDecimal(String.valueOf(price));
     }
 
     /** Best opposite / last / mid for PERCENT_PRICE; null when book+ticker empty (bootstrap). */

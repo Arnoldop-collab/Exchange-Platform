@@ -38,7 +38,7 @@ public class SymbolCatalog {
                        price_tick, qty_step, min_qty, min_notional, status,
                        maker_fee_bps, taker_fee_bps,
                        percent_multiplier_up, percent_multiplier_down,
-                       max_num_orders, max_num_algo_orders
+                       max_num_orders, max_num_algo_orders, avg_price_mins
                 FROM symbols WHERE symbol = ?
                 """,
                 rs -> rs.next() ? mapRules(rs) : null,
@@ -52,7 +52,7 @@ public class SymbolCatalog {
                        price_tick, qty_step, min_qty, min_notional, status,
                        maker_fee_bps, taker_fee_bps,
                        percent_multiplier_up, percent_multiplier_down,
-                       max_num_orders, max_num_algo_orders
+                       max_num_orders, max_num_algo_orders, avg_price_mins
                 FROM symbols ORDER BY symbol
                 """,
                 (rs, i) -> mapRules(rs));
@@ -139,7 +139,7 @@ public class SymbolCatalog {
         f.put("filterType", "MIN_NOTIONAL");
         f.put("minNotional", plain(r.minNotional()));
         f.put("applyToMarket", false);
-        f.put("avgPriceMins", 0);
+        f.put("avgPriceMins", r.avgPriceMins());
         return f;
     }
 
@@ -148,7 +148,7 @@ public class SymbolCatalog {
         f.put("filterType", "PERCENT_PRICE");
         f.put("multiplierUp", plain(r.percentMultiplierUp()));
         f.put("multiplierDown", plain(r.percentMultiplierDown()));
-        f.put("avgPriceMins", 0);
+        f.put("avgPriceMins", r.avgPriceMins());
         return f;
     }
 
@@ -187,6 +187,10 @@ public class SymbolCatalog {
         if (rs.wasNull() || maxAlgo <= 0) {
             maxAlgo = 5;
         }
+        int avgMins = rs.getInt("avg_price_mins");
+        if (rs.wasNull() || avgMins < 0) {
+            avgMins = 0;
+        }
         return new SymbolRules(
                 rs.getString("symbol"),
                 rs.getString("base_asset"),
@@ -203,6 +207,7 @@ public class SymbolCatalog {
                 up,
                 down,
                 maxOrders,
-                maxAlgo);
+                maxAlgo,
+                avgMins);
     }
 }
