@@ -85,7 +85,59 @@ public class OrderService {
             BigDecimal quoteOrderQty,
             String clientOrderId,
             Long orderListId,
-            String selfTradePreventionMode) {}
+            String selfTradePreventionMode,
+            boolean deferredPlacement) {
+        /** Convenience: immediate placement (non-OTO deferred pending). */
+        public PlaceOrderCommand(
+                UUID userId,
+                UUID accountId,
+                String symbol,
+                String side,
+                String type,
+                String tif,
+                BigDecimal price,
+                BigDecimal stopPrice,
+                BigDecimal quantity,
+                BigDecimal quoteOrderQty,
+                String clientOrderId,
+                Long orderListId,
+                String selfTradePreventionMode) {
+            this(
+                    userId,
+                    accountId,
+                    symbol,
+                    side,
+                    type,
+                    tif,
+                    price,
+                    stopPrice,
+                    quantity,
+                    quoteOrderQty,
+                    clientOrderId,
+                    orderListId,
+                    selfTradePreventionMode,
+                    false);
+        }
+    }
+
+    public record PlaceOtoCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            String listClientOrderId,
+            String workingType,
+            String workingSide,
+            BigDecimal workingPrice,
+            BigDecimal workingQuantity,
+            String workingTimeInForce,
+            String workingClientOrderId,
+            String pendingType,
+            String pendingSide,
+            BigDecimal pendingPrice,
+            BigDecimal pendingStopPrice,
+            BigDecimal pendingQuantity,
+            String pendingTimeInForce,
+            String pendingClientOrderId) {}
 
     public record PlaceOcoCommand(
             UUID userId,
@@ -118,7 +170,7 @@ public class OrderService {
             String clientOrderId) {}
 
     /**
-     * Binance Spot–style cancel-then-place.
+     * Binance SpotÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂstyle cancel-then-place.
      * STOP_ON_FAILURE: cancel must succeed before place.
      * ALLOW_FAILURE: place even when cancel fails.
      */
@@ -252,11 +304,12 @@ public class OrderService {
                     HttpStatus.BAD_REQUEST);
         }
         // MARKET that does not rest does not consume MAX_NUM_ORDERS; stops always do.
+        // Deferred OTO pending still reserves an open slot (PENDING_NEW).
         int additionalOpen = market && !stopOrder ? 0 : 1;
         int additionalAlgo = stopOrder ? 1 : 0;
         assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, additionalOpen, additionalAlgo);
 
-        // Binance Spot: MARKET/stop-market→IOC; LIMIT_MAKER→GTX; stop-limits GTC until triggered.
+        // Binance Spot: MARKET/stop-market -> IOC; LIMIT_MAKER -> GTX; stop-limits GTC until triggered.
         String tif;
         if (market || stopMarket) {
             tif = "IOC";
@@ -453,7 +506,10 @@ public class OrderService {
                 clientOrderId,
                 reserveKey);
 
-        OrderStatus initialStatus = stopOrder ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW;
+        boolean deferred = cmd.deferredPlacement();
+        OrderStatus initialStatus = deferred
+                ? OrderStatus.PENDING_NEW
+                : (stopOrder ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW);
         BigDecimal persistPrice = price;
         BigDecimal persistStop = stopPrice;
         Long orderListId = cmd.orderListId();
@@ -493,6 +549,13 @@ public class OrderService {
         appendEvent(orderId, "CREATED", null, initialStatus, "reservation=" + reservation.reservationId());
         // Binance unfilled order count: place increments; first fill decrements; cancel does not.
         orderCountLimitService.onOrderPlaced(cmd.accountId(), orderId);
+
+        if (deferred) {
+            OrderView view = requireOrder(orderId);
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+            return view;
+        }
 
         if (stopOrder) {
             OrderView view = requireOrder(orderId);
@@ -704,7 +767,7 @@ public class OrderService {
                 """
                 SELECT COUNT(*) FROM orders
                 WHERE account_id = ? AND symbol = ?
-                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 """,
                 Integer.class,
                 accountId,
@@ -717,7 +780,7 @@ public class OrderService {
                 """
                 SELECT COUNT(*) FROM orders
                 WHERE account_id = ? AND symbol = ?
-                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                   AND ord_type IN ('STOP_LOSS', 'TAKE_PROFIT', 'STOP_LOSS_LIMIT', 'TAKE_PROFIT_LIMIT')
                 """,
                 Integer.class,
@@ -835,7 +898,7 @@ public class OrderService {
                 return ask;
             }
         } catch (Exception ignored) {
-            // matching down — fall through to ticker
+            // matching down ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ?fall through to ticker
         }
         return jdbc.query(
                 "SELECT last_price FROM market_ticker WHERE symbol = ?",
@@ -999,7 +1062,7 @@ public class OrderService {
                 """
                 SELECT id FROM orders
                 WHERE account_id = ?
-                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 """);
         java.util.List<Object> args = new java.util.ArrayList<>();
         args.add(accountId);
@@ -1025,7 +1088,8 @@ public class OrderService {
     }
 
     /**
-     * After a listed order reaches FILLED/CANCELED/EXPIRED, cancel remaining open legs and close the list.
+     * After a listed order reaches FILLED/CANCELED/EXPIRED:
+     * OCO ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ cancel remaining open legs; OTO ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ working FILLED activates pending, else cancel siblings.
      */
     @Transactional
     public void onOrderTerminal(OrderTerminalEvent event) {
@@ -1036,7 +1100,12 @@ public class OrderService {
         if (!"FILLED".equals(st) && !"CANCELED".equals(st) && !"EXPIRED".equals(st)) {
             return;
         }
-        cancelOpenSiblings(event.orderId(), event.orderListId());
+        String contingency = contingencyType(event.orderListId());
+        if ("OTO".equals(contingency)) {
+            handleOtoTerminal(event.orderId(), event.orderListId(), st);
+        } else {
+            cancelOpenSiblings(event.orderId(), event.orderListId());
+        }
         refreshListStatus(event.orderListId());
     }
 
@@ -1138,6 +1207,127 @@ public class OrderService {
         return requireOrderList(cmd.accountId(), listId);
     }
 
+    /**
+     * Binance Spot-style OTO: working LIMIT/LIMIT_MAKER on book; pending stays PENDING_NEW until
+     * working fully fills, then pending is activated.
+     */
+    @Transactional
+    public OcoOrderListView placeOto(PlaceOtoCommand cmd) {
+        String listClientOrderId = cmd.listClientOrderId() == null ? "" : cmd.listClientOrderId().trim();
+        if (listClientOrderId.isEmpty() || listClientOrderId.length() > 64) {
+            throw new BusinessException(
+                    "INVALID_LIST_CLIENT_ORDER_ID", "listClientOrderId required (max 64)", HttpStatus.BAD_REQUEST);
+        }
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OcoOrderListView existing = findListByClientOrderId(cmd.accountId(), listClientOrderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        String workingType = cmd.workingType() == null ? "" : cmd.workingType().trim().toUpperCase();
+        if (!"LIMIT".equals(workingType) && !"LIMIT_MAKER".equals(workingType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OTO workingType must be LIMIT or LIMIT_MAKER",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String workingSide = normalizeSide(cmd.workingSide());
+        String pendingSide = normalizeSide(cmd.pendingSide());
+        String pendingType = cmd.pendingType() == null ? "" : cmd.pendingType().trim().toUpperCase();
+        if (!isSupportedOtoPendingType(pendingType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OTO pendingType must be LIMIT, LIMIT_MAKER, STOP_LOSS_LIMIT, or TAKE_PROFIT_LIMIT",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.workingQuantity() == null || cmd.workingQuantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingQuantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingQuantity() == null || cmd.pendingQuantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingQuantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.workingPrice() == null || cmd.workingPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingPrice required", HttpStatus.BAD_REQUEST);
+        }
+        boolean pendingStop = StopTriggerRules.isStopLimitType(pendingType);
+        if (pendingStop) {
+            if (cmd.pendingStopPrice() == null || cmd.pendingStopPrice().signum() <= 0) {
+                throw new BusinessException("STOP_PRICE_REQUIRED", "pendingStopPrice required", HttpStatus.BAD_REQUEST);
+            }
+            if (cmd.pendingPrice() == null || cmd.pendingPrice().signum() <= 0) {
+                throw new BusinessException("INVALID_ORDER", "pendingPrice required for stop-limit", HttpStatus.BAD_REQUEST);
+            }
+        } else if (cmd.pendingPrice() == null || cmd.pendingPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingPrice required", HttpStatus.BAD_REQUEST);
+        }
+
+        SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
+        int algoDelta = pendingStop ? 1 : 0;
+        assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, 2, algoDelta);
+
+        String workingClientOrderId = resolveLegClientId(cmd.workingClientOrderId(), listClientOrderId, "W");
+        String pendingClientOrderId = resolveLegClientId(cmd.pendingClientOrderId(), listClientOrderId, "P");
+        if (workingClientOrderId.equals(pendingClientOrderId)) {
+            throw new BusinessException(
+                    "INVALID_CLIENT_ORDER_ID",
+                    "working and pending clientOrderId must differ",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        String workingTif = resolveOtoTif(workingType, cmd.workingTimeInForce());
+        String pendingTif = resolveOtoTif(pendingType, cmd.pendingTimeInForce());
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var ps = connection.prepareStatement(
+                    """
+                    INSERT INTO order_lists (account_id, symbol, list_client_order_id, contingency_type, list_status)
+                    VALUES (?, ?, ?, 'OTO', 'EXECUTING')
+                    """,
+                    new String[] {"id"});
+            ps.setObject(1, cmd.accountId());
+            ps.setString(2, cmd.symbol().toUpperCase());
+            ps.setString(3, listClientOrderId);
+            return ps;
+        }, keyHolder);
+        long listId = keyHolder.getKey().longValue();
+
+        // Working first (lower id) ÃÂ¢ÃÂÃÂ must go on book immediately.
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                workingSide,
+                workingType,
+                workingTif,
+                cmd.workingPrice(),
+                null,
+                cmd.workingQuantity(),
+                null,
+                workingClientOrderId,
+                listId,
+                null,
+                false));
+        // Pending deferred until working fully fills.
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                pendingSide,
+                pendingType,
+                pendingTif,
+                cmd.pendingPrice(),
+                pendingStop ? cmd.pendingStopPrice() : null,
+                cmd.pendingQuantity(),
+                null,
+                pendingClientOrderId,
+                listId,
+                null,
+                true));
+
+        return requireOrderList(cmd.accountId(), listId);
+    }
+
     @Transactional
     public OcoOrderListView cancelOrderList(UUID userId, UUID accountId, long listId) {
         assertAccountOwner(userId, accountId);
@@ -1145,7 +1335,7 @@ public class OrderService {
         List<Long> openIds = jdbc.query(
                 """
                 SELECT id FROM orders
-                WHERE order_list_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                WHERE order_list_id = ? AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 ORDER BY id
                 FOR UPDATE
                 """,
@@ -1170,7 +1360,7 @@ public class OrderService {
                 """
                 SELECT id FROM orders
                 WHERE order_list_id = ? AND id <> ?
-                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 ORDER BY id
                 FOR UPDATE
                 """,
@@ -1185,6 +1375,148 @@ public class OrderService {
         }
     }
 
+    private void handleOtoTerminal(long terminalOrderId, long listId, String status) {
+        List<Long> legIds = jdbc.query(
+                "SELECT id FROM orders WHERE order_list_id = ? ORDER BY id FOR UPDATE",
+                (rs, i) -> rs.getLong(1),
+                listId);
+        if (legIds.size() < 2) {
+            cancelOpenSiblings(terminalOrderId, listId);
+            return;
+        }
+        long workingId = legIds.get(0);
+        long pendingId = legIds.get(1);
+        if (terminalOrderId == workingId) {
+            if ("FILLED".equals(status)) {
+                activatePendingOto(pendingId);
+            } else {
+                Map<String, Object> pending = loadOrderForUpdate(pendingId);
+                if (pending != null && OrderStatus.valueOf((String) pending.get("status")).isOpen()) {
+                    cancelOneInternal(pendingId, pending, "OTO working terminated", false);
+                }
+            }
+            return;
+        }
+        if (terminalOrderId == pendingId) {
+            Map<String, Object> working = loadOrderForUpdate(workingId);
+            if (working != null && OrderStatus.valueOf((String) working.get("status")).isOpen()) {
+                cancelOneInternal(workingId, working, "OTO pending terminated", false);
+            }
+        }
+    }
+
+    /** Activate OTO pending leg after working fully fills. */
+    private void activatePendingOto(long orderId) {
+        Map<String, Object> row = jdbc.query(
+                """
+                SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
+                       status, reservation_id, self_trade_prevention_mode
+                FROM orders WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getLong("id"));
+                    m.put("account_id", rs.getObject("account_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("side", rs.getString("side"));
+                    m.put("ord_type", rs.getString("ord_type"));
+                    m.put("tif", rs.getString("tif"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("stop_price", rs.getBigDecimal("stop_price"));
+                    m.put("orig_qty", rs.getBigDecimal("orig_qty"));
+                    m.put("status", rs.getString("status"));
+                    m.put("reservation_id", rs.getObject("reservation_id"));
+                    m.put("self_trade_prevention_mode", rs.getString("self_trade_prevention_mode"));
+                    return m;
+                },
+                orderId);
+        if (row == null || !OrderStatus.PENDING_NEW.name().equals(row.get("status"))) {
+            return;
+        }
+        String type = (String) row.get("ord_type");
+        if (StopTriggerRules.isStopLimitType(type) || StopTriggerRules.isStopMarketType(type)) {
+            transition(orderId, OrderStatus.PENDING_NEW, OrderStatus.PENDING_TRIGGER, "OTO pending armed");
+            OrderView view = requireOrder(orderId);
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            BigDecimal last = lastTradePrice((String) row.get("symbol"));
+            if (last != null) {
+                activateOne(orderId, last);
+            }
+            return;
+        }
+
+        transition(orderId, OrderStatus.PENDING_NEW, OrderStatus.NEW, "OTO pending released");
+        String matchType = "LIMIT_MAKER".equals(type) ? "LIMIT" : type;
+        String tif = "LIMIT_MAKER".equals(type) ? "GTX" : (String) row.get("tif");
+        MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                (String) row.get("symbol"),
+                orderId,
+                (UUID) row.get("account_id"),
+                (String) row.get("side"),
+                (BigDecimal) row.get("price"),
+                (BigDecimal) row.get("orig_qty"),
+                tif,
+                matchType,
+                null,
+                (String) row.get("self_trade_prevention_mode")));
+        applyExpiredMakersFromStp(match);
+        if (match.trades() != null) {
+            for (TradeDto trade : match.trades()) {
+                clearingService.applyTrade(trade);
+            }
+        }
+        if (Boolean.TRUE.equals(match.expired())) {
+            expireRemaining(orderId, (UUID) row.get("reservation_id"), tif);
+        }
+        OrderView view = requireOrder(orderId);
+        boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            events.publishEvent(new BookChangedEvent((String) row.get("symbol")));
+        }
+        userDataPublisher.publishAccountPosition((UUID) row.get("account_id"));
+    }
+
+    private String contingencyType(long listId) {
+        return jdbc.query(
+                "SELECT contingency_type FROM order_lists WHERE id = ?",
+                rs -> rs.next() ? rs.getString(1) : null,
+                listId);
+    }
+
+    private static String normalizeSide(String side) {
+        String s = side == null ? "" : side.trim().toUpperCase();
+        if (!"BUY".equals(s) && !"SELL".equals(s)) {
+            throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
+        }
+        return s;
+    }
+
+    private static boolean isSupportedOtoPendingType(String type) {
+        return "LIMIT".equals(type)
+                || "LIMIT_MAKER".equals(type)
+                || "STOP_LOSS_LIMIT".equals(type)
+                || "TAKE_PROFIT_LIMIT".equals(type);
+    }
+
+    private static String resolveOtoTif(String type, String requested) {
+        if ("LIMIT_MAKER".equals(type)) {
+            return "GTX";
+        }
+        if (requested == null || requested.isBlank()) {
+            return "GTC";
+        }
+        String tif = requested.trim().toUpperCase();
+        if (!"GTC".equals(tif) && !"IOC".equals(tif) && !"FOK".equals(tif)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TIF", "timeInForce must be GTC, IOC, or FOK", HttpStatus.BAD_REQUEST);
+        }
+        return tif;
+    }
+
     private OrderView cancelOneInternal(
             long orderId, Map<String, Object> row, String reason, boolean publishTerminal) {
         OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
@@ -1196,7 +1528,8 @@ public class OrderService {
                     "ORDER_FINISHED", "Order cannot be canceled from status " + current, HttpStatus.CONFLICT);
         }
 
-        boolean wasOnBook = current != OrderStatus.PENDING_TRIGGER;
+        boolean wasOnBook =
+                current != OrderStatus.PENDING_TRIGGER && current != OrderStatus.PENDING_NEW;
         if (wasOnBook) {
             matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
         }
@@ -1230,7 +1563,7 @@ public class OrderService {
         Integer open = jdbc.query(
                 """
                 SELECT 1 FROM orders
-                WHERE order_list_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                WHERE order_list_id = ? AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 LIMIT 1
                 """,
                 rs -> rs.next() ? 1 : null,
@@ -1351,7 +1684,7 @@ public class OrderService {
                 """
                 SELECT * FROM orders
                 WHERE account_id = ?
-                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                 """);
         java.util.List<Object> args = new java.util.ArrayList<>();
         args.add(accountId);

@@ -149,6 +149,23 @@ export const exchangeApi = {
   }) {
     return apiPost<OcoOrderListView>('/api/v1/order/oco', body)
   },
+  placeOto(body: {
+    symbol: string
+    listClientOrderId: string
+    workingType: string
+    workingSide: string
+    workingPrice: string
+    workingQuantity: string
+    workingTimeInForce?: string
+    pendingType: string
+    pendingSide: string
+    pendingPrice: string
+    pendingStopPrice?: string
+    pendingQuantity: string
+    pendingTimeInForce?: string
+  }) {
+    return apiPost<OcoOrderListView>('/api/v1/orderList/oto', body)
+  },
   cancelOrderList(listId: number) {
     return apiDelete<OcoOrderListView>(`/api/v1/orderList/${listId}`)
   },

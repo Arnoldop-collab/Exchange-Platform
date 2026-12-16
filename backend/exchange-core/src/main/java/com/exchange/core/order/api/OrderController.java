@@ -14,11 +14,13 @@ import com.exchange.core.order.service.OrderService;
 import com.exchange.core.order.service.OrderService.CancelReplaceCommand;
 import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
+import com.exchange.core.order.service.OrderService.PlaceOtoCommand;
 import com.exchange.core.order.service.SymbolCatalog;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
@@ -161,6 +163,49 @@ public class OrderController {
                 request.listClientOrderId(),
                 request.limitClientOrderId(),
                 request.stopClientOrderId()));
+        return ApiResponse.ok(list, UUID.randomUUID().toString());
+    }
+
+    public record PlaceOtoRequest(
+            @NotBlank String symbol,
+            @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
+            @NotBlank @JsonAlias("workingType") String workingType,
+            @NotBlank @JsonAlias("workingSide") String workingSide,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingPrice") BigDecimal workingPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingQuantity") BigDecimal workingQuantity,
+            @JsonAlias("workingTimeInForce") String workingTimeInForce,
+            @Size(max = 64) @JsonAlias("workingClientOrderId") String workingClientOrderId,
+            @NotBlank @JsonAlias("pendingType") String pendingType,
+            @NotBlank @JsonAlias("pendingSide") String pendingSide,
+            @DecimalMin("0.00000001") @JsonAlias("pendingPrice") BigDecimal pendingPrice,
+            @JsonAlias("pendingStopPrice") BigDecimal pendingStopPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingQuantity") BigDecimal pendingQuantity,
+            @JsonAlias("pendingTimeInForce") String pendingTimeInForce,
+            @Size(max = 64) @JsonAlias("pendingClientOrderId") String pendingClientOrderId) {}
+
+    /** Binance Spot–style OTO: working on book; pending activates after working fully fills. */
+    @PostMapping({"/orderList/oto", "/order/oto"})
+    public ApiResponse<OcoOrderListView> placeOto(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOtoRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OcoOrderListView list = orderService.placeOto(new PlaceOtoCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.listClientOrderId(),
+                request.workingType(),
+                request.workingSide(),
+                request.workingPrice(),
+                request.workingQuantity(),
+                request.workingTimeInForce(),
+                request.workingClientOrderId(),
+                request.pendingType(),
+                request.pendingSide(),
+                request.pendingPrice(),
+                request.pendingStopPrice(),
+                request.pendingQuantity(),
+                request.pendingTimeInForce(),
+                request.pendingClientOrderId()));
         return ApiResponse.ok(list, UUID.randomUUID().toString());
     }
 

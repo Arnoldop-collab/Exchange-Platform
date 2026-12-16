@@ -42,6 +42,7 @@ export function TradePage() {
     | 'STOP_LOSS_LIMIT'
     | 'TAKE_PROFIT_LIMIT'
     | 'OCO'
+    | 'OTO'
   >('LIMIT')
   const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK' | 'GTX'>('GTC')
@@ -131,6 +132,14 @@ export function TradePage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const placeOtoMut = useMutation({
+    mutationFn: exchangeApi.placeOto,
+    onSuccess: async () => {
+      message.success(t('orderPlaced'))
+      await invalidateTrade()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
   const placeOcoMut = useMutation({
     mutationFn: exchangeApi.placeOco,
     onSuccess: async () => {
@@ -418,6 +427,7 @@ export function TradePage() {
                   { value: 'STOP_LOSS_LIMIT', label: 'STOP_LOSS_LIMIT' },
                   { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
                   { value: 'OCO', label: 'OCO' },
+                  { value: 'OTO', label: 'OTO' },
                 ]}
                 onChange={(v) => {
                   setOrderType(v)
@@ -462,6 +472,7 @@ export function TradePage() {
               layout="vertical"
               initialValues={{
                 price: 50000,
+                pendingPrice: 52000,
                 stopPrice: 49000,
                 stopLimitPrice: 48500,
                 quantity: 0.01,
@@ -479,6 +490,25 @@ export function TradePage() {
                     stopLimitPrice: String(v.stopLimitPrice),
                     stopLimitType: ocoStopType,
                     listClientOrderId: listId,
+                  })
+                  return
+                }
+                if (orderType === 'OTO') {
+                  const listId = clientOrderId('oto')
+                  const pendingSide = side === 'BUY' ? 'SELL' : 'BUY'
+                  placeOtoMut.mutate({
+                    symbol: SYMBOL,
+                    listClientOrderId: listId,
+                    workingType: 'LIMIT',
+                    workingSide: side,
+                    workingPrice: String(v.price),
+                    workingQuantity: String(v.quantity),
+                    workingTimeInForce: 'GTC',
+                    pendingType: 'LIMIT',
+                    pendingSide,
+                    pendingPrice: String(v.pendingPrice),
+                    pendingQuantity: String(v.quantity),
+                    pendingTimeInForce: 'GTC',
                   })
                   return
                 }
@@ -512,8 +542,18 @@ export function TradePage() {
               orderType === 'LIMIT_MAKER' ||
               orderType === 'STOP_LOSS_LIMIT' ||
               orderType === 'TAKE_PROFIT_LIMIT' ||
-              orderType === 'OCO' ? (
-                <Form.Item name="price" label={orderType === 'OCO' ? 'Limit price' : t('price')} rules={[{ required: true }]}>
+              orderType === 'OCO' ||
+              orderType === 'OTO' ? (
+                <Form.Item
+                  name="price"
+                  label={orderType === 'OCO' || orderType === 'OTO' ? 'Working / limit price' : t('price')}
+                  rules={[{ required: true }]}
+                >
+                  <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                </Form.Item>
+              ) : null}
+              {orderType === 'OTO' ? (
+                <Form.Item name="pendingPrice" label="Pending limit price" rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
@@ -544,7 +584,7 @@ export function TradePage() {
                 type="primary"
                 htmlType="submit"
                 block
-                loading={placeMut.isPending || placeOcoMut.isPending}
+                loading={placeMut.isPending || placeOcoMut.isPending || placeOtoMut.isPending}
                 danger={side === 'SELL'}
               >
                 {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL} {orderType}

@@ -5,6 +5,10 @@ import java.util.Map;
 import java.util.Set;
 
 public enum OrderStatus {
+    /**
+     * OTO pending leg accepted; waiting for working order to fully fill (not on book).
+     */
+    PENDING_NEW,
     /** Conditional stop accepted; waiting for stopPrice (not on book). */
     PENDING_TRIGGER,
     NEW,
@@ -15,6 +19,7 @@ public enum OrderStatus {
     EXPIRED;
 
     private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
+            PENDING_NEW, EnumSet.of(PENDING_TRIGGER, NEW, CANCELED, EXPIRED, REJECTED),
             PENDING_TRIGGER, EnumSet.of(NEW, CANCELED, EXPIRED, REJECTED),
             NEW, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
             PARTIALLY_FILLED, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
@@ -28,8 +33,15 @@ public enum OrderStatus {
     }
 
     public boolean isOpen() {
-        return this == PENDING_TRIGGER || this == NEW || this == PARTIALLY_FILLED;
+        return this == PENDING_NEW
+                || this == PENDING_TRIGGER
+                || this == NEW
+                || this == PARTIALLY_FILLED;
     }
+
+    /** SQL IN-list fragment for open OMS statuses (LOCAL). */
+    public static final String OPEN_SQL_IN =
+            "'PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED'";
 
     public boolean isTerminal() {
         return !isOpen();
