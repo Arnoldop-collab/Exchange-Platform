@@ -11,6 +11,7 @@ import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OpenOrderSide;
+import com.exchange.core.order.domain.OpenOrderType;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
@@ -833,15 +834,17 @@ public class OrderService {
     }
 
     /**
-     * Binance Spot–style cancel open orders (optional {@code symbol} and {@code side}).
-     * {@code side} when set must be BUY or SELL.
+     * Cancel open orders with optional {@code symbol} / {@code side} / {@code type} filters.
+     * {@code side}/{@code type} when set must be valid enums.
      */
     @Transactional
-    public List<OrderView> cancelOpenOrders(UUID userId, UUID accountId, String symbol, String side) {
+    public List<OrderView> cancelOpenOrders(
+            UUID userId, UUID accountId, String symbol, String side, String type) {
         assertAccountOwner(userId, accountId);
         String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
         String sd = OpenOrderSide.normalizeOptional(side);
-        List<Long> openIds = queryOpenOrderIds(accountId, sym, sd);
+        String tp = OpenOrderType.normalizeOptional(type);
+        List<Long> openIds = queryOpenOrderIds(accountId, sym, sd, tp);
         List<OrderView> canceled = new java.util.ArrayList<>();
         for (Long orderId : openIds) {
             Map<String, Object> row = loadOrderForUpdate(orderId);
@@ -864,56 +867,40 @@ public class OrderService {
         return canceled;
     }
 
-    private List<Long> queryOpenOrderIds(UUID accountId, String symbol, String side) {
-        if (symbol != null && side != null) {
-            return jdbc.query(
-                    """
-                    SELECT id FROM orders
-                    WHERE account_id = ? AND symbol = ? AND side = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id
-                    FOR UPDATE
-                    """,
-                    (rs, i) -> rs.getLong(1),
-                    accountId,
-                    symbol,
-                    side);
-        }
-        if (symbol != null) {
-            return jdbc.query(
-                    """
-                    SELECT id FROM orders
-                    WHERE account_id = ? AND symbol = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id
-                    FOR UPDATE
-                    """,
-                    (rs, i) -> rs.getLong(1),
-                    accountId,
-                    symbol);
-        }
-        if (side != null) {
-            return jdbc.query(
-                    """
-                    SELECT id FROM orders
-                    WHERE account_id = ? AND side = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id
-                    FOR UPDATE
-                    """,
-                    (rs, i) -> rs.getLong(1),
-                    accountId,
-                    side);
-        }
-        return jdbc.query(
+    /** Backward-compatible overload (symbol / side only). */
+    @Transactional
+    public List<OrderView> cancelOpenOrders(UUID userId, UUID accountId, String symbol, String side) {
+        return cancelOpenOrders(userId, accountId, symbol, side, null);
+    }
+
+    private List<Long> queryOpenOrderIds(UUID accountId, String symbol, String side, String type) {
+        StringBuilder sql = new StringBuilder(
                 """
                 SELECT id FROM orders
-                WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                ORDER BY id
-                FOR UPDATE
-                """,
-                (rs, i) -> rs.getLong(1),
-                accountId);
+                WHERE account_id = ?
+                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                """);
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(accountId);
+        appendOpenOrderFilters(sql, args, symbol, side, type);
+        sql.append(" ORDER BY id FOR UPDATE");
+        return jdbc.query(sql.toString(), (rs, i) -> rs.getLong(1), args.toArray());
+    }
+
+    private static void appendOpenOrderFilters(
+            StringBuilder sql, java.util.List<Object> args, String symbol, String side, String type) {
+        if (symbol != null) {
+            sql.append(" AND symbol = ?");
+            args.add(symbol);
+        }
+        if (side != null) {
+            sql.append(" AND side = ?");
+            args.add(side);
+        }
+        if (type != null) {
+            sql.append(" AND ord_type = ?");
+            args.add(type);
+        }
     }
 
     /**
@@ -1224,58 +1211,30 @@ public class OrderService {
     }
 
     public List<OrderView> listOpen(UUID accountId) {
-        return listOpen(accountId, null, null);
+        return listOpen(accountId, null, null, null);
     }
 
-    /** Binance Spot–style open orders query (optional symbol / side). */
+    /** Open orders query (optional symbol / side). */
     public List<OrderView> listOpen(UUID accountId, String symbol, String side) {
+        return listOpen(accountId, symbol, side, null);
+    }
+
+    /** Open orders query (optional symbol / side / type). */
+    public List<OrderView> listOpen(UUID accountId, String symbol, String side, String type) {
         String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
         String sd = OpenOrderSide.normalizeOptional(side);
-        if (sym != null && sd != null) {
-            return jdbc.query(
-                    """
-                    SELECT * FROM orders
-                    WHERE account_id = ? AND symbol = ? AND side = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id DESC
-                    """,
-                    this::mapOrder,
-                    accountId,
-                    sym,
-                    sd);
-        }
-        if (sym != null) {
-            return jdbc.query(
-                    """
-                    SELECT * FROM orders
-                    WHERE account_id = ? AND symbol = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id DESC
-                    """,
-                    this::mapOrder,
-                    accountId,
-                    sym);
-        }
-        if (sd != null) {
-            return jdbc.query(
-                    """
-                    SELECT * FROM orders
-                    WHERE account_id = ? AND side = ?
-                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                    ORDER BY id DESC
-                    """,
-                    this::mapOrder,
-                    accountId,
-                    sd);
-        }
-        return jdbc.query(
+        String tp = OpenOrderType.normalizeOptional(type);
+        StringBuilder sql = new StringBuilder(
                 """
                 SELECT * FROM orders
-                WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                ORDER BY id DESC
-                """,
-                this::mapOrder,
-                accountId);
+                WHERE account_id = ?
+                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                """);
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(accountId);
+        appendOpenOrderFilters(sql, args, sym, sd, tp);
+        sql.append(" ORDER BY id DESC");
+        return jdbc.query(sql.toString(), this::mapOrder, args.toArray());
     }
 
     public List<OrderView> listHistory(UUID accountId, int limit) {

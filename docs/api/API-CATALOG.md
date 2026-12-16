@@ -30,8 +30,8 @@
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
 | DELETE | `/api/v1/orderList/{id}` | 撤销 OCO 列表 | M19 |
-| DELETE | `/api/v1/openOrders` | 撤销挂单（可选 symbol / side） | M21/M28 |
-| GET | `/api/v1/openOrders` / `/orders/open` | 当前委托（可选 symbol / side） | M3/M28 |
+| DELETE | `/api/v1/openOrders` | 撤销挂单（可选 symbol / side / type） | M21/M28/M35 |
+| GET | `/api/v1/openOrders` / `/orders/open` | 当前委托（可选 symbol / side / type） | M3/M28/M35 |
 | GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |
 | GET | `/api/v1/myTrades` | 账户成交（对标 Binance myTrades） | M5 |

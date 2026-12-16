@@ -47,9 +47,10 @@
 | M32 | avgPrice / ticker/price | 均价与最新价 | 见 M32-ACCEPTANCE |
 | M33 | ticker/24hr 全市场 | 可选 symbol / symbols 批量 | 见 M33-ACCEPTANCE |
 | M34 | aggTrades / historicalTrades | 归集与历史成交 | 见 M34-ACCEPTANCE |
-| M35 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M36 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M37 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M35 | openOrders type 过滤 | GET/DELETE 按 ord_type | 见 M35-ACCEPTANCE |
+| M36 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M37 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M38 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

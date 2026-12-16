@@ -157,8 +157,12 @@ export function TradePage() {
   })
 
   const cancelAllMut = useMutation({
-    mutationFn: (side?: 'BUY' | 'SELL') =>
-      exchangeApi.cancelOpenOrders(side ? { symbol: SYMBOL, side } : { symbol: SYMBOL }),
+    mutationFn: (filter?: { side?: 'BUY' | 'SELL'; type?: string }) =>
+      exchangeApi.cancelOpenOrders({
+        symbol: SYMBOL,
+        ...(filter?.side ? { side: filter.side } : {}),
+        ...(filter?.type ? { type: filter.type } : {}),
+      }),
     onSuccess: async (rows) => {
       message.success(`Canceled ${rows?.length ?? 0}`)
       await invalidateTrade()
@@ -623,7 +627,7 @@ export function TradePage() {
                   size="small"
                   disabled={!openQ.data?.some((o) => o.side === 'BUY')}
                   loading={cancelAllMut.isPending}
-                  onClick={() => cancelAllMut.mutate('BUY')}
+                  onClick={() => cancelAllMut.mutate({ side: 'BUY' })}
                 >
                   Cancel buys
                 </Button>
@@ -631,9 +635,17 @@ export function TradePage() {
                   size="small"
                   disabled={!openQ.data?.some((o) => o.side === 'SELL')}
                   loading={cancelAllMut.isPending}
-                  onClick={() => cancelAllMut.mutate('SELL')}
+                  onClick={() => cancelAllMut.mutate({ side: 'SELL' })}
                 >
                   Cancel sells
+                </Button>
+                <Button
+                  size="small"
+                  disabled={!openQ.data?.some((o) => o.type === 'LIMIT')}
+                  loading={cancelAllMut.isPending}
+                  onClick={() => cancelAllMut.mutate({ type: 'LIMIT' })}
+                >
+                  Cancel LIMIT
                 </Button>
                 <Button
                   size="small"
