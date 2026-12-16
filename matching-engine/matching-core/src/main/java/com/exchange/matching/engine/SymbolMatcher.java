@@ -54,7 +54,7 @@ public class SymbolMatcher {
 
     public synchronized MatchResult placeLimit(
             long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty) {
-        return placeLimit(orderId, accountId, side, price, qty, TimeInForce.GTC);
+        return placeLimit(orderId, accountId, side, price, qty, TimeInForce.GTC, null);
     }
 
     public synchronized MatchResult placeLimit(
@@ -64,14 +64,26 @@ public class SymbolMatcher {
             BigDecimal price,
             BigDecimal qty,
             TimeInForce tif) {
+        return placeLimit(orderId, accountId, side, price, qty, tif, null);
+    }
+
+    public synchronized MatchResult placeLimit(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal qty,
+            TimeInForce tif,
+            StpMode orderStpMode) {
         TimeInForce timeInForce = tif == null ? TimeInForce.GTC : tif;
+        StpMode effective = resolveStp(orderStpMode);
         commandSeq.incrementAndGet();
         if (book.get(orderId) != null) {
             BookOrder existing = book.get(orderId);
             return MatchResult.of(orderId, existing.leavesQty(), true, false, List.of());
         }
 
-        if (timeInForce == TimeInForce.FOK && !canFullyFill(side, price, qty, accountId)) {
+        if (timeInForce == TimeInForce.FOK && !canFullyFill(side, price, qty, accountId, effective)) {
             return MatchResult.of(orderId, qty, false, false, true, List.of());
         }
 
@@ -88,7 +100,7 @@ public class SymbolMatcher {
 
         while (taker.leavesQty().signum() > 0) {
             BookOrder maker = book.bestOpposite(side);
-            StpHit stp = stpHit(maker, accountId);
+            StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
                         .withExpiredMakers(expiredMakers);
@@ -122,6 +134,12 @@ public class SymbolMatcher {
     }
 
     public synchronized MatchResult placeMarket(long orderId, UUID accountId, Side side, BigDecimal qty) {
+        return placeMarket(orderId, accountId, side, qty, null);
+    }
+
+    public synchronized MatchResult placeMarket(
+            long orderId, UUID accountId, Side side, BigDecimal qty, StpMode orderStpMode) {
+        StpMode effective = resolveStp(orderStpMode);
         commandSeq.incrementAndGet();
         if (book.get(orderId) != null) {
             BookOrder existing = book.get(orderId);
@@ -137,7 +155,7 @@ public class SymbolMatcher {
             if (maker == null) {
                 break;
             }
-            StpHit stp = stpHit(maker, accountId);
+            StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
                         .withExpiredMakers(expiredMakers);
@@ -164,17 +182,28 @@ public class SymbolMatcher {
 
     public synchronized MatchResult placeMarketByQuote(
             long orderId, UUID accountId, Side side, BigDecimal quoteBudget) {
-        return placeMarketByQuote(orderId, accountId, side, quoteBudget, null);
+        return placeMarketByQuote(orderId, accountId, side, quoteBudget, null, null);
     }
 
     public synchronized MatchResult placeMarketByQuote(
             long orderId, UUID accountId, Side side, BigDecimal quoteBudget, BigDecimal maxBaseQty) {
+        return placeMarketByQuote(orderId, accountId, side, quoteBudget, maxBaseQty, null);
+    }
+
+    public synchronized MatchResult placeMarketByQuote(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal quoteBudget,
+            BigDecimal maxBaseQty,
+            StpMode orderStpMode) {
         if (side != Side.BUY && side != Side.SELL) {
             throw new IllegalArgumentException("side must be BUY or SELL");
         }
         if (quoteBudget == null || quoteBudget.signum() <= 0) {
             throw new IllegalArgumentException("quoteBudget must be positive");
         }
+        StpMode effective = resolveStp(orderStpMode);
         commandSeq.incrementAndGet();
         if (book.get(orderId) != null) {
             BookOrder existing = book.get(orderId);
@@ -194,7 +223,7 @@ public class SymbolMatcher {
             if (maker == null) {
                 break;
             }
-            StpHit stp = stpHit(maker, accountId);
+            StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
                 return MatchResult.of(orderId, quoteLeft, false, false, true, List.copyOf(trades))
                         .withExpiredMakers(expiredMakers);
@@ -262,12 +291,17 @@ public class SymbolMatcher {
     }
 
     boolean canFullyFill(Side side, BigDecimal price, BigDecimal qty, UUID takerAccountId) {
+        return canFullyFill(side, price, qty, takerAccountId, stpMode);
+    }
+
+    boolean canFullyFill(
+            Side side, BigDecimal price, BigDecimal qty, UUID takerAccountId, StpMode effective) {
         BigDecimal need = qty;
         for (BookOrder maker : book.opposingOrdersInMatchOrder(side)) {
             if (need.signum() <= 0) {
                 break;
             }
-            if (isSelfTradeBlocked(maker, takerAccountId)) {
+            if (isSelfTradeBlocked(maker, takerAccountId, effective)) {
                 continue;
             }
             if (!book.canMatch(side, price, maker)) {
@@ -352,17 +386,21 @@ public class SymbolMatcher {
         return id;
     }
 
-    private boolean isSelfTradeBlocked(BookOrder maker, UUID takerAccountId) {
-        return maker != null
-                && maker.accountId().equals(takerAccountId)
-                && stpMode != StpMode.NONE;
+    private StpMode resolveStp(StpMode orderStpMode) {
+        return orderStpMode == null ? stpMode : orderStpMode;
     }
 
-    private StpHit stpHit(BookOrder maker, UUID takerAccountId) {
-        if (maker == null || !maker.accountId().equals(takerAccountId) || stpMode == StpMode.NONE) {
+    private boolean isSelfTradeBlocked(BookOrder maker, UUID takerAccountId, StpMode effective) {
+        return maker != null
+                && maker.accountId().equals(takerAccountId)
+                && effective != StpMode.NONE;
+    }
+
+    private StpHit stpHit(BookOrder maker, UUID takerAccountId, StpMode effective) {
+        if (maker == null || !maker.accountId().equals(takerAccountId) || effective == StpMode.NONE) {
             return StpHit.NONE;
         }
-        return switch (stpMode) {
+        return switch (effective) {
             case EXPIRE_TAKER -> StpHit.EXPIRE_TAKER;
             case EXPIRE_MAKER -> StpHit.CANCEL_MAKER;
             case EXPIRE_BOTH -> StpHit.EXPIRE_BOTH;

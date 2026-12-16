@@ -55,7 +55,8 @@ public class OrderController {
             @JsonAlias("stopPrice") BigDecimal stopPrice,
             @DecimalMin("0.00000001") BigDecimal quantity,
             @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
-            @NotBlank @Size(max = 64) String clientOrderId) {}
+            @NotBlank @Size(max = 64) String clientOrderId,
+            @JsonAlias("selfTradePreventionMode") String selfTradePreventionMode) {}
 
     @PostMapping({"/orders", "/order"})
     public ApiResponse<OrderView> place(
@@ -73,7 +74,8 @@ public class OrderController {
                 request.quantity(),
                 request.quoteOrderQty(),
                 request.clientOrderId(),
-                null));
+                null,
+                request.selfTradePreventionMode()));
         return ApiResponse.ok(order, UUID.randomUUID().toString());
     }
 

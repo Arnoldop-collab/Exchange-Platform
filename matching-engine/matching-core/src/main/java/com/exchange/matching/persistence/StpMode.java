@@ -9,5 +9,13 @@ public enum StpMode {
     /** Cancel the resting maker(s) that would self-trade; taker continues. */
     EXPIRE_MAKER,
     /** Cancel the resting maker and expire the taker. */
-    EXPIRE_BOTH
+    EXPIRE_BOTH;
+
+    /** @return null when blank (caller should fall back to engine default). */
+    public static StpMode parseOptional(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return StpMode.valueOf(raw.trim().toUpperCase());
+    }
 }

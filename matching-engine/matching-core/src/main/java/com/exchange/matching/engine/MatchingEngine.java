@@ -64,6 +64,18 @@ public class MatchingEngine {
             BigDecimal price,
             BigDecimal qty,
             TimeInForce tif) {
+        return placeLimit(symbol, orderId, accountId, side, price, qty, tif, null);
+    }
+
+    public MatchResult placeLimit(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal qty,
+            TimeInForce tif,
+            StpMode orderStpMode) {
         TimeInForce timeInForce = tif == null ? TimeInForce.GTC : tif;
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
@@ -74,13 +86,19 @@ public class MatchingEngine {
                         sym, nextCmd, orderId, accountId, side.name(), price, qty, timeInForce.name()));
                 persistence.flush();
             }
-            MatchResult result = matcher.placeLimit(orderId, accountId, side, price, qty, timeInForce);
+            MatchResult result =
+                    matcher.placeLimit(orderId, accountId, side, price, qty, timeInForce, orderStpMode);
             maybeSnapshot(matcher);
             return result;
         }
     }
 
     public MatchResult placeMarket(String symbol, long orderId, UUID accountId, Side side, BigDecimal qty) {
+        return placeMarket(symbol, orderId, accountId, side, qty, null);
+    }
+
+    public MatchResult placeMarket(
+            String symbol, long orderId, UUID accountId, Side side, BigDecimal qty, StpMode orderStpMode) {
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
         synchronized (matcher) {
@@ -89,7 +107,7 @@ public class MatchingEngine {
                 persistence.append(JournalEntry.placeMarket(sym, nextCmd, orderId, accountId, side.name(), qty));
                 persistence.flush();
             }
-            MatchResult result = matcher.placeMarket(orderId, accountId, side, qty);
+            MatchResult result = matcher.placeMarket(orderId, accountId, side, qty, orderStpMode);
             maybeSnapshot(matcher);
             return result;
         }
@@ -97,7 +115,7 @@ public class MatchingEngine {
 
     public MatchResult placeMarketByQuote(
             String symbol, long orderId, UUID accountId, Side side, BigDecimal quoteBudget) {
-        return placeMarketByQuote(symbol, orderId, accountId, side, quoteBudget, null);
+        return placeMarketByQuote(symbol, orderId, accountId, side, quoteBudget, null, null);
     }
 
     public MatchResult placeMarketByQuote(
@@ -107,6 +125,17 @@ public class MatchingEngine {
             Side side,
             BigDecimal quoteBudget,
             BigDecimal maxBaseQty) {
+        return placeMarketByQuote(symbol, orderId, accountId, side, quoteBudget, maxBaseQty, null);
+    }
+
+    public MatchResult placeMarketByQuote(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal quoteBudget,
+            BigDecimal maxBaseQty,
+            StpMode orderStpMode) {
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
         synchronized (matcher) {
@@ -116,7 +145,8 @@ public class MatchingEngine {
                         JournalEntry.placeMarketQuote(sym, nextCmd, orderId, accountId, side.name(), quoteBudget));
                 persistence.flush();
             }
-            MatchResult result = matcher.placeMarketByQuote(orderId, accountId, side, quoteBudget, maxBaseQty);
+            MatchResult result = matcher.placeMarketByQuote(
+                    orderId, accountId, side, quoteBudget, maxBaseQty, orderStpMode);
             maybeSnapshot(matcher);
             return result;
         }

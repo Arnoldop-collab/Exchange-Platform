@@ -51,9 +51,10 @@
 | M36 | ping/time + @aggTrade | 连通性与归集成交流 | 见 M36-ACCEPTANCE |
 | M37 | allOrders / myTrades 过滤 | orderId/时间窗/fromId | 见 M37-ACCEPTANCE |
 | M38 | PERCENT_PRICE avgPriceMins | VWAP 参考价百分比带 | 见 M38-ACCEPTANCE |
-| M39 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M40 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M41 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M39 | 下单级 STP 模式 | selfTradePreventionMode | 见 M39-ACCEPTANCE |
+| M40 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M41 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M42 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

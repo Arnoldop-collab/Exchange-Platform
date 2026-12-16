@@ -4,6 +4,7 @@ import com.exchange.matching.engine.MatchResult;
 import com.exchange.matching.engine.MatchingEngine;
 import com.exchange.matching.engine.Side;
 import com.exchange.matching.engine.TimeInForce;
+import com.exchange.matching.persistence.StpMode;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -34,7 +35,8 @@ public class MatchingController {
             BigDecimal quantity,
             String tif,
             String type,
-            BigDecimal quoteOrderQty) {}
+            BigDecimal quoteOrderQty,
+            String selfTradePreventionMode) {}
 
     public record CancelRequest(String symbol, long orderId) {}
 
@@ -42,6 +44,7 @@ public class MatchingController {
     public MatchResult place(@RequestBody PlaceRequest request) {
         Side side = Side.valueOf(request.side().toUpperCase());
         String type = request.type() == null || request.type().isBlank() ? "LIMIT" : request.type().toUpperCase();
+        StpMode orderStp = StpMode.parseOptional(request.selfTradePreventionMode());
         if ("MARKET".equals(type)) {
             if (request.quoteOrderQty() != null && request.quoteOrderQty().signum() > 0) {
                 // quantity from OMS is origQty cap so executedQty never exceeds origQty.
@@ -51,10 +54,16 @@ public class MatchingController {
                         request.accountId(),
                         side,
                         request.quoteOrderQty(),
-                        request.quantity());
+                        request.quantity(),
+                        orderStp);
             }
             return engine.placeMarket(
-                    request.symbol(), request.orderId(), request.accountId(), side, request.quantity());
+                    request.symbol(),
+                    request.orderId(),
+                    request.accountId(),
+                    side,
+                    request.quantity(),
+                    orderStp);
         }
         return engine.placeLimit(
                 request.symbol(),
@@ -63,7 +72,8 @@ public class MatchingController {
                 side,
                 request.price(),
                 request.quantity(),
-                TimeInForce.parse(request.tif()));
+                TimeInForce.parse(request.tif()),
+                orderStp);
     }
 
     @PostMapping("/cancel")

@@ -13,6 +13,7 @@ import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OpenOrderSide;
 import com.exchange.core.order.domain.OpenOrderType;
 import com.exchange.core.order.domain.OrderStatus;
+import com.exchange.core.order.domain.SelfTradePreventionMode;
 import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
@@ -79,7 +80,8 @@ public class OrderService {
             BigDecimal quantity,
             BigDecimal quoteOrderQty,
             String clientOrderId,
-            Long orderListId) {}
+            Long orderListId,
+            String selfTradePreventionMode) {}
 
     public record PlaceOcoCommand(
             UUID userId,
@@ -169,6 +171,7 @@ public class OrderService {
                     cmd.quantity(),
                     cmd.quoteOrderQty(),
                     cmd.clientOrderId(),
+                    null,
                     null));
             return new CancelReplaceView(
                     cancelOk ? "SUCCESS" : "FAILURE",
@@ -216,6 +219,7 @@ public class OrderService {
 
         assertAccountOwner(cmd.userId(), cmd.accountId());
         SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
+        String stpMode = SelfTradePreventionMode.normalizeOptional(cmd.selfTradePreventionMode());
         String side = cmd.side().toUpperCase();
         String type = cmd.type().toUpperCase();
         boolean market = "MARKET".equals(type);
@@ -398,8 +402,8 @@ public class OrderService {
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
                       price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered,
-                      order_list_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?)
+                      order_list_id, self_trade_prevention_mode
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -419,6 +423,7 @@ public class OrderService {
             } else {
                 ps.setLong(13, orderListId);
             }
+            ps.setString(14, stpMode);
             return ps;
         }, keyHolder);
 
@@ -448,7 +453,8 @@ public class OrderService {
                 qty,
                 tif,
                 matchType,
-                quoteOrderQty));
+                quoteOrderQty,
+                stpMode));
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -508,7 +514,7 @@ public class OrderService {
         Map<String, Object> row = jdbc.query(
                 """
                 SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
-                       status, reservation_id, triggered
+                       status, reservation_id, triggered, self_trade_prevention_mode
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
                 rs -> {
@@ -528,6 +534,7 @@ public class OrderService {
                     m.put("status", rs.getString("status"));
                     m.put("reservation_id", rs.getObject("reservation_id"));
                     m.put("triggered", rs.getBoolean("triggered"));
+                    m.put("self_trade_prevention_mode", rs.getString("self_trade_prevention_mode"));
                     return m;
                 },
                 orderId);
@@ -557,7 +564,8 @@ public class OrderService {
                 (BigDecimal) row.get("orig_qty"),
                 asMarket ? "IOC" : (String) row.get("tif"),
                 asMarket ? "MARKET" : "LIMIT",
-                null));
+                null,
+                (String) row.get("self_trade_prevention_mode")));
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -1035,7 +1043,8 @@ public class OrderService {
                 cmd.quantity(),
                 null,
                 limitClientOrderId,
-                listId));
+                listId,
+                null));
         place(new PlaceOrderCommand(
                 cmd.userId(),
                 cmd.accountId(),
@@ -1048,7 +1057,8 @@ public class OrderService {
                 cmd.quantity(),
                 null,
                 stopClientOrderId,
-                listId));
+                listId,
+                null));
 
         return requireOrderList(cmd.accountId(), listId);
     }

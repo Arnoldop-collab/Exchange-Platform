@@ -25,7 +25,7 @@
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
-| POST | `/api/v1/order` / `/api/v1/orders` | LIMIT GTC/IOC/FOK/GTX + LIMIT_MAKER + MARKET | M3/M5/M10/M11/M23 |
+| POST | `/api/v1/order` / `/api/v1/orders` | LIMIT/MARKET/… + 可选 `selfTradePreventionMode` | M3/M5/M10/M11/M23/M39 |
 | POST | `/api/v1/order/oco` | OCO 双腿下单 | M19 |
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |

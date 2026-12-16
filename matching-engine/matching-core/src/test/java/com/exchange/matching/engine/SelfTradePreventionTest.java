@@ -54,4 +54,27 @@ class SelfTradePreventionTest {
         assertEquals(10L, buy.expiredMakerOrderIds().getFirst());
         assertEquals(0, engine.matcher("BTCUSDT").snapshotBook().askLevels());
     }
+
+    @Test
+    void perOrderModeOverridesEngineDefault() {
+        // Engine default EXPIRE_TAKER would expire the buy; order-level EXPIRE_MAKER cancels sell instead.
+        MatchingEngine engine = new MatchingEngine(null, StpMode.EXPIRE_TAKER, 10);
+        UUID account = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        engine.placeLimit("SOLUSDT", 1L, account, Side.SELL, new BigDecimal("10"), new BigDecimal("1"));
+        engine.placeLimit("SOLUSDT", 2L, other, Side.SELL, new BigDecimal("11"), new BigDecimal("1"));
+        MatchResult buy = engine.placeLimit(
+                "SOLUSDT",
+                3L,
+                account,
+                Side.BUY,
+                new BigDecimal("11"),
+                new BigDecimal("1"),
+                TimeInForce.GTC,
+                StpMode.EXPIRE_MAKER);
+        assertFalse(buy.expired());
+        assertEquals(1, buy.trades().size());
+        assertEquals(2L, buy.trades().getFirst().makerOrderId());
+        assertEquals(1L, buy.expiredMakerOrderIds().getFirst());
+    }
 }

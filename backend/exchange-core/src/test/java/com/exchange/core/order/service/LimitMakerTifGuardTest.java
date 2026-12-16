@@ -98,6 +98,7 @@ class LimitMakerTifGuardTest {
                         new BigDecimal("0.01"),
                         null,
                         "cli-bad-tif",
+                        null,
                         null)));
 
         assertEquals("UNSUPPORTED_TIF", ex.getCode());

@@ -62,6 +62,7 @@ export const exchangeApi = {
     quantity?: string
     quoteOrderQty?: string
     clientOrderId: string
+    selfTradePreventionMode?: string
   }) {
     return apiPost<OrderView>('/api/v1/order', body)
   },

@@ -62,7 +62,8 @@
 | M36 | ping/time + @aggTrade | 完成验收 | 见 `docs/development/M36-ACCEPTANCE.md` |
 | M37 | allOrders / myTrades 过滤 | 完成验收 | 见 `docs/development/M37-ACCEPTANCE.md` |
 | M38 | PERCENT_PRICE avgPriceMins | 完成验收 | 见 `docs/development/M38-ACCEPTANCE.md` |
-| M39+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M39 | 下单级 STP 模式 | 完成验收 | 见 `docs/development/M39-ACCEPTANCE.md` |
+| M40+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
