@@ -174,7 +174,7 @@ public class SymbolCatalog {
         s.put("otocoAllowed", true);
         s.put("opoAllowed", false);
         s.put("quoteOrderQtyMarketAllowed", true);
-        s.put("allowTrailingStop", false);
+        s.put("allowTrailingStop", true);
         s.put("cancelReplaceAllowed", true);
         s.put("isSpotTradingAllowed", "TRADING".equalsIgnoreCase(r.status()));
         s.put("isMarginTradingAllowed", false);
@@ -189,7 +189,8 @@ public class SymbolCatalog {
                 lotSizeFilter(r),
                 minNotionalFilter(r),
                 maxNumOrdersFilter(r),
-                maxNumAlgoOrdersFilter(r)));
+                maxNumAlgoOrdersFilter(r),
+                trailingDeltaFilter()));
         return s;
     }
 
@@ -270,6 +271,16 @@ public class SymbolCatalog {
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("filterType", "MAX_NUM_ALGO_ORDERS");
         f.put("maxNumAlgoOrders", r.maxNumAlgoOrders());
+        return f;
+    }
+
+    private static Map<String, Object> trailingDeltaFilter() {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("filterType", "TRAILING_DELTA");
+        f.put("minTrailingAboveDelta", com.exchange.core.order.domain.TrailingStopRules.MIN_TRAILING_ABOVE_DELTA);
+        f.put("maxTrailingAboveDelta", com.exchange.core.order.domain.TrailingStopRules.MAX_TRAILING_ABOVE_DELTA);
+        f.put("minTrailingBelowDelta", com.exchange.core.order.domain.TrailingStopRules.MIN_TRAILING_BELOW_DELTA);
+        f.put("maxTrailingBelowDelta", com.exchange.core.order.domain.TrailingStopRules.MAX_TRAILING_BELOW_DELTA);
         return f;
     }
 

@@ -240,6 +240,7 @@ public class ClearingService {
                             rs.getString("tif"),
                             rs.getBigDecimal("price"),
                             rs.getBigDecimal("stop_price"),
+                            null,
                             rs.getBigDecimal("orig_qty"),
                             rs.getBigDecimal("executed_qty"),
                             rs.getBigDecimal("cum_quote"),

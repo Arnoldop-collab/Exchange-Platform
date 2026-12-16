@@ -81,7 +81,8 @@
 | M55 | openOrderList / allOrderList | 完成验收 | 见 `docs/development/M55-ACCEPTANCE.md` |
 | M56 | exchangeInfo Spot 能力标志 | 完成验收 | 见 `docs/development/M56-ACCEPTANCE.md` |
 | M57 | orderList/oco above/below | 完成验收 | 见 `docs/development/M57-ACCEPTANCE.md` |
-| M58+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M58 | Spot trailingDelta | 完成验收 | 见 `docs/development/M58-ACCEPTANCE.md` |
+| M59+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -101,7 +102,7 @@
 11. ~~TOTP MFA（M15/M42）~~ → **已关闭（LOCAL，含备份码）**；缺 secret KMS / 强制策略 / 硬件密钥  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
-14. ~~条件单（M18/M26）~~ → **已关闭 STOP/TP LIMIT + MARKET**；缺 trailing 
+14. ~~条件单（M18/M26/M58）~~ → **已关闭 STOP/TP LIMIT + MARKET + trailingDelta**；缺 OCO 腿 trailing  
 15. ~~OCO/OTO/OTOCO（M19/M53/M54）~~ → **已关闭（LOCAL Spot 切片）**；缺 OPO / 多实例事件总线  
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
@@ -109,7 +110,7 @@
 19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
 20. ~~PERCENT_PRICE（M24/M38）~~ → **已关闭（LOCAL，含 avgPriceMins VWAP 参考）**  
 21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
-22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；缺 trailing  
+22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；trailing 见 M58  
 23. ~~MAX_NUM_ORDERS/ALGO（M27）~~ → **已关闭（LOCAL）**；缺 ICEBERG 上限  
 24. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
 25. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  

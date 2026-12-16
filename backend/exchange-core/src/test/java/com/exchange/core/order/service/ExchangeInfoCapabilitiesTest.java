@@ -52,7 +52,10 @@ class ExchangeInfoCapabilitiesTest {
         List<String> types = (List<String>) s.get("orderTypes");
         assertTrue(types.contains("LIMIT_MAKER"));
         assertTrue(types.contains("STOP_LOSS_LIMIT"));
-        assertFalse((Boolean) s.get("allowTrailingStop"));
+        assertTrue((Boolean) s.get("allowTrailingStop"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> filters = (List<Map<String, Object>>) s.get("filters");
+        assertTrue(filters.stream().anyMatch(f -> "TRAILING_DELTA".equals(f.get("filterType"))));
         assertEquals(true, s.get("cancelReplaceAllowed"));
         assertEquals(true, s.get("quoteOrderQtyMarketAllowed"));
     }

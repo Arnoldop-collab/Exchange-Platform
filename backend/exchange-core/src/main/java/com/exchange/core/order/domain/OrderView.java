@@ -21,6 +21,7 @@ public record OrderView(
         @JsonIgnore String tif,
         BigDecimal price,
         @JsonProperty("stopPrice") BigDecimal stopPrice,
+        @JsonProperty("trailingDelta") Long trailingDelta,
         BigDecimal origQty,
         BigDecimal executedQty,
         @JsonIgnore BigDecimal cumQuote,

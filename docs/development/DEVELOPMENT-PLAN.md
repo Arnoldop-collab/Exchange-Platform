@@ -70,9 +70,10 @@
 | M55 | openOrderList / allOrderList | 订单列表查询与查询撤单 | 见 M55-ACCEPTANCE |
 | M56 | exchangeInfo 能力标志 | oco/oto/otocoAllowed 与 STP 声明 | 见 M56-ACCEPTANCE |
 | M57 | orderList/oco above/below | 新版 OCO 参数兼容 | 见 M57-ACCEPTANCE |
-| M58 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M59 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M60 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M58 | Spot trailingDelta | 条件单回调跟踪 | 见 M58-ACCEPTANCE |
+| M59 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M60 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M61 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
