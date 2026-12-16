@@ -55,6 +55,34 @@ public class MarketDataController {
     }
 
     /**
+     * Binance Spot–style trading-day ticker. Requires {@code symbol} or {@code symbols}
+     * (mutually exclusive). Declared before {@code /ticker/{symbol}}.
+     */
+    @GetMapping("/ticker/tradingDay")
+    public ApiResponse<?> tickerTradingDay(
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) String symbols,
+            @RequestParam(required = false, defaultValue = "0") String timeZone,
+            @RequestParam(required = false, defaultValue = "FULL") String type) {
+        boolean hasSymbol = symbol != null && !symbol.isBlank();
+        boolean hasSymbols = symbols != null && !symbols.isBlank();
+        if (hasSymbol == hasSymbols) {
+            throw new BusinessException(
+                    "INVALID_PARAM",
+                    "exactly one of symbol or symbols is required",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (hasSymbols) {
+            return ApiResponse.ok(
+                    marketDataService.tradingDayTickers(parseSymbolsJson(symbols), timeZone, type),
+                    UUID.randomUUID().toString());
+        }
+        return ApiResponse.ok(
+                marketDataService.tradingDayTicker(symbol, timeZone, type),
+                UUID.randomUUID().toString());
+    }
+
+    /**
      * Binance Spot–style best bid/ask.
      * Declared before {@code /ticker/{symbol}} so {@code bookTicker} is not captured as a symbol.
      */

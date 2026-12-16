@@ -7,6 +7,7 @@ import com.exchange.core.outbox.OutboxEventMessage;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -238,6 +239,69 @@ public class MarketDataService {
                 "SELECT * FROM market_ticker WHERE symbol IN (" + placeholders + ") ORDER BY symbol",
                 (rs, i) -> mapTickerRow(rs),
                 normalized.toArray());
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/ticker/tradingDay} for one symbol (tape-backed LOCAL day).
+     */
+    public Map<String, Object> tradingDayTicker(String symbol, String timeZone, String type) {
+        ZoneOffset offset;
+        try {
+            offset = TradingDayTicker.parseTimeZone(timeZone);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("INVALID_TIMEZONE", e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+        TradingDayTicker.Window window = TradingDayTicker.dayWindow(Instant.now(), offset);
+        String sym = symbol.toUpperCase();
+        List<TradingDayTicker.Print> prints = loadTradingDayPrints(sym, window);
+        try {
+            return TradingDayTicker.fromTrades(sym, window, prints, type);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("INVALID_PARAM", e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Batch trading-day tickers; unknown / empty-tape symbols still return a zeroed day row
+     * (Binance requires {@code symbol} or {@code symbols}).
+     */
+    public List<Map<String, Object>> tradingDayTickers(List<String> symbols, String timeZone, String type) {
+        if (symbols == null || symbols.isEmpty()) {
+            return List.of();
+        }
+        if (symbols.size() > 100) {
+            throw new BusinessException(
+                    "TOO_MANY_SYMBOLS", "symbols max 100", HttpStatus.BAD_REQUEST);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String s : symbols) {
+            if (s == null || s.isBlank()) {
+                continue;
+            }
+            out.add(tradingDayTicker(s.trim(), timeZone, type));
+        }
+        return out;
+    }
+
+    private List<TradingDayTicker.Print> loadTradingDayPrints(
+            String symbol, TradingDayTicker.Window window) {
+        Instant from = Instant.ofEpochMilli(window.openTimeMillis());
+        Instant toExclusive = Instant.ofEpochMilli(window.closeTimeMillis() + 1);
+        return jdbc.query(
+                """
+                SELECT id, price, qty, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ? AND traded_at >= ? AND traded_at < ?
+                ORDER BY traded_at ASC, id ASC
+                """,
+                (rs, i) -> new TradingDayTicker.Print(
+                        rs.getLong("id"),
+                        rs.getBigDecimal("price"),
+                        rs.getBigDecimal("qty"),
+                        rs.getTimestamp("traded_at").toInstant().toEpochMilli()),
+                symbol,
+                Timestamp.from(from),
+                Timestamp.from(toExclusive));
     }
 
     private static Map<String, Object> mapTickerRow(java.sql.ResultSet rs) throws java.sql.SQLException {

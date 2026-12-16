@@ -183,6 +183,28 @@ export const exchangeApi = {
     const encoded = `[${symbols.map((s) => `"${s}"`).join(',')}]`
     return apiGet<Ticker[]>('/api/v1/ticker/24hr', { symbols: encoded })
   },
+  /** Binance Spot trading-day ticker (timezone-aware day window). */
+  tickerTradingDay(
+    symbol: string,
+    opts?: { timeZone?: string; type?: 'FULL' | 'MINI' },
+  ) {
+    return apiGet<Record<string, string | number>>('/api/v1/ticker/tradingDay', {
+      symbol,
+      ...(opts?.timeZone ? { timeZone: opts.timeZone } : {}),
+      ...(opts?.type ? { type: opts.type } : {}),
+    })
+  },
+  tickerTradingDaySymbols(
+    symbols: string[],
+    opts?: { timeZone?: string; type?: 'FULL' | 'MINI' },
+  ) {
+    const encoded = `[${symbols.map((s) => `"${s}"`).join(',')}]`
+    return apiGet<Array<Record<string, string | number>>>('/api/v1/ticker/tradingDay', {
+      symbols: encoded,
+      ...(opts?.timeZone ? { timeZone: opts.timeZone } : {}),
+      ...(opts?.type ? { type: opts.type } : {}),
+    })
+  },
   bookTicker(symbol: string) {
     return apiGet<BookTicker>('/api/v1/ticker/bookTicker', { symbol })
   },
