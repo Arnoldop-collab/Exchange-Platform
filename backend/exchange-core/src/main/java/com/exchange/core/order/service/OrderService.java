@@ -19,6 +19,7 @@ import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.domain.TrailingStopRules;
+import com.exchange.core.order.domain.IcebergRules;
 import com.exchange.core.market.AvgPrice;
 import com.exchange.core.order.filter.OpenOrderLimits;
 import com.exchange.core.order.filter.PercentPriceReference;
@@ -88,8 +89,9 @@ public class OrderService {
             Long orderListId,
             String selfTradePreventionMode,
             Long trailingDelta,
+            BigDecimal icebergQty,
             boolean deferredPlacement) {
-        /** Convenience: immediate placement, no trailing. */
+        /** Convenience: immediate placement, no trailing/iceberg. */
         public PlaceOrderCommand(
                 UUID userId,
                 UUID accountId,
@@ -119,10 +121,11 @@ public class OrderService {
                     orderListId,
                     selfTradePreventionMode,
                     null,
+                    null,
                     false);
         }
 
-        /** Convenience: deferred OTO/OTOCO pending without trailing. */
+        /** Convenience: deferred OTO/OTOCO pending without trailing/iceberg. */
         public PlaceOrderCommand(
                 UUID userId,
                 UUID accountId,
@@ -152,6 +155,43 @@ public class OrderService {
                     clientOrderId,
                     orderListId,
                     selfTradePreventionMode,
+                    null,
+                    null,
+                    deferredPlacement);
+        }
+
+        /** Convenience: trailing without iceberg. */
+        public PlaceOrderCommand(
+                UUID userId,
+                UUID accountId,
+                String symbol,
+                String side,
+                String type,
+                String tif,
+                BigDecimal price,
+                BigDecimal stopPrice,
+                BigDecimal quantity,
+                BigDecimal quoteOrderQty,
+                String clientOrderId,
+                Long orderListId,
+                String selfTradePreventionMode,
+                Long trailingDelta,
+                boolean deferredPlacement) {
+            this(
+                    userId,
+                    accountId,
+                    symbol,
+                    side,
+                    type,
+                    tif,
+                    price,
+                    stopPrice,
+                    quantity,
+                    quoteOrderQty,
+                    clientOrderId,
+                    orderListId,
+                    selfTradePreventionMode,
+                    trailingDelta,
                     null,
                     deferredPlacement);
         }
@@ -408,6 +448,7 @@ public class OrderService {
             BigDecimal price,
             BigDecimal stopPrice,
             Long trailingDelta,
+            BigDecimal icebergQty,
             BigDecimal qty,
             BigDecimal quoteOrderQty,
             String reserveAsset,
@@ -609,6 +650,8 @@ public class OrderService {
                 reserveAmount = qty;
             }
         }
+        BigDecimal icebergQty = IcebergRules.validateAndCanonical(rules, type, tif, qty, cmd.icebergQty());
+
         return new PreparedPlace(
                 side,
                 type,
@@ -619,6 +662,7 @@ public class OrderService {
                 price,
                 stopPrice,
                 trailingDelta,
+                icebergQty,
                 qty,
                 quoteOrderQty,
                 reserveAsset,
@@ -656,6 +700,7 @@ public class OrderService {
         BigDecimal price = prepared.price();
         BigDecimal stopPrice = prepared.stopPrice();
         Long trailingDelta = prepared.trailingDelta();
+        BigDecimal icebergQty = prepared.icebergQty();
         BigDecimal qty = prepared.qty();
         BigDecimal quoteOrderQty = prepared.quoteOrderQty();
         String reserveAsset = prepared.reserveAsset();
@@ -684,8 +729,8 @@ public class OrderService {
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
                       price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered,
-                      order_list_id, self_trade_prevention_mode, trailing_delta
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?)
+                      order_list_id, self_trade_prevention_mode, trailing_delta, iceberg_qty
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?, ?)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -711,6 +756,7 @@ public class OrderService {
             } else {
                 ps.setLong(15, trailingDelta);
             }
+            ps.setBigDecimal(16, icebergQty);
             return ps;
         }, keyHolder);
 
@@ -758,7 +804,8 @@ public class OrderService {
                 tif,
                 matchType,
                 quoteOrderQty,
-                stpMode));
+                stpMode,
+                icebergQty));
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -819,7 +866,7 @@ public class OrderService {
                 """
                 SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
                        status, reservation_id, triggered, self_trade_prevention_mode,
-                       trailing_delta, trail_extreme, trailing_armed
+                       trailing_delta, trail_extreme, trailing_armed, iceberg_qty
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
                 rs -> {
@@ -844,6 +891,7 @@ public class OrderService {
                     m.put("trailing_delta", td instanceof Number n ? n.longValue() : null);
                     m.put("trail_extreme", rs.getBigDecimal("trail_extreme"));
                     m.put("trailing_armed", rs.getBoolean("trailing_armed"));
+                    m.put("iceberg_qty", rs.getBigDecimal("iceberg_qty"));
                     return m;
                 },
                 orderId);
@@ -908,7 +956,8 @@ public class OrderService {
                 asMarket ? "IOC" : (String) row.get("tif"),
                 asMarket ? "MARKET" : "LIMIT",
                 null,
-                (String) row.get("self_trade_prevention_mode")));
+                (String) row.get("self_trade_prevention_mode"),
+                asMarket ? null : (BigDecimal) row.get("iceberg_qty")));
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -2386,7 +2435,7 @@ public class OrderService {
         Map<String, Object> row = jdbc.query(
                 """
                 SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
-                       status, reservation_id, self_trade_prevention_mode
+                       status, reservation_id, self_trade_prevention_mode, iceberg_qty
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
                 rs -> {
@@ -2406,6 +2455,7 @@ public class OrderService {
                     m.put("status", rs.getString("status"));
                     m.put("reservation_id", rs.getObject("reservation_id"));
                     m.put("self_trade_prevention_mode", rs.getString("self_trade_prevention_mode"));
+                    m.put("iceberg_qty", rs.getBigDecimal("iceberg_qty"));
                     return m;
                 },
                 orderId);
@@ -2421,7 +2471,7 @@ public class OrderService {
             row = jdbc.query(
                     """
                     SELECT id, account_id, symbol, side, ord_type, tif, price, stop_price, orig_qty,
-                           status, reservation_id, self_trade_prevention_mode
+                           status, reservation_id, self_trade_prevention_mode, iceberg_qty
                     FROM orders WHERE id = ? FOR UPDATE
                     """,
                     rs -> {
@@ -2441,6 +2491,7 @@ public class OrderService {
                         m.put("status", rs.getString("status"));
                         m.put("reservation_id", rs.getObject("reservation_id"));
                         m.put("self_trade_prevention_mode", rs.getString("self_trade_prevention_mode"));
+                        m.put("iceberg_qty", rs.getBigDecimal("iceberg_qty"));
                         return m;
                     },
                     orderId);
@@ -2473,7 +2524,8 @@ public class OrderService {
                 tif,
                 matchType,
                 null,
-                (String) row.get("self_trade_prevention_mode")));
+                (String) row.get("self_trade_prevention_mode"),
+                (BigDecimal) row.get("iceberg_qty")));
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -2913,6 +2965,12 @@ public class OrderService {
         } catch (SQLException ignored) {
             // pre-V21 projections
         }
+        BigDecimal icebergQty = null;
+        try {
+            icebergQty = rs.getBigDecimal("iceberg_qty");
+        } catch (SQLException ignored) {
+            // pre-V24 projections
+        }
         return new OrderView(
                 rs.getLong("id"),
                 rs.getString("client_order_id"),
@@ -2924,6 +2982,7 @@ public class OrderService {
                 rs.getBigDecimal("price"),
                 stop,
                 trailingDelta,
+                icebergQty,
                 rs.getBigDecimal("orig_qty"),
                 rs.getBigDecimal("executed_qty"),
                 rs.getBigDecimal("cum_quote"),

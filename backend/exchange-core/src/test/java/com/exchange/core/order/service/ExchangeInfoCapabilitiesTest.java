@@ -53,9 +53,11 @@ class ExchangeInfoCapabilitiesTest {
         assertTrue(types.contains("LIMIT_MAKER"));
         assertTrue(types.contains("STOP_LOSS_LIMIT"));
         assertTrue((Boolean) s.get("allowTrailingStop"));
+        assertTrue((Boolean) s.get("icebergAllowed"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> filters = (List<Map<String, Object>>) s.get("filters");
         assertTrue(filters.stream().anyMatch(f -> "TRAILING_DELTA".equals(f.get("filterType"))));
+        assertTrue(filters.stream().anyMatch(f -> "ICEBERG_PARTS".equals(f.get("filterType"))));
         assertEquals(true, s.get("cancelReplaceAllowed"));
         assertEquals(true, s.get("quoteOrderQtyMarketAllowed"));
     }

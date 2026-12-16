@@ -30,7 +30,33 @@ public class MatchingClient {
             String tif,
             String type,
             BigDecimal quoteOrderQty,
-            String selfTradePreventionMode) {}
+            String selfTradePreventionMode,
+            BigDecimal icebergQty) {
+        public PlaceRequest(
+                String symbol,
+                long orderId,
+                UUID accountId,
+                String side,
+                BigDecimal price,
+                BigDecimal quantity,
+                String tif,
+                String type,
+                BigDecimal quoteOrderQty,
+                String selfTradePreventionMode) {
+            this(
+                    symbol,
+                    orderId,
+                    accountId,
+                    side,
+                    price,
+                    quantity,
+                    tif,
+                    type,
+                    quoteOrderQty,
+                    selfTradePreventionMode,
+                    null);
+        }
+    }
 
     public record CancelRequest(String symbol, long orderId) {}
 

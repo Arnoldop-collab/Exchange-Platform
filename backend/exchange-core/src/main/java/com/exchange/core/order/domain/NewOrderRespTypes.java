@@ -63,6 +63,9 @@ public final class NewOrderRespTypes {
         if (order.trailingDelta() != null) {
             out.put("trailingDelta", order.trailingDelta());
         }
+        if (order.icebergQty() != null) {
+            out.put("icebergQty", plain(order.icebergQty()));
+        }
         Long working = order.updateTime() != null ? order.updateTime() : order.transactTime();
         out.put("workingTime", working);
         out.put("selfTradePreventionMode", "NONE");

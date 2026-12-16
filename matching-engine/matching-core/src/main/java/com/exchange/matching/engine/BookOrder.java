@@ -11,10 +11,14 @@ public final class BookOrder {
     private final BigDecimal price;
     private final BigDecimal origQty;
     private BigDecimal leavesQty;
-    private final long seq;
+    /** Null when not an iceberg order. */
+    private final BigDecimal icebergQty;
+    /** Visible quantity on the book (≤ leaves). */
+    private BigDecimal visibleQty;
+    private long seq;
 
     public BookOrder(long orderId, UUID accountId, Side side, BigDecimal price, BigDecimal qty, long seq) {
-        this(orderId, accountId, side, price, qty, qty, seq);
+        this(orderId, accountId, side, price, qty, qty, null, seq);
     }
 
     public BookOrder(
@@ -25,12 +29,28 @@ public final class BookOrder {
             BigDecimal origQty,
             BigDecimal leavesQty,
             long seq) {
+        this(orderId, accountId, side, price, origQty, leavesQty, null, seq);
+    }
+
+    public BookOrder(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal origQty,
+            BigDecimal leavesQty,
+            BigDecimal icebergQty,
+            long seq) {
         this.orderId = orderId;
         this.accountId = accountId;
         this.side = side;
         this.price = price;
         this.origQty = origQty;
         this.leavesQty = leavesQty;
+        this.icebergQty = icebergQty != null && icebergQty.signum() > 0 ? icebergQty : null;
+        this.visibleQty = this.icebergQty == null
+                ? leavesQty
+                : leavesQty.min(this.icebergQty);
         this.seq = seq;
     }
 
@@ -58,15 +78,57 @@ public final class BookOrder {
         return leavesQty;
     }
 
+    public BigDecimal icebergQty() {
+        return icebergQty;
+    }
+
+    public BigDecimal visibleQty() {
+        return visibleQty;
+    }
+
+    public boolean isIceberg() {
+        return icebergQty != null;
+    }
+
+    /** Qty available to match right now (iceberg shows only the visible slice). */
+    public BigDecimal availableToMatch() {
+        return isIceberg() ? visibleQty : leavesQty;
+    }
+
     public long seq() {
         return seq;
+    }
+
+    public void setSeq(long seq) {
+        this.seq = seq;
     }
 
     public void fill(BigDecimal qty) {
         if (qty.signum() <= 0 || qty.compareTo(leavesQty) > 0) {
             throw new IllegalArgumentException("invalid fill qty");
         }
+        if (isIceberg() && qty.compareTo(visibleQty) > 0) {
+            throw new IllegalArgumentException("fill exceeds visible iceberg qty");
+        }
         leavesQty = leavesQty.subtract(qty);
+        if (isIceberg()) {
+            visibleQty = visibleQty.subtract(qty);
+        } else {
+            visibleQty = leavesQty;
+        }
+    }
+
+    /**
+     * After the visible slice is exhausted, show the next slice (min(icebergQty, leaves)).
+     *
+     * @return true if a refresh happened (caller should requeue for time priority)
+     */
+    public boolean refreshVisibleSlice() {
+        if (!isIceberg() || visibleQty.signum() > 0 || leavesQty.signum() <= 0) {
+            return false;
+        }
+        visibleQty = leavesQty.min(icebergQty);
+        return true;
     }
 
     public boolean isFullyFilled() {

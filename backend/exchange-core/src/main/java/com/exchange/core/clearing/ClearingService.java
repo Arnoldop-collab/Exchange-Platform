@@ -241,6 +241,7 @@ public class ClearingService {
                             rs.getBigDecimal("price"),
                             rs.getBigDecimal("stop_price"),
                             null,
+                            rs.getBigDecimal("iceberg_qty"),
                             rs.getBigDecimal("orig_qty"),
                             rs.getBigDecimal("executed_qty"),
                             rs.getBigDecimal("cum_quote"),

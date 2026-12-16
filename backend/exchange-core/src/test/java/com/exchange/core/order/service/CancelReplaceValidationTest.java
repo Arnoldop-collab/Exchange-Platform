@@ -126,6 +126,7 @@ class CancelReplaceValidationTest {
                 new BigDecimal("50000"),
                 null,
                 null,
+                null,
                 new BigDecimal("0.01"),
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,

@@ -168,7 +168,7 @@ public class SymbolCatalog {
                         "STOP_LOSS_LIMIT",
                         "TAKE_PROFIT",
                         "TAKE_PROFIT_LIMIT"));
-        s.put("icebergAllowed", false);
+        s.put("icebergAllowed", true);
         s.put("ocoAllowed", true);
         s.put("otoAllowed", true);
         s.put("otocoAllowed", true);
@@ -190,7 +190,8 @@ public class SymbolCatalog {
                 minNotionalFilter(r),
                 maxNumOrdersFilter(r),
                 maxNumAlgoOrdersFilter(r),
-                trailingDeltaFilter()));
+                trailingDeltaFilter(),
+                icebergPartsFilter()));
         return s;
     }
 
@@ -281,6 +282,13 @@ public class SymbolCatalog {
         f.put("maxTrailingAboveDelta", com.exchange.core.order.domain.TrailingStopRules.MAX_TRAILING_ABOVE_DELTA);
         f.put("minTrailingBelowDelta", com.exchange.core.order.domain.TrailingStopRules.MIN_TRAILING_BELOW_DELTA);
         f.put("maxTrailingBelowDelta", com.exchange.core.order.domain.TrailingStopRules.MAX_TRAILING_BELOW_DELTA);
+        return f;
+    }
+
+    private static Map<String, Object> icebergPartsFilter() {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("filterType", "ICEBERG_PARTS");
+        f.put("limit", com.exchange.core.order.domain.IcebergRules.DEFAULT_PARTS_LIMIT);
         return f;
     }
 

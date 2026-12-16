@@ -18,5 +18,19 @@ public record SnapshotState(
             BigDecimal price,
             BigDecimal origQty,
             BigDecimal leavesQty,
-            long seq) {}
+            BigDecimal icebergQty,
+            BigDecimal visibleQty,
+            long seq) {
+        /** Pre-iceberg snapshot compatibility. */
+        public RestingOrder(
+                long orderId,
+                UUID accountId,
+                String side,
+                BigDecimal price,
+                BigDecimal origQty,
+                BigDecimal leavesQty,
+                long seq) {
+            this(orderId, accountId, side, price, origQty, leavesQty, null, null, seq);
+        }
+    }
 }

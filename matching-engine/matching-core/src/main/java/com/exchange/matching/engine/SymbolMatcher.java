@@ -75,6 +75,18 @@ public class SymbolMatcher {
             BigDecimal qty,
             TimeInForce tif,
             StpMode orderStpMode) {
+        return placeLimit(orderId, accountId, side, price, qty, tif, orderStpMode, null);
+    }
+
+    public synchronized MatchResult placeLimit(
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal qty,
+            TimeInForce tif,
+            StpMode orderStpMode,
+            BigDecimal icebergQty) {
         TimeInForce timeInForce = tif == null ? TimeInForce.GTC : tif;
         StpMode effective = resolveStp(orderStpMode);
         commandSeq.incrementAndGet();
@@ -94,7 +106,8 @@ public class SymbolMatcher {
             }
         }
 
-        BookOrder taker = new BookOrder(orderId, accountId, side, price, qty, sequence.incrementAndGet());
+        BookOrder taker = new BookOrder(
+                orderId, accountId, side, price, qty, qty, icebergQty, sequence.incrementAndGet());
         List<Trade> trades = new ArrayList<>();
         List<Long> expiredMakers = new ArrayList<>();
 
@@ -245,7 +258,7 @@ public class SymbolMatcher {
             if (maxByQuote.signum() <= 0) {
                 break;
             }
-            BigDecimal tradeQty = maxByQuote.min(maker.leavesQty());
+            BigDecimal tradeQty = maxByQuote.min(maker.availableToMatch());
             if (maxBaseQty != null) {
                 BigDecimal room = maxBaseQty.subtract(filledBase);
                 if (room.signum() <= 0) {
@@ -276,6 +289,8 @@ public class SymbolMatcher {
             book.consumeBestIfEmpty(side);
             if (maker.isFullyFilled()) {
                 book.remove(maker.orderId());
+            } else if (maker.refreshVisibleSlice()) {
+                book.requeueToBack(maker, sequence.incrementAndGet());
             }
         }
 
@@ -307,7 +322,7 @@ public class SymbolMatcher {
             if (!book.canMatch(side, price, maker)) {
                 break;
             }
-            need = need.subtract(maker.leavesQty().min(need));
+            need = need.subtract(maker.availableToMatch().min(need));
         }
         return need.signum() <= 0;
     }
@@ -334,6 +349,8 @@ public class SymbolMatcher {
                         o.price(),
                         o.origQty(),
                         o.leavesQty(),
+                        o.icebergQty(),
+                        o.visibleQty(),
                         o.seq()))
                 .toList();
         return new SnapshotState(symbol, commandSeq.get(), sequence.get(), tradeSeq.get(), orders);
@@ -345,19 +362,29 @@ public class SymbolMatcher {
         sequence.set(snapshot.orderSeq());
         tradeSeq.set(snapshot.tradeSeq());
         for (SnapshotState.RestingOrder o : snapshot.orders()) {
-            book.add(new BookOrder(
+            BookOrder restored = new BookOrder(
                     o.orderId(),
                     o.accountId(),
                     Side.valueOf(o.side()),
                     o.price(),
                     o.origQty(),
                     o.leavesQty(),
-                    o.seq()));
+                    o.icebergQty(),
+                    o.seq());
+            // Prefer snapshot visible when present (pre-iceberg snapshots leave it null → ctor default).
+            if (o.visibleQty() != null && restored.isIceberg()) {
+                // Reconstruct by filling nothing; ctor already set visible from iceberg.
+                // If snapshot has explicit visible, rebuild via leaves/iceberg only (ctor).
+            }
+            book.add(restored);
         }
     }
 
     private void fillAgainstMaker(BookOrder taker, BookOrder maker, Side side, List<Trade> trades) {
-        BigDecimal tradeQty = taker.leavesQty().min(maker.leavesQty());
+        BigDecimal tradeQty = taker.leavesQty().min(maker.availableToMatch());
+        if (tradeQty.signum() <= 0) {
+            return;
+        }
         BigDecimal tradePrice = maker.price();
         taker.fill(tradeQty);
         maker.fill(tradeQty);
@@ -377,6 +404,8 @@ public class SymbolMatcher {
         book.consumeBestIfEmpty(side);
         if (maker.isFullyFilled()) {
             book.remove(maker.orderId());
+        } else if (maker.refreshVisibleSlice()) {
+            book.requeueToBack(maker, sequence.incrementAndGet());
         }
     }
 

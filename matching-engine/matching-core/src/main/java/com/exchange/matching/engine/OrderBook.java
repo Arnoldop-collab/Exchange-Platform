@@ -125,7 +125,7 @@ public class OrderBook {
         for (Map.Entry<BigDecimal, Deque<BookOrder>> e : side.entrySet()) {
             BigDecimal qty = BigDecimal.ZERO;
             for (BookOrder o : e.getValue()) {
-                qty = qty.add(o.leavesQty());
+                qty = qty.add(o.visibleQty());
             }
             if (qty.signum() > 0) {
                 levels.add(List.of(e.getKey(), qty));
@@ -139,6 +139,24 @@ public class OrderBook {
 
     public BookOrder get(long orderId) {
         return index.get(orderId);
+    }
+
+    /**
+     * Move an iceberg order to the back of its price level after a visible-slice refresh
+     * (loses time priority within the level).
+     */
+    public void requeueToBack(BookOrder order, long newSeq) {
+        if (order == null || !index.containsKey(order.orderId())) {
+            return;
+        }
+        NavigableMap<BigDecimal, Deque<BookOrder>> book = order.side() == Side.BUY ? bids : asks;
+        Deque<BookOrder> queue = book.get(order.price());
+        if (queue == null) {
+            return;
+        }
+        queue.removeIf(o -> o.orderId() == order.orderId());
+        order.setSeq(newSeq);
+        queue.addLast(order);
     }
 
     /** Opposing resting orders in price-time match order (does not mutate). */

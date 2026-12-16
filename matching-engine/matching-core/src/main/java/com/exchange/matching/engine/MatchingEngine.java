@@ -76,6 +76,19 @@ public class MatchingEngine {
             BigDecimal qty,
             TimeInForce tif,
             StpMode orderStpMode) {
+        return placeLimit(symbol, orderId, accountId, side, price, qty, tif, orderStpMode, null);
+    }
+
+    public MatchResult placeLimit(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            Side side,
+            BigDecimal price,
+            BigDecimal qty,
+            TimeInForce tif,
+            StpMode orderStpMode,
+            BigDecimal icebergQty) {
         TimeInForce timeInForce = tif == null ? TimeInForce.GTC : tif;
         String sym = symbol.toUpperCase();
         SymbolMatcher matcher = matcher(sym);
@@ -83,11 +96,11 @@ public class MatchingEngine {
             if (durable) {
                 long nextCmd = matcher.commandSeq() + 1;
                 persistence.append(JournalEntry.place(
-                        sym, nextCmd, orderId, accountId, side.name(), price, qty, timeInForce.name()));
+                        sym, nextCmd, orderId, accountId, side.name(), price, qty, timeInForce.name(), icebergQty));
                 persistence.flush();
             }
-            MatchResult result =
-                    matcher.placeLimit(orderId, accountId, side, price, qty, timeInForce, orderStpMode);
+            MatchResult result = matcher.placeLimit(
+                    orderId, accountId, side, price, qty, timeInForce, orderStpMode, icebergQty);
             maybeSnapshot(matcher);
             return result;
         }
@@ -238,7 +251,9 @@ public class MatchingEngine {
                     Side.valueOf(entry.side()),
                     entry.price(),
                     entry.quantity(),
-                    TimeInForce.parse(entry.timeInForceOrGtc()));
+                    TimeInForce.parse(entry.timeInForceOrGtc()),
+                    null,
+                    entry.icebergQty());
         } else if ("PLACE_MARKET".equals(entry.type())) {
             matcher.placeMarket(
                     entry.orderId(), entry.accountId(), Side.valueOf(entry.side()), entry.quantity());
