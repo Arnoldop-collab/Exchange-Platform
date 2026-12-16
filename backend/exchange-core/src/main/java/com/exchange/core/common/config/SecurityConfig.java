@@ -58,6 +58,7 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/v1/ticker/**",
                                 "/api/v1/ticker/24hr",
+                                "/api/v1/avgPrice",
                                 "/api/v1/depth",
                                 "/api/v1/klines",
                                 "/api/v1/klines/**",

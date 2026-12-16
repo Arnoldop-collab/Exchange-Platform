@@ -63,6 +63,12 @@ export function TradePage() {
     queryFn: () => exchangeApi.bookTicker(SYMBOL),
     refetchInterval: 5000,
   })
+  const avgPriceQ = useQuery({
+    queryKey: ['avgPrice', SYMBOL],
+    queryFn: () => exchangeApi.avgPrice(SYMBOL, 5),
+    refetchInterval: 10000,
+    retry: false,
+  })
   const klineQ = useQuery({
     queryKey: ['klines', SYMBOL, interval],
     queryFn: () => exchangeApi.klines(SYMBOL, interval, 120),
@@ -230,6 +236,10 @@ export function TradePage() {
             <span>
               <span className="label">Ask</span>
               {fmtNum(bookTickerQ.data?.askPrice, 2)}
+            </span>
+            <span>
+              <span className="label">Avg5m</span>
+              {avgPriceQ.data?.price != null ? fmtNum(avgPriceQ.data.price, 2) : '—'}
             </span>
             <span>
               <span className="label">24h%</span>

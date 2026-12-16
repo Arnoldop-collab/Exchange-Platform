@@ -55,7 +55,8 @@
 | M29 | bookTicker 最优买卖价 | 完成验收 | 见 `docs/development/M29-ACCEPTANCE.md` |
 | M30 | K 线周期扩展 | 完成验收 | 见 `docs/development/M30-ACCEPTANCE.md` |
 | M31 | STP EXPIRE_MAKER / EXPIRE_BOTH | 完成验收 | 见 `docs/development/M31-ACCEPTANCE.md` |
-| M32+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
+| M32 | avgPrice / ticker/price | 完成验收 | 见 `docs/development/M32-ACCEPTANCE.md` |
+| M33+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

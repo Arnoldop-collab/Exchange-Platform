@@ -1,17 +1,20 @@
 package com.exchange.core.market;
 
+import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.matching.MatchingClient;
 import com.exchange.core.outbox.InboxService;
 import com.exchange.core.outbox.OutboxEventMessage;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -194,6 +197,76 @@ public class MarketDataService {
         out.put("source", "LOCAL");
         out.put("symbol", symbol.toUpperCase());
         return out;
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/avgPrice}: volume-weighted average over the last {@code mins}
+     * minutes of the LOCAL trade tape (default 5).
+     */
+    public Map<String, Object> avgPrice(String symbol, int mins) {
+        String sym = symbol.toUpperCase();
+        int window = Math.min(Math.max(mins, 1), 60);
+        Instant since = Instant.now().minus(window, ChronoUnit.MINUTES);
+        List<AvgPrice.TradePrint> prints = jdbc.query(
+                """
+                SELECT price, qty, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ? AND traded_at >= ?
+                ORDER BY traded_at ASC, id ASC
+                """,
+                (rs, i) -> new AvgPrice.TradePrint(
+                        rs.getBigDecimal("price"),
+                        rs.getBigDecimal("qty"),
+                        rs.getTimestamp("traded_at").toInstant().toEpochMilli()),
+                sym,
+                Timestamp.from(since));
+        long closeTime = prints.isEmpty()
+                ? Instant.now().toEpochMilli()
+                : prints.getLast().tradedAtMillis();
+        Map<String, Object> body = AvgPrice.fromTrades(window, prints, closeTime);
+        if (body.get("price") == null) {
+            throw new BusinessException(
+                    "NO_TRADES",
+                    "No trades in the last " + window + " minutes for " + sym,
+                    HttpStatus.BAD_REQUEST);
+        }
+        body.put("symbol", sym);
+        body.put("source", "LOCAL");
+        return body;
+    }
+
+    /** Binance Spot {@code GET /api/v3/ticker/price} for one symbol. */
+    public Map<String, Object> symbolPrice(String symbol) {
+        String sym = symbol.toUpperCase();
+        Map<String, Object> ticker = ticker(sym);
+        Object last = ticker.get("lastPrice");
+        if (last == null) {
+            throw new BusinessException("NO_PRICE", "No last price for " + sym, HttpStatus.BAD_REQUEST);
+        }
+        Map<String, Object> out = new HashMap<>();
+        out.put("symbol", sym);
+        out.put("price", last instanceof BigDecimal bd ? bd.stripTrailingZeros().toPlainString() : String.valueOf(last));
+        out.put("source", "LOCAL");
+        return out;
+    }
+
+    /** All symbols with a known last price (Binance array form when symbol omitted). */
+    public List<Map<String, Object>> symbolPrices() {
+        return jdbc.query(
+                """
+                SELECT symbol, last_price
+                FROM market_ticker
+                WHERE last_price IS NOT NULL AND last_price > 0
+                ORDER BY symbol
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("symbol", rs.getString("symbol"));
+                    BigDecimal px = rs.getBigDecimal("last_price");
+                    m.put("price", px.stripTrailingZeros().toPlainString());
+                    m.put("source", "LOCAL");
+                    return m;
+                });
     }
 
     public List<Map<String, Object>> recentTrades(String symbol, int limit) {

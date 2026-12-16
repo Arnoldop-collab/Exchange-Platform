@@ -119,6 +119,18 @@ export const exchangeApi = {
   bookTicker(symbol: string) {
     return apiGet<BookTicker>('/api/v1/ticker/bookTicker', { symbol })
   },
+  avgPrice(symbol: string, mins = 5) {
+    return apiGet<{ mins: number; price: string; closeTime: number; symbol?: string }>(
+      '/api/v1/avgPrice',
+      { symbol, mins },
+    )
+  },
+  tickerPrice(symbol?: string) {
+    if (symbol) {
+      return apiGet<{ symbol: string; price: string }>('/api/v1/ticker/price', { symbol })
+    }
+    return apiGet<Array<{ symbol: string; price: string }>>('/api/v1/ticker/price')
+  },
   depth(symbol: string, limit = 15) {
     return apiGet<Depth>('/api/v1/depth', { symbol, limit })
   },

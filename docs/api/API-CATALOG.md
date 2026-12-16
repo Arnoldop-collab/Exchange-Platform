@@ -56,6 +56,8 @@
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr?symbol=` | 24h Ticker | M6 |
 | GET | `/api/v1/ticker/bookTicker?symbol=` | 最优买卖价 bookTicker | M29 |
+| GET | `/api/v1/ticker/price` | 最新价（可选 symbol） | M32 |
+| GET | `/api/v1/avgPrice?symbol=` | 近 N 分钟成交量加权均价 | M32 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |
 | GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
 | GET | `/api/v1/klines` | K线（1m/3m/5m/15m/30m/1h/2h/4h/1d/1w） | M6/M12/M30 |

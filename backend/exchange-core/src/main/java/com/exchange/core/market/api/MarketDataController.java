@@ -41,6 +41,23 @@ public class MarketDataController {
         return ApiResponse.ok(marketDataService.bookTicker(symbol), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot–style last price (optional symbol; omit for all). */
+    @GetMapping({"/ticker/price", "/ticker/price/"})
+    public ApiResponse<?> tickerPrice(@RequestParam(required = false) String symbol) {
+        if (symbol == null || symbol.isBlank()) {
+            return ApiResponse.ok(marketDataService.symbolPrices(), UUID.randomUUID().toString());
+        }
+        return ApiResponse.ok(marketDataService.symbolPrice(symbol), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style volume-weighted average price (default last 5 minutes). */
+    @GetMapping("/avgPrice")
+    public ApiResponse<Map<String, Object>> avgPrice(
+            @RequestParam String symbol, @RequestParam(defaultValue = "5") int mins) {
+        requireSymbol(symbol);
+        return ApiResponse.ok(marketDataService.avgPrice(symbol, mins), UUID.randomUUID().toString());
+    }
+
     @GetMapping("/ticker/{symbol}")
     public ApiResponse<Map<String, Object>> tickerBySymbol(@PathVariable("symbol") String symbol) {
         return ApiResponse.ok(marketDataService.ticker(symbol), UUID.randomUUID().toString());
