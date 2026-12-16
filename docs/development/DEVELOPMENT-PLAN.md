@@ -76,9 +76,10 @@
 | M61 | Spot icebergQty | 冰山单可见切片 | 见 M61-ACCEPTANCE |
 | M62 | MAX_NUM_ICEBERG + 架构刷新 | 冰山挂单上限；核心链路/技术栈文档 | 见 M62-ACCEPTANCE |
 | M63 | Spot GTD goodTillDate | 限价单到期 EXPIRED | 见 M63-ACCEPTANCE |
-| M64 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M65 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M66 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M64 | Spot PUT order amend | 同 orderId 改价/改量 | 见 M64-ACCEPTANCE |
+| M65 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M66 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M67 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

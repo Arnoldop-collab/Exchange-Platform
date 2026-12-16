@@ -11,6 +11,7 @@ import com.exchange.core.order.domain.NewOrderRespTypes;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
+import com.exchange.core.order.service.OrderService.AmendOrderCommand;
 import com.exchange.core.order.service.OrderService.CancelReplaceCommand;
 import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -78,6 +80,39 @@ public class OrderController {
             @NotBlank @Size(max = 64) String clientOrderId,
             @JsonAlias("selfTradePreventionMode") String selfTradePreventionMode,
             @JsonAlias("newOrderRespType") String newOrderRespType) {}
+
+    public record AmendOrderRequest(
+            @NotBlank String symbol,
+            Long orderId,
+            @JsonAlias("origClientOrderId") String origClientOrderId,
+            BigDecimal price,
+            @DecimalMin("0.00000001") BigDecimal quantity,
+            @JsonAlias("newOrderRespType") String newOrderRespType) {}
+
+    /**
+     * Binance Spot–style order amend: {@code PUT /api/v3/order} — change price and/or quantity
+     * while keeping the same {@code orderId}.
+     */
+    @PutMapping({"/order", "/orders"})
+    public ApiResponse<Map<String, Object>> amend(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody AmendOrderRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OrderView order = orderService.amend(new AmendOrderCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.orderId(),
+                request.origClientOrderId(),
+                request.price(),
+                request.quantity()));
+        String respType = NewOrderRespTypes.resolve(request.newOrderRespType(), order.type());
+        List<TradeView> fills = List.of();
+        if ("FULL".equals(respType)) {
+            fills = tradeQueryService.listForOrder(accountId, order.orderId());
+        }
+        return ApiResponse.ok(
+                NewOrderRespTypes.project(order, respType, fills), UUID.randomUUID().toString());
+    }
 
     @PostMapping({"/orders", "/order"})
     public ApiResponse<Map<String, Object>> place(

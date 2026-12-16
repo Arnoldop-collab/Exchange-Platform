@@ -19,6 +19,7 @@ import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.domain.TrailingStopRules;
+import com.exchange.core.order.domain.AmendRules;
 import com.exchange.core.order.domain.GtdRules;
 import com.exchange.core.order.domain.IcebergRules;
 import com.exchange.core.market.AvgPrice;
@@ -384,6 +385,179 @@ public class OrderService {
             BigDecimal quantity,
             BigDecimal quoteOrderQty,
             String clientOrderId) {}
+
+    public record AmendOrderCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            Long orderId,
+            String origClientOrderId,
+            BigDecimal price,
+            BigDecimal quantity) {}
+
+    /**
+     * Binance Spotâstyle order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
+     * open LIMIT/LIMIT_MAKER while keeping the same {@code orderId}. LOCAL re-places on the book
+     * (time priority may change).
+     */
+    @Transactional
+    public OrderView amend(AmendOrderCommand cmd) {
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OrderView target = query(cmd.accountId(), cmd.symbol(), cmd.orderId(), cmd.origClientOrderId());
+        long orderId = target.orderId();
+        Map<String, Object> row = loadOrderForAmend(orderId);
+        if (row == null) {
+            throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+        }
+        if (!cmd.accountId().equals(row.get("account_id"))) {
+            throw new BusinessException("ORDER_FORBIDDEN", "Order does not belong to account", HttpStatus.FORBIDDEN);
+        }
+
+        String symbol = ((String) row.get("symbol")).toUpperCase();
+        String side = (String) row.get("side");
+        String type = (String) row.get("ord_type");
+        String tif = (String) row.get("tif");
+        String status = (String) row.get("status");
+        BigDecimal currentPrice = (BigDecimal) row.get("price");
+        BigDecimal currentOrig = (BigDecimal) row.get("orig_qty");
+        BigDecimal executed = (BigDecimal) row.get("executed_qty");
+        BigDecimal icebergQty = (BigDecimal) row.get("iceberg_qty");
+        Long listId = (Long) row.get("order_list_id");
+        UUID oldReservation = (UUID) row.get("reservation_id");
+        String stpMode = (String) row.get("self_trade_prevention_mode");
+
+        SymbolRules rules = symbolCatalog.requireTrading(symbol);
+        BigDecimal ref = percentPriceReference(symbol, side, rules);
+        AmendRules.AmendPlan plan = AmendRules.plan(
+                rules,
+                type,
+                tif,
+                status,
+                currentPrice,
+                currentOrig,
+                executed,
+                icebergQty,
+                listId,
+                cmd.price(),
+                cmd.quantity(),
+                ref);
+
+        BigDecimal leaves = plan.leavesQty();
+        BigDecimal newPrice = plan.newPrice();
+        BigDecimal newOrig = plan.newOrigQty();
+
+        // Pull off the book first (idempotent if already absent).
+        matchingClient.cancel(new MatchingClient.CancelRequest(symbol, orderId));
+
+        if (oldReservation != null) {
+            ledgerService.release(oldReservation, "order-amend-release:" + orderId + ":" + oldReservation);
+        }
+
+        int priceScale = rules.priceScale();
+        BigDecimal reserveAmount;
+        String reserveAsset = "BUY".equals(side) ? rules.quoteAsset() : rules.baseAsset();
+        if ("BUY".equals(side)) {
+            BigDecimal notional = newPrice.multiply(leaves).setScale(priceScale, RoundingMode.HALF_UP);
+            BigDecimal feeBuffer = notional
+                    .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                    .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+            reserveAmount = notional.add(feeBuffer);
+        } else {
+            reserveAmount = leaves;
+        }
+        String reserveKey = "order-amend-reserve:" + orderId + ":" + UUID.randomUUID();
+        ReservationResult reservation = ledgerService.reserve(
+                cmd.accountId(),
+                reserveAsset,
+                reserveAmount,
+                "ORDER",
+                String.valueOf(orderId),
+                reserveKey);
+
+        jdbc.update(
+                """
+                UPDATE orders
+                SET price = ?, orig_qty = ?, reservation_id = ?, updated_at = NOW()
+                WHERE id = ?
+                """,
+                newPrice,
+                newOrig,
+                reservation.reservationId(),
+                orderId);
+        appendEvent(
+                orderId,
+                "AMENDED",
+                OrderStatus.valueOf(status),
+                OrderStatus.valueOf(status),
+                "price=" + newPrice.toPlainString() + ",origQty=" + newOrig.toPlainString());
+
+        String matchTif =
+                ("LIMIT_MAKER".equalsIgnoreCase(type) || "GTX".equalsIgnoreCase(tif)) ? "GTX" : tif;
+        MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                symbol,
+                orderId,
+                cmd.accountId(),
+                side,
+                newPrice,
+                leaves,
+                matchTif,
+                "LIMIT",
+                null,
+                stpMode,
+                null));
+
+        applyExpiredMakersFromStp(match);
+        if (match.trades() != null) {
+            for (TradeDto trade : match.trades()) {
+                clearingService.applyTrade(trade);
+            }
+        }
+        if (Boolean.TRUE.equals(match.expired())) {
+            expireRemaining(orderId, reservation.reservationId(), "GTX".equalsIgnoreCase(tif) ? "GTX" : tif);
+        }
+        OrderView view = requireOrder(orderId);
+        boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+            events.publishEvent(new BookChangedEvent(symbol));
+        } else if (!hadTrades) {
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+        }
+        return view;
+    }
+
+    private Map<String, Object> loadOrderForAmend(long orderId) {
+        return jdbc.query(
+                """
+                SELECT id, account_id, symbol, side, ord_type, tif, price, orig_qty, executed_qty,
+                       status, reservation_id, order_list_id, iceberg_qty, self_trade_prevention_mode
+                FROM orders WHERE id = ? FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("id", rs.getLong("id"));
+                    m.put("account_id", rs.getObject("account_id"));
+                    m.put("symbol", rs.getString("symbol"));
+                    m.put("side", rs.getString("side"));
+                    m.put("ord_type", rs.getString("ord_type"));
+                    m.put("tif", rs.getString("tif"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("orig_qty", rs.getBigDecimal("orig_qty"));
+                    m.put("executed_qty", rs.getBigDecimal("executed_qty"));
+                    m.put("status", rs.getString("status"));
+                    m.put("reservation_id", rs.getObject("reservation_id"));
+                    Object rawList = rs.getObject("order_list_id");
+                    m.put("order_list_id", rawList instanceof Number n ? n.longValue() : null);
+                    m.put("iceberg_qty", rs.getBigDecimal("iceberg_qty"));
+                    m.put("self_trade_prevention_mode", rs.getString("self_trade_prevention_mode"));
+                    return m;
+                },
+                orderId);
+    }
 
     /**
      * Binance Spot cancel-replace: cancel an open order then place a new one.

@@ -176,6 +176,7 @@ public class SymbolCatalog {
         s.put("quoteOrderQtyMarketAllowed", true);
         s.put("allowTrailingStop", true);
         s.put("cancelReplaceAllowed", true);
+        s.put("amendAllowed", true);
         s.put("isSpotTradingAllowed", "TRADING".equalsIgnoreCase(r.status()));
         s.put("isMarginTradingAllowed", false);
         s.put("permissions", List.of("SPOT"));

@@ -87,7 +87,8 @@
 | M61 | Spot icebergQty | 完成验收 | 见 `docs/development/M61-ACCEPTANCE.md` |
 | M62 | MAX_NUM_ICEBERG_ORDERS + 架构文档 | 完成验收 | 见 `docs/development/M62-ACCEPTANCE.md` |
 | M63 | Spot GTD goodTillDate | 完成验收 | 见 `docs/development/M63-ACCEPTANCE.md` |
-| M64+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M64 | Spot PUT order amend | 完成验收 | 见 `docs/development/M64-ACCEPTANCE.md` |
+| M65+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -109,7 +110,7 @@
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件单（M18/M26/M58）~~ → **已关闭 STOP/TP LIMIT + MARKET + trailingDelta**；缺 OCO 腿 trailing  
 15. ~~OCO/OTO/OTOCO/OPO/OPOCO（M19/M53/M54/M59/M60）~~ → **已关闭（LOCAL Spot 切片）**；缺 pegged / 多实例事件总线  
-16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
+16. ~~cancelReplace / amend（M20/M64）~~ → **已关闭（LOCAL）**；缺同价减量 keep-priority
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
 19. ~~GTX/LIMIT_MAKER/iceberg/GTD（M23/M61/M62/M63）~~ → **已关闭（LOCAL）**
@@ -141,7 +142,7 @@
 ## 6. 下一步建议
 
 1. 人工评审 Blueprint / ARCH-001（已含核心技术栈与 LOCAL 下单链路）  
-2. **P1** GTD 或 secret KMS  
+2. **P1** secret KMS / 压测基线  
 3. 压测基线（ARCH-019）/ HA 演练（ARCH-017）  
 4. 真实资金相关开发保持关闭  
 

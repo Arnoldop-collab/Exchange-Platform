@@ -60,6 +60,7 @@ class ExchangeInfoCapabilitiesTest {
         assertTrue(filters.stream().anyMatch(f -> "ICEBERG_PARTS".equals(f.get("filterType"))));
         assertTrue(filters.stream().anyMatch(f -> "MAX_NUM_ICEBERG_ORDERS".equals(f.get("filterType"))));
         assertEquals(true, s.get("cancelReplaceAllowed"));
+        assertEquals(true, s.get("amendAllowed"));
         assertEquals(true, s.get("quoteOrderQtyMarketAllowed"));
     }
 
