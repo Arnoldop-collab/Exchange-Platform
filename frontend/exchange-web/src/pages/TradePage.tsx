@@ -139,7 +139,8 @@ export function TradePage() {
   })
 
   const cancelAllMut = useMutation({
-    mutationFn: () => exchangeApi.cancelOpenOrders(SYMBOL),
+    mutationFn: (side?: 'BUY' | 'SELL') =>
+      exchangeApi.cancelOpenOrders(side ? { symbol: SYMBOL, side } : { symbol: SYMBOL }),
     onSuccess: async (rows) => {
       message.success(`Canceled ${rows?.length ?? 0}`)
       await invalidateTrade()
@@ -575,17 +576,35 @@ export function TradePage() {
       <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
         <Col xs={24} lg={12}>
           <section className="panel">
-            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }} wrap>
               <Typography.Text className="panel-title">{t('openOrders')}</Typography.Text>
-              <Button
-                size="small"
-                danger
-                disabled={!openQ.data?.length}
-                loading={cancelAllMut.isPending}
-                onClick={() => cancelAllMut.mutate()}
-              >
-                Cancel all
-              </Button>
+              <Space size={4} wrap>
+                <Button
+                  size="small"
+                  disabled={!openQ.data?.some((o) => o.side === 'BUY')}
+                  loading={cancelAllMut.isPending}
+                  onClick={() => cancelAllMut.mutate('BUY')}
+                >
+                  Cancel buys
+                </Button>
+                <Button
+                  size="small"
+                  disabled={!openQ.data?.some((o) => o.side === 'SELL')}
+                  loading={cancelAllMut.isPending}
+                  onClick={() => cancelAllMut.mutate('SELL')}
+                >
+                  Cancel sells
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  disabled={!openQ.data?.length}
+                  loading={cancelAllMut.isPending}
+                  onClick={() => cancelAllMut.mutate(undefined)}
+                >
+                  Cancel all
+                </Button>
+              </Space>
             </Space>
             <Table
               size="small"

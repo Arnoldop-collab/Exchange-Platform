@@ -10,6 +10,7 @@ import com.exchange.core.matching.MatchingClient.MatchResultDto;
 import com.exchange.core.matching.MatchingClient.TradeDto;
 import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.OcoOrderListView;
+import com.exchange.core.order.domain.OpenOrderSide;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
@@ -808,32 +809,16 @@ public class OrderService {
         return cancelOneInternal(orderId, row, "canceled by user", true);
     }
 
-    /** Binance Spot–style cancel all open orders for an account (optional symbol filter). */
+    /**
+     * Binance Spot–style cancel open orders (optional {@code symbol} and {@code side}).
+     * {@code side} when set must be BUY or SELL.
+     */
     @Transactional
-    public List<OrderView> cancelOpenOrders(UUID userId, UUID accountId, String symbol) {
+    public List<OrderView> cancelOpenOrders(UUID userId, UUID accountId, String symbol, String side) {
         assertAccountOwner(userId, accountId);
         String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
-        List<Long> openIds = sym == null
-                ? jdbc.query(
-                        """
-                        SELECT id FROM orders
-                        WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                        ORDER BY id
-                        FOR UPDATE
-                        """,
-                        (rs, i) -> rs.getLong(1),
-                        accountId)
-                : jdbc.query(
-                        """
-                        SELECT id FROM orders
-                        WHERE account_id = ? AND symbol = ?
-                          AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
-                        ORDER BY id
-                        FOR UPDATE
-                        """,
-                        (rs, i) -> rs.getLong(1),
-                        accountId,
-                        sym);
+        String sd = OpenOrderSide.normalizeOptional(side);
+        List<Long> openIds = queryOpenOrderIds(accountId, sym, sd);
         List<OrderView> canceled = new java.util.ArrayList<>();
         for (Long orderId : openIds) {
             Map<String, Object> row = loadOrderForUpdate(orderId);
@@ -854,6 +839,58 @@ public class OrderService {
             }
         }
         return canceled;
+    }
+
+    private List<Long> queryOpenOrderIds(UUID accountId, String symbol, String side) {
+        if (symbol != null && side != null) {
+            return jdbc.query(
+                    """
+                    SELECT id FROM orders
+                    WHERE account_id = ? AND symbol = ? AND side = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id
+                    FOR UPDATE
+                    """,
+                    (rs, i) -> rs.getLong(1),
+                    accountId,
+                    symbol,
+                    side);
+        }
+        if (symbol != null) {
+            return jdbc.query(
+                    """
+                    SELECT id FROM orders
+                    WHERE account_id = ? AND symbol = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id
+                    FOR UPDATE
+                    """,
+                    (rs, i) -> rs.getLong(1),
+                    accountId,
+                    symbol);
+        }
+        if (side != null) {
+            return jdbc.query(
+                    """
+                    SELECT id FROM orders
+                    WHERE account_id = ? AND side = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id
+                    FOR UPDATE
+                    """,
+                    (rs, i) -> rs.getLong(1),
+                    accountId,
+                    side);
+        }
+        return jdbc.query(
+                """
+                SELECT id FROM orders
+                WHERE account_id = ? AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                ORDER BY id
+                FOR UPDATE
+                """,
+                (rs, i) -> rs.getLong(1),
+                accountId);
     }
 
     /**
@@ -1164,6 +1201,50 @@ public class OrderService {
     }
 
     public List<OrderView> listOpen(UUID accountId) {
+        return listOpen(accountId, null, null);
+    }
+
+    /** Binance Spot–style open orders query (optional symbol / side). */
+    public List<OrderView> listOpen(UUID accountId, String symbol, String side) {
+        String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
+        String sd = OpenOrderSide.normalizeOptional(side);
+        if (sym != null && sd != null) {
+            return jdbc.query(
+                    """
+                    SELECT * FROM orders
+                    WHERE account_id = ? AND symbol = ? AND side = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id DESC
+                    """,
+                    this::mapOrder,
+                    accountId,
+                    sym,
+                    sd);
+        }
+        if (sym != null) {
+            return jdbc.query(
+                    """
+                    SELECT * FROM orders
+                    WHERE account_id = ? AND symbol = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id DESC
+                    """,
+                    this::mapOrder,
+                    accountId,
+                    sym);
+        }
+        if (sd != null) {
+            return jdbc.query(
+                    """
+                    SELECT * FROM orders
+                    WHERE account_id = ? AND side = ?
+                      AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                    ORDER BY id DESC
+                    """,
+                    this::mapOrder,
+                    accountId,
+                    sd);
+        }
         return jdbc.query(
                 """
                 SELECT * FROM orders

@@ -97,11 +97,17 @@ export const exchangeApi = {
   }) {
     return apiPost<CancelReplaceView>('/api/v1/order/cancelReplace', body)
   },
-  openOrders() {
-    return apiGet<OrderView[]>('/api/v1/openOrders')
+  openOrders(params?: { symbol?: string; side?: 'BUY' | 'SELL' }) {
+    const q: Record<string, string | number> = {}
+    if (params?.symbol) q.symbol = params.symbol
+    if (params?.side) q.side = params.side
+    return apiGet<OrderView[]>('/api/v1/openOrders', Object.keys(q).length ? q : undefined)
   },
-  cancelOpenOrders(symbol?: string) {
-    return apiDelete<OrderView[]>('/api/v1/openOrders', symbol ? { symbol } : undefined)
+  cancelOpenOrders(params?: { symbol?: string; side?: 'BUY' | 'SELL' }) {
+    const q: Record<string, string | number> = {}
+    if (params?.symbol) q.symbol = params.symbol
+    if (params?.side) q.side = params.side
+    return apiDelete<OrderView[]>('/api/v1/openOrders', Object.keys(q).length ? q : undefined)
   },
   myTrades(symbol: string, limit = 50) {
     return apiGet<TradeView[]>('/api/v1/myTrades', { symbol, limit })

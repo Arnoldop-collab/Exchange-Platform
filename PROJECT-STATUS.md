@@ -51,7 +51,8 @@
 | M25 | MARKET SELL quoteOrderQty | 完成验收 | 见 `docs/development/M25-ACCEPTANCE.md` |
 | M26 | STOP_LOSS / TAKE_PROFIT 市价条件单 | 完成验收 | 见 `docs/development/M26-ACCEPTANCE.md` |
 | M27 | MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS | 完成验收 | 见 `docs/development/M27-ACCEPTANCE.md` |
-| M28+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
+| M28 | openOrders 按 side 过滤 | 完成验收 | 见 `docs/development/M28-ACCEPTANCE.md` |
+| M29+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -73,7 +74,7 @@
 14. ~~条件单（M18/M26）~~ → **已关闭 STOP/TP LIMIT + MARKET**；缺 trailing 
 15. ~~OCO（M19）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTO/OTOCO / 多实例事件总线  
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
-17. ~~cancel openOrders（M21）~~ → **已关闭（LOCAL）**；缺按 side 过滤  
+17. ~~cancel openOrders（M21/M28）~~ → **已关闭（LOCAL，含 side）**；缺按 type 过滤  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
 19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
 20. ~~PERCENT_PRICE（M24）~~ → **已关闭（LOCAL）**；缺 avgPriceMins 加权窗  
