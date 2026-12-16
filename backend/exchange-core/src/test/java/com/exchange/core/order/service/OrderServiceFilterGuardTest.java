@@ -81,7 +81,7 @@ class OrderServiceFilterGuardTest {
     @BeforeEach
     void setUp() {
         orderService = new OrderService(
-                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher, events);
+                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher, events, new com.exchange.core.common.ratelimit.OrderCountLimitService());
     }
 
     @Test
@@ -169,7 +169,7 @@ class OrderServiceFilterGuardTest {
             if (sql.contains("FROM accounts")) {
                 return 1;
             }
-            // findByClientOrderId — no prior order
+            // findByClientOrderId: no prior order
             return null;
         });
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(), any())).thenReturn(0);

@@ -51,6 +51,10 @@ public class RateLimitService {
     public int weightFor(String method, String path) {
         String m = method == null ? "GET" : method.toUpperCase();
         String p = path == null ? "" : path;
+        // Binance Spot GET /api/v3/rateLimit/order weight = 40
+        if ("GET".equals(m) && (p.equals("/api/v1/rateLimit/order") || p.startsWith("/api/v1/rateLimit/order?"))) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         if (("POST".equals(m) || "DELETE".equals(m))
                 && (p.startsWith("/api/v1/order") || p.startsWith("/api/v1/orders"))) {
             return props.getOrderWeight();

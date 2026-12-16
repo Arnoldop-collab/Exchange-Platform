@@ -1,6 +1,7 @@
 package com.exchange.core.clearing;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.common.ratelimit.OrderCountLimitService;
 import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.market.LastPriceUpdatedEvent;
 import com.exchange.core.matching.MatchingClient.TradeDto;
@@ -32,18 +33,21 @@ public class ClearingService {
     private final OutboxService outboxService;
     private final UserDataPublisher userDataPublisher;
     private final ApplicationEventPublisher events;
+    private final OrderCountLimitService orderCountLimitService;
 
     public ClearingService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             OutboxService outboxService,
             UserDataPublisher userDataPublisher,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            OrderCountLimitService orderCountLimitService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.outboxService = outboxService;
         this.userDataPublisher = userDataPublisher;
         this.events = events;
+        this.orderCountLimitService = orderCountLimitService;
     }
 
     @Transactional
@@ -159,7 +163,8 @@ public class ClearingService {
 
     private void applyFill(long orderId, BigDecimal qty, BigDecimal quoteAmount, String tradeId, BigDecimal price) {
         Map<String, Object> order = requireOrder(orderId);
-        BigDecimal executed = ((BigDecimal) order.get("executed_qty")).add(qty);
+        BigDecimal priorExecuted = (BigDecimal) order.get("executed_qty");
+        BigDecimal executed = priorExecuted.add(qty);
         BigDecimal cumQuote = ((BigDecimal) order.get("cum_quote")).add(quoteAmount);
         BigDecimal orig = (BigDecimal) order.get("orig_qty");
         if (executed.compareTo(orig) > 0) {
@@ -169,6 +174,12 @@ public class ClearingService {
         OrderStatus to = executed.compareTo(orig) == 0 ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
         if (!from.canTransitionTo(to) && from != to) {
             throw new BusinessException("INVALID_STATE", "Cannot transition " + from + " -> " + to, HttpStatus.CONFLICT);
+        }
+        if (priorExecuted.signum() == 0 && executed.signum() > 0) {
+            UUID accountId = (UUID) order.get("account_id");
+            if (accountId != null) {
+                orderCountLimitService.onOrderFirstFill(accountId, orderId);
+            }
         }
         jdbc.update(
                 """

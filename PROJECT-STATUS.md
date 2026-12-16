@@ -75,7 +75,8 @@
 | M49 | JWT refresh/logout | 完成验收 | 见 `docs/development/M49-ACCEPTANCE.md` |
 | M50 | 模拟提现 | 完成验收 | 见 `docs/development/M50-ACCEPTANCE.md` |
 | M51 | newOrderRespType | 完成验收 | 见 `docs/development/M51-ACCEPTANCE.md` |
-| M52+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M52 | GET /rateLimit/order | 完成验收 | 见 `docs/development/M52-ACCEPTANCE.md` |
+| M53+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -90,7 +91,8 @@
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12/M25/M30/M40）~~ → **已关闭 BUY+SELL quoteOrderQty + 扩展 interval（含 1M）**；缺历史回填
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
-10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
+10. ~~API Key IP 白名单 + 限频（M14/M52）~~ → **已关闭（单机 REQUEST_WEIGHT + 未成交 ORDERS）**；缺 CIDR / Redis 共享限频 / KMS  
+ 
 11. ~~TOTP MFA（M15/M42）~~ → **已关闭（LOCAL，含备份码）**；缺 secret KMS / 强制策略 / 硬件密钥  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  

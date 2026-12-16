@@ -4,6 +4,7 @@ import com.exchange.core.clearing.TradeQueryService;
 import com.exchange.core.clearing.TradeView;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.common.ratelimit.OrderCountLimitService;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.NewOrderRespTypes;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -43,16 +45,19 @@ public class OrderController {
     private final SymbolCatalog symbolCatalog;
     private final TradeQueryService tradeQueryService;
     private final JdbcTemplate jdbc;
+    private final OrderCountLimitService orderCountLimitService;
 
     public OrderController(
             OrderService orderService,
             SymbolCatalog symbolCatalog,
             TradeQueryService tradeQueryService,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            OrderCountLimitService orderCountLimitService) {
         this.orderService = orderService;
         this.symbolCatalog = symbolCatalog;
         this.tradeQueryService = tradeQueryService;
         this.jdbc = jdbc;
+        this.orderCountLimitService = orderCountLimitService;
     }
 
     public record PlaceOrderRequest(
@@ -70,7 +75,9 @@ public class OrderController {
 
     @PostMapping({"/orders", "/order"})
     public ApiResponse<Map<String, Object>> place(
-            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOrderRequest request) {
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody PlaceOrderRequest request,
+            HttpServletResponse response) {
         UUID accountId = requireSpotAccount(principal.userId());
         OrderView order = orderService.place(new PlaceOrderCommand(
                 principal.userId(),
@@ -86,6 +93,9 @@ public class OrderController {
                 request.clientOrderId(),
                 null,
                 request.selfTradePreventionMode()));
+        OrderCountLimitService.Counts counts = orderCountLimitService.snapshot(accountId);
+        response.setHeader(OrderCountLimitService.HDR_10S, String.valueOf(counts.count10s()));
+        response.setHeader(OrderCountLimitService.HDR_1D, String.valueOf(counts.count1d()));
         String respType = NewOrderRespTypes.resolve(request.newOrderRespType(), order.type());
         List<TradeView> fills = List.of();
         if ("FULL".equals(respType)) {

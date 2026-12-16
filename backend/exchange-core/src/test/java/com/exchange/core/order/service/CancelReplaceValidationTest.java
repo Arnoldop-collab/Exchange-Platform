@@ -57,7 +57,7 @@ class CancelReplaceValidationTest {
     @BeforeEach
     void setUp() {
         orderService = new OrderService(
-                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher, events);
+                jdbc, ledgerService, matchingClient, clearingService, symbolCatalog, userDataPublisher, events, new com.exchange.core.common.ratelimit.OrderCountLimitService());
     }
 
     @Test

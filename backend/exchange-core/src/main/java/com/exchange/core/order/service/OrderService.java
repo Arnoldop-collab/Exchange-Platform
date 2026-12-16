@@ -2,6 +2,7 @@ package com.exchange.core.order.service;
 
 import com.exchange.core.clearing.ClearingService;
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.common.ratelimit.OrderCountLimitService;
 import com.exchange.core.ledger.LedgerModels.ReservationResult;
 import com.exchange.core.ledger.service.LedgerService;
 import com.exchange.core.market.BookChangedEvent;
@@ -50,6 +51,7 @@ public class OrderService {
     private final SymbolCatalog symbolCatalog;
     private final UserDataPublisher userDataPublisher;
     private final ApplicationEventPublisher events;
+    private final OrderCountLimitService orderCountLimitService;
 
     public OrderService(
             JdbcTemplate jdbc,
@@ -58,7 +60,8 @@ public class OrderService {
             ClearingService clearingService,
             SymbolCatalog symbolCatalog,
             UserDataPublisher userDataPublisher,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            OrderCountLimitService orderCountLimitService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
@@ -66,6 +69,7 @@ public class OrderService {
         this.symbolCatalog = symbolCatalog;
         this.userDataPublisher = userDataPublisher;
         this.events = events;
+        this.orderCountLimitService = orderCountLimitService;
     }
 
     public record PlaceOrderCommand(
@@ -424,6 +428,8 @@ public class OrderService {
             return existing;
         }
 
+        orderCountLimitService.assertCanPlace(cmd.accountId());
+
         PreparedPlace prepared = prepareValidatedOrder(cmd);
         String side = prepared.side();
         String type = prepared.type();
@@ -485,6 +491,8 @@ public class OrderService {
 
         long orderId = keyHolder.getKey().longValue();
         appendEvent(orderId, "CREATED", null, initialStatus, "reservation=" + reservation.reservationId());
+        // Binance unfilled order count: place increments; first fill decrements; cancel does not.
+        orderCountLimitService.onOrderPlaced(cmd.accountId(), orderId);
 
         if (stopOrder) {
             OrderView view = requireOrder(orderId);

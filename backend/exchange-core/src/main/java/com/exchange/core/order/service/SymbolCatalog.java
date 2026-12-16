@@ -1,6 +1,7 @@
 package com.exchange.core.order.service;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.common.ratelimit.OrderCountLimitService;
 import com.exchange.core.order.filter.SymbolRules;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -93,6 +94,36 @@ public class SymbolCatalog {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timezone", "UTC");
         body.put("serverTime", System.currentTimeMillis());
+        body.put(
+                "rateLimits",
+                List.of(
+                        Map.of(
+                                "rateLimitType",
+                                "REQUEST_WEIGHT",
+                                "interval",
+                                "MINUTE",
+                                "intervalNum",
+                                1,
+                                "limit",
+                                1200),
+                        Map.of(
+                                "rateLimitType",
+                                "ORDERS",
+                                "interval",
+                                "SECOND",
+                                "intervalNum",
+                                10,
+                                "limit",
+                                OrderCountLimitService.LIMIT_10S),
+                        Map.of(
+                                "rateLimitType",
+                                "ORDERS",
+                                "interval",
+                                "DAY",
+                                "intervalNum",
+                                1,
+                                "limit",
+                                OrderCountLimitService.LIMIT_1D)));
         body.put("symbols", symbols);
         return body;
     }

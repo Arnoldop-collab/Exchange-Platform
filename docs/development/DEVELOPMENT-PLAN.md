@@ -64,9 +64,10 @@
 | M49 | JWT refresh/logout | 轮换刷新令牌与注销吊销 | 见 M49-ACCEPTANCE |
 | M50 | 模拟提现 | LOCAL 复式出金；主网仍关闭 | 见 M50-ACCEPTANCE |
 | M51 | newOrderRespType | ACK/RESULT/FULL 下单响应 | 见 M51-ACCEPTANCE |
-| M52 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M53 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M54 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M52 | GET /rateLimit/order | 未成交下单计数 + 响应头 | 见 M52-ACCEPTANCE |
+| M53 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M54 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M55 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
