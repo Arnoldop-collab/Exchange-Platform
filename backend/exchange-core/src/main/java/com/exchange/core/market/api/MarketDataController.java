@@ -28,6 +28,34 @@ public class MarketDataController {
     }
 
     /**
+     * Binance Spot–style rolling window ticker ({@code GET /api/v3/ticker}).
+     * Requires {@code symbol} or {@code symbols}; optional {@code windowSize} (default {@code 1d}).
+     */
+    @GetMapping("/ticker")
+    public ApiResponse<?> tickerRolling(
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) String symbols,
+            @RequestParam(required = false, defaultValue = "1d") String windowSize,
+            @RequestParam(required = false, defaultValue = "FULL") String type) {
+        boolean hasSymbol = symbol != null && !symbol.isBlank();
+        boolean hasSymbols = symbols != null && !symbols.isBlank();
+        if (hasSymbol == hasSymbols) {
+            throw new BusinessException(
+                    "INVALID_PARAM",
+                    "exactly one of symbol or symbols is required",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (hasSymbols) {
+            return ApiResponse.ok(
+                    marketDataService.rollingWindowTickers(parseSymbolsJson(symbols), windowSize, type),
+                    UUID.randomUUID().toString());
+        }
+        return ApiResponse.ok(
+                marketDataService.rollingWindowTicker(symbol, windowSize, type),
+                UUID.randomUUID().toString());
+    }
+
+    /**
      * Binance Spot–style 24hr ticker: single object when {@code symbol} is set; array when omitted
      * or when {@code symbols} JSON array is provided (mutually exclusive with {@code symbol}).
      */

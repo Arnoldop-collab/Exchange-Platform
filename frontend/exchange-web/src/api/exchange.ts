@@ -186,6 +186,28 @@ export const exchangeApi = {
   ticker(symbol: string) {
     return apiGet<Ticker>(`/api/v1/ticker/${symbol}`)
   },
+  /** Binance Spot rolling-window ticker (GET /ticker?symbol=&windowSize=). */
+  tickerRolling(
+    symbol: string,
+    opts?: { windowSize?: string; type?: 'FULL' | 'MINI' },
+  ) {
+    return apiGet<Record<string, string | number>>('/api/v1/ticker', {
+      symbol,
+      ...(opts?.windowSize ? { windowSize: opts.windowSize } : {}),
+      ...(opts?.type ? { type: opts.type } : {}),
+    })
+  },
+  tickerRollingSymbols(
+    symbols: string[],
+    opts?: { windowSize?: string; type?: 'FULL' | 'MINI' },
+  ) {
+    const encoded = `[${symbols.map((s) => `"${s}"`).join(',')}]`
+    return apiGet<Array<Record<string, string | number>>>('/api/v1/ticker', {
+      symbols: encoded,
+      ...(opts?.windowSize ? { windowSize: opts.windowSize } : {}),
+      ...(opts?.type ? { type: opts.type } : {}),
+    })
+  },
   /** Single-symbol 24hr ticker. */
   ticker24hr(symbol: string) {
     return apiGet<Ticker>('/api/v1/ticker/24hr', { symbol })

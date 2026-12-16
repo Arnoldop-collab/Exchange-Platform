@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
+                                "/api/v1/ticker",
                                 "/api/v1/ticker/**",
                                 "/api/v1/ticker/24hr",
                                 "/api/v1/avgPrice",

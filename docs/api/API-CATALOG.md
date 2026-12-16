@@ -57,6 +57,7 @@
 | GET | `/api/v1/time` | 服务器时间 `serverTime` | M36 |
 | GET | `/api/v1/markets` | 交易对（含 priceTick/qtyStep） | M3/M8 |
 | GET | `/api/v1/exchangeInfo` | 币安风格 filters（含 PERCENT_PRICE.avgPriceMins） | M8/M24/M27/M38 |
+| GET | `/api/v1/ticker` | 滚动窗行情（必填 symbol/symbols；windowSize/type） | M45 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr` | 24h Ticker（可选 symbol / symbols JSON 数组） | M6/M33 |
 | GET | `/api/v1/ticker/tradingDay` | 交易日行情（必填 symbol 或 symbols；timeZone/type） | M43 |

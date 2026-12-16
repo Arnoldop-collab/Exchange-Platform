@@ -6,6 +6,7 @@ import com.exchange.core.outbox.InboxService;
 import com.exchange.core.outbox.OutboxEventMessage;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -283,7 +284,53 @@ public class MarketDataService {
         return out;
     }
 
+    /**
+     * Binance Spot {@code GET /api/v3/ticker} rolling-window stats for one symbol.
+     */
+    public Map<String, Object> rollingWindowTicker(String symbol, String windowSize, String type) {
+        Duration size;
+        try {
+            size = RollingWindowTicker.parseWindowSize(windowSize);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("INVALID_WINDOW_SIZE", e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+        TradingDayTicker.Window window = RollingWindowTicker.rollingWindow(Instant.now(), size);
+        String sym = symbol.toUpperCase();
+        List<TradingDayTicker.Print> prints = loadTapePrints(sym, window);
+        try {
+            Map<String, Object> body = TradingDayTicker.fromTrades(sym, window, prints, type);
+            body.put("windowSize", RollingWindowTicker.normalizeWindowSizeLabel(windowSize));
+            return body;
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("INVALID_PARAM", e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    public List<Map<String, Object>> rollingWindowTickers(
+            List<String> symbols, String windowSize, String type) {
+        if (symbols == null || symbols.isEmpty()) {
+            return List.of();
+        }
+        if (symbols.size() > 100) {
+            throw new BusinessException(
+                    "TOO_MANY_SYMBOLS", "symbols max 100", HttpStatus.BAD_REQUEST);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String s : symbols) {
+            if (s == null || s.isBlank()) {
+                continue;
+            }
+            out.add(rollingWindowTicker(s.trim(), windowSize, type));
+        }
+        return out;
+    }
+
     private List<TradingDayTicker.Print> loadTradingDayPrints(
+            String symbol, TradingDayTicker.Window window) {
+        return loadTapePrints(symbol, window);
+    }
+
+    private List<TradingDayTicker.Print> loadTapePrints(
             String symbol, TradingDayTicker.Window window) {
         Instant from = Instant.ofEpochMilli(window.openTimeMillis());
         Instant toExclusive = Instant.ofEpochMilli(window.closeTimeMillis() + 1);
