@@ -64,7 +64,8 @@
 | M38 | PERCENT_PRICE avgPriceMins | 完成验收 | 见 `docs/development/M38-ACCEPTANCE.md` |
 | M39 | 下单级 STP 模式 | 完成验收 | 见 `docs/development/M39-ACCEPTANCE.md` |
 | M40 | K线 1M + uiKlines | 完成验收 | 见 `docs/development/M40-ACCEPTANCE.md` |
-| M41+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M41 | GET /account | 完成验收 | 见 `docs/development/M41-ACCEPTANCE.md` |
+| M42+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -53,9 +53,10 @@
 | M38 | PERCENT_PRICE avgPriceMins | VWAP 参考价百分比带 | 见 M38-ACCEPTANCE |
 | M39 | 下单级 STP 模式 | selfTradePreventionMode | 见 M39-ACCEPTANCE |
 | M40 | K线 1M + uiKlines | 月线分桶与别名 | 见 M40-ACCEPTANCE |
-| M41 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M42 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M43 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M41 | GET /account | 账户快照与佣金权限 | 见 M41-ACCEPTANCE |
+| M42 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M43 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M44 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

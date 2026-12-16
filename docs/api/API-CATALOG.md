@@ -41,6 +41,7 @@
 ## Assets / Wallet / Ledger
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
+| GET | `/api/v1/account` | 账户快照（余额/佣金/权限；可选 omitZeroBalances） | M41 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |

@@ -49,6 +49,19 @@ export const exchangeApi = {
   balances() {
     return apiGet<{ balances: BalanceRow[]; accountId: string }>('/api/v1/balances')
   },
+  /** Binance Spot–style account snapshot (balances + commission + permissions). */
+  account(omitZeroBalances = false) {
+    return apiGet<{
+      accountType: string
+      canTrade: boolean
+      canWithdraw: boolean
+      canDeposit: boolean
+      balances: Array<{ asset: string; free: string; locked: string }>
+      commissionRates: { maker: string; taker: string }
+      permissions: string[]
+      updateTime: number
+    }>('/api/v1/account', omitZeroBalances ? { omitZeroBalances: true } : undefined)
+  },
   simulateDeposit(assetCode: string, amount: string, idempotencyKey: string) {
     return apiPost('/api/v1/wallet/deposits/simulate', { assetCode, amount, idempotencyKey })
   },
