@@ -1238,17 +1238,67 @@ public class OrderService {
     }
 
     public List<OrderView> listHistory(UUID accountId, int limit) {
-        int safeLimit = Math.min(Math.max(limit, 1), 200);
-        return jdbc.query(
+        return listHistory(accountId, null, null, null, null, limit);
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/allOrders}: optional symbol / orderId / startTime / endTime.
+     * When {@code orderId} is set, returns orders with {@code id >= orderId} ascending; otherwise
+     * newest first. Time window capped at 24h when both bounds are present.
+     */
+    public List<OrderView> listHistory(
+            UUID accountId,
+            String symbol,
+            Long orderId,
+            Long startTime,
+            Long endTime,
+            int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 1000);
+        String sym = symbol == null || symbol.isBlank() ? null : symbol.trim().toUpperCase();
+        if (startTime != null && endTime != null) {
+            long span = endTime - startTime;
+            if (span < 0) {
+                throw new BusinessException(
+                        "INVALID_TIME", "endTime must be >= startTime", HttpStatus.BAD_REQUEST);
+            }
+            if (span > 24L * 60 * 60 * 1000) {
+                throw new BusinessException(
+                        "INVALID_TIME",
+                        "startTime/endTime window cannot exceed 24h",
+                        HttpStatus.BAD_REQUEST);
+            }
+        }
+        StringBuilder sql = new StringBuilder(
                 """
                 SELECT * FROM orders
                 WHERE account_id = ?
-                ORDER BY id DESC
-                LIMIT ?
-                """,
-                this::mapOrder,
-                accountId,
-                safeLimit);
+                """);
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(accountId);
+        if (sym != null) {
+            sql.append(" AND symbol = ?");
+            args.add(sym);
+        }
+        if (orderId != null) {
+            sql.append(" AND id >= ?");
+            args.add(orderId);
+        }
+        if (startTime != null) {
+            sql.append(" AND created_at >= ?");
+            args.add(java.sql.Timestamp.from(java.time.Instant.ofEpochMilli(startTime)));
+        }
+        if (endTime != null) {
+            sql.append(" AND created_at <= ?");
+            args.add(java.sql.Timestamp.from(java.time.Instant.ofEpochMilli(endTime)));
+        }
+        if (orderId != null) {
+            sql.append(" ORDER BY id ASC");
+        } else {
+            sql.append(" ORDER BY id DESC");
+        }
+        sql.append(" LIMIT ?");
+        args.add(safeLimit);
+        return jdbc.query(sql.toString(), this::mapOrder, args.toArray());
     }
 
     public OrderView get(UUID accountId, long orderId) {

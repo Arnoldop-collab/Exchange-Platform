@@ -60,7 +60,8 @@
 | M34 | aggTrades / historicalTrades | 完成验收 | 见 `docs/development/M34-ACCEPTANCE.md` |
 | M35 | openOrders type 过滤 | 完成验收 | 见 `docs/development/M35-ACCEPTANCE.md` |
 | M36 | ping/time + @aggTrade | 完成验收 | 见 `docs/development/M36-ACCEPTANCE.md` |
-| M37+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M37 | allOrders / myTrades 过滤 | 完成验收 | 见 `docs/development/M37-ACCEPTANCE.md` |
+| M38+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

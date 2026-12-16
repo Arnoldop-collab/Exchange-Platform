@@ -194,18 +194,19 @@ public class OrderController {
                 orderService.listOpen(accountId, symbol, side, type), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot–style allOrders (optional symbol / orderId / startTime / endTime). */
     @GetMapping({"/orders", "/allOrders"})
     public ApiResponse<List<OrderView>> history(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) Long orderId,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
             @RequestParam(defaultValue = "500") int limit) {
         UUID accountId = requireSpotAccount(principal.userId());
-        List<OrderView> orders = orderService.listHistory(accountId, limit);
-        if (symbol != null && !symbol.isBlank()) {
-            String sym = symbol.toUpperCase();
-            orders = orders.stream().filter(o -> sym.equals(o.symbol())).toList();
-        }
-        return ApiResponse.ok(orders, UUID.randomUUID().toString());
+        return ApiResponse.ok(
+                orderService.listHistory(accountId, symbol, orderId, startTime, endTime, limit),
+                UUID.randomUUID().toString());
     }
 
     @GetMapping("/orders/{orderId}")

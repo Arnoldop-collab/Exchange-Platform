@@ -118,8 +118,32 @@ export const exchangeApi = {
     if (params?.type) q.type = params.type
     return apiDelete<OrderView[]>('/api/v1/openOrders', Object.keys(q).length ? q : undefined)
   },
-  myTrades(symbol: string, limit = 50) {
-    return apiGet<TradeView[]>('/api/v1/myTrades', { symbol, limit })
+  myTrades(
+    symbol: string,
+    limit = 50,
+    opts?: { orderId?: number; startTime?: number; endTime?: number; fromId?: number },
+  ) {
+    const q: Record<string, string | number> = { symbol, limit }
+    if (opts?.orderId != null) q.orderId = opts.orderId
+    if (opts?.startTime != null) q.startTime = opts.startTime
+    if (opts?.endTime != null) q.endTime = opts.endTime
+    if (opts?.fromId != null) q.fromId = opts.fromId
+    return apiGet<TradeView[]>('/api/v1/myTrades', q)
+  },
+  allOrders(params?: {
+    symbol?: string
+    orderId?: number
+    startTime?: number
+    endTime?: number
+    limit?: number
+  }) {
+    const q: Record<string, string | number> = {}
+    if (params?.symbol) q.symbol = params.symbol
+    if (params?.orderId != null) q.orderId = params.orderId
+    if (params?.startTime != null) q.startTime = params.startTime
+    if (params?.endTime != null) q.endTime = params.endTime
+    if (params?.limit != null) q.limit = params.limit
+    return apiGet<OrderView[]>('/api/v1/allOrders', Object.keys(q).length ? q : undefined)
   },
   ticker(symbol: string) {
     return apiGet<Ticker>(`/api/v1/ticker/${symbol}`)

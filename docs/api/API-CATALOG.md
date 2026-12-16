@@ -32,9 +32,9 @@
 | DELETE | `/api/v1/orderList/{id}` | 撤销 OCO 列表 | M19 |
 | DELETE | `/api/v1/openOrders` | 撤销挂单（可选 symbol / side / type） | M21/M28/M35 |
 | GET | `/api/v1/openOrders` / `/orders/open` | 当前委托（可选 symbol / side / type） | M3/M28/M35 |
-| GET | `/api/v1/allOrders` / `/orders` | 历史委托 | M3/M5 |
+| GET | `/api/v1/allOrders` / `/orders` | 历史委托（可选 symbol/orderId/startTime/endTime） | M3/M5/M37 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |
-| GET | `/api/v1/myTrades` | 账户成交（对标 Binance myTrades） | M5 |
+| GET | `/api/v1/myTrades` | 账户成交（symbol/orderId/startTime/endTime/fromId） | M5/M37 |
 | GET | `/api/v1/trades` | 同 myTrades 别名 | M5 |
 | GET | `/api/v1/orders/{id}/trades` | 订单成交明细 | M5 |
 
