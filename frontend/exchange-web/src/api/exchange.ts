@@ -35,16 +35,25 @@ export const exchangeApi = {
     return apiGet<UserProfile>('/api/v1/auth/me')
   },
   mfaStatus() {
-    return apiGet<{ enabled: boolean }>('/api/v1/mfa/status')
+    return apiGet<{ enabled: boolean; backupCodesRemaining: number }>('/api/v1/mfa/status')
   },
   mfaSetup() {
     return apiPost<{ secret: string; otpauthUri: string; enabled: boolean }>('/api/v1/mfa/setup')
   },
   mfaEnable(totpCode: string) {
-    return apiPost<{ enabled: boolean }>('/api/v1/mfa/enable', { totpCode })
+    return apiPost<{ enabled: boolean; backupCodes: string[]; hint?: string }>(
+      '/api/v1/mfa/enable',
+      { totpCode },
+    )
   },
   mfaDisable(totpCode: string) {
     return apiPost<{ enabled: boolean }>('/api/v1/mfa/disable', { totpCode })
+  },
+  mfaRegenerateBackupCodes(totpCode: string) {
+    return apiPost<{ backupCodes: string[]; remaining: number }>(
+      '/api/v1/mfa/backup-codes/regenerate',
+      { totpCode },
+    )
   },
   balances() {
     return apiGet<{ balances: BalanceRow[]; accountId: string }>('/api/v1/balances')

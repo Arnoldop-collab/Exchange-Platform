@@ -65,7 +65,8 @@
 | M39 | 下单级 STP 模式 | 完成验收 | 见 `docs/development/M39-ACCEPTANCE.md` |
 | M40 | K线 1M + uiKlines | 完成验收 | 见 `docs/development/M40-ACCEPTANCE.md` |
 | M41 | GET /account | 完成验收 | 见 `docs/development/M41-ACCEPTANCE.md` |
-| M42+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M42 | MFA 备份码 | 完成验收 | 见 `docs/development/M42-ACCEPTANCE.md` |
+| M43+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -81,7 +82,7 @@
 8. ~~quoteOrderQty + 多周期 K 线（M12/M25/M30/M40）~~ → **已关闭 BUY+SELL quoteOrderQty + 扩展 interval（含 1M）**；缺历史回填
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
 10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
-11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
+11. ~~TOTP MFA（M15/M42）~~ → **已关闭（LOCAL，含备份码）**；缺 secret KMS / 强制策略 / 硬件密钥  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件单（M18/M26）~~ → **已关闭 STOP/TP LIMIT + MARKET**；缺 trailing 

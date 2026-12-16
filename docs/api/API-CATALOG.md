@@ -73,7 +73,10 @@
 | PUT | `/api/v1/apiKeys/{id}/ipAllowlist` | API Key IP 白名单 | M14 |
 | — | 头 `X-MBX-USED-WEIGHT-1M` / `429 Retry-After` | REST 请求权重限频 | M14 |
 | GET/POST | `/api/v1/mfa/*` | TOTP setup/enable/disable/status | M15 |
-| POST | `/api/v1/auth/login` | 可选 `totpCode`；开启 MFA 后必填 | M15 |
+| POST | `/api/v1/mfa/backup-codes/regenerate` | 凭 TOTP 重签一次性备份码 | M42 |
+| GET | `/api/v1/mfa/status` | `enabled` + `backupCodesRemaining` | M15/M42 |
+| POST | `/api/v1/mfa/enable` | 成功返回 `backupCodes`（仅此一次明文） | M42 |
+| POST | `/api/v1/auth/login` | 可选 `totpCode`（6 位 TOTP 或备份码）；开启 MFA 后必填 | M15/M42 |
 | POST | `/api/v1/order` | 支持 `STOP_LOSS_LIMIT` / `TAKE_PROFIT_LIMIT` + `stopPrice` | M18 |
 
 ## Admin

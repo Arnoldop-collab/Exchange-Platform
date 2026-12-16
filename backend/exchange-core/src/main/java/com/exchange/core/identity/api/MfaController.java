@@ -40,8 +40,8 @@ public class MfaController {
     @PostMapping("/enable")
     public ApiResponse<Map<String, Object>> enable(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody TotpCodeRequest request) {
-        mfaService.enable(principal.userId(), request.totpCode());
-        return ApiResponse.ok(Map.of("enabled", true), UUID.randomUUID().toString());
+        return ApiResponse.ok(
+                mfaService.enable(principal.userId(), request.totpCode()), UUID.randomUUID().toString());
     }
 
     @PostMapping("/disable")
@@ -49,5 +49,14 @@ public class MfaController {
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody TotpCodeRequest request) {
         mfaService.disable(principal.userId(), request.totpCode());
         return ApiResponse.ok(Map.of("enabled", false), UUID.randomUUID().toString());
+    }
+
+    /** Regenerate one-time backup codes (requires TOTP; previous unused codes are revoked). */
+    @PostMapping("/backup-codes/regenerate")
+    public ApiResponse<Map<String, Object>> regenerateBackupCodes(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody TotpCodeRequest request) {
+        return ApiResponse.ok(
+                mfaService.regenerateBackupCodes(principal.userId(), request.totpCode()),
+                UUID.randomUUID().toString());
     }
 }

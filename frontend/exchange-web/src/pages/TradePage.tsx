@@ -191,6 +191,7 @@ export function TradePage() {
     enabled: loggedIn,
   })
   const [mfaSecret, setMfaSecret] = useState<string | null>(null)
+  const [mfaBackupCodes, setMfaBackupCodes] = useState<string[] | null>(null)
   const mfaSetupMut = useMutation({
     mutationFn: () => exchangeApi.mfaSetup(),
     onSuccess: (d) => {
@@ -201,8 +202,9 @@ export function TradePage() {
   })
   const mfaEnableMut = useMutation({
     mutationFn: (totpCode: string) => exchangeApi.mfaEnable(totpCode),
-    onSuccess: async () => {
+    onSuccess: async (d) => {
       setMfaSecret(null)
+      setMfaBackupCodes(d.backupCodes ?? null)
       message.success(t('mfaEnabledOk'))
       await qc.invalidateQueries({ queryKey: ['mfaStatus'] })
     },
@@ -211,7 +213,17 @@ export function TradePage() {
   const mfaDisableMut = useMutation({
     mutationFn: (totpCode: string) => exchangeApi.mfaDisable(totpCode),
     onSuccess: async () => {
+      setMfaBackupCodes(null)
       message.success(t('mfaDisabledOk'))
+      await qc.invalidateQueries({ queryKey: ['mfaStatus'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const mfaRegenMut = useMutation({
+    mutationFn: (totpCode: string) => exchangeApi.mfaRegenerateBackupCodes(totpCode),
+    onSuccess: async (d) => {
+      setMfaBackupCodes(d.backupCodes ?? null)
+      message.success(t('mfaRegenOk'))
       await qc.invalidateQueries({ queryKey: ['mfaStatus'] })
     },
     onError: (e) => message.error(errorMessage(e)),
@@ -570,17 +582,41 @@ export function TradePage() {
               {t('mfa')}
             </Typography.Text>
             {mfaQ.data?.enabled ? (
-              <Form
-                layout="inline"
-                onFinish={(v) => mfaDisableMut.mutate(String(v.totpCode))}
-              >
-                <Form.Item name="totpCode" rules={[{ required: true, len: 6 }]}>
-                  <Input style={{ width: 120 }} placeholder={t('totpCode')} maxLength={6} />
-                </Form.Item>
-                <Button danger htmlType="submit" loading={mfaDisableMut.isPending}>
-                  {t('mfaDisable')}
-                </Button>
-              </Form>
+              <Space direction="vertical" style={{ width: '100%' }}>
+                <Typography.Text type="secondary">
+                  {t('mfaBackupRemaining')}: {mfaQ.data.backupCodesRemaining ?? 0}
+                </Typography.Text>
+                <Form
+                  layout="inline"
+                  onFinish={(v) => mfaDisableMut.mutate(String(v.totpCode))}
+                >
+                  <Form.Item name="totpCode" rules={[{ required: true, min: 6, max: 16 }]}>
+                    <Input style={{ width: 160 }} placeholder={t('totpCode')} />
+                  </Form.Item>
+                  <Button danger htmlType="submit" loading={mfaDisableMut.isPending}>
+                    {t('mfaDisable')}
+                  </Button>
+                </Form>
+                <Form
+                  layout="inline"
+                  onFinish={(v) => mfaRegenMut.mutate(String(v.totpCode))}
+                >
+                  <Form.Item name="totpCode" rules={[{ required: true, len: 6 }]}>
+                    <Input style={{ width: 120 }} placeholder="TOTP" maxLength={6} />
+                  </Form.Item>
+                  <Button htmlType="submit" loading={mfaRegenMut.isPending}>
+                    {t('mfaRegenBackup')}
+                  </Button>
+                </Form>
+                {mfaBackupCodes ? (
+                  <>
+                    <Typography.Text type="warning">{t('mfaBackupHint')}</Typography.Text>
+                    <Typography.Paragraph copyable style={{ marginBottom: 0, fontFamily: 'monospace' }}>
+                      {mfaBackupCodes.join('\n')}
+                    </Typography.Paragraph>
+                  </>
+                ) : null}
+              </Space>
             ) : (
               <Space direction="vertical" style={{ width: '100%' }}>
                 <Button onClick={() => mfaSetupMut.mutate()} loading={mfaSetupMut.isPending}>
@@ -599,6 +635,14 @@ export function TradePage() {
                         {t('mfaSetup')}
                       </Button>
                     </Form>
+                  </>
+                ) : null}
+                {mfaBackupCodes ? (
+                  <>
+                    <Typography.Text type="warning">{t('mfaBackupHint')}</Typography.Text>
+                    <Typography.Paragraph copyable style={{ marginBottom: 0, fontFamily: 'monospace' }}>
+                      {mfaBackupCodes.join('\n')}
+                    </Typography.Paragraph>
                   </>
                 ) : null}
               </Space>

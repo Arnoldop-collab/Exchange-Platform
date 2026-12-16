@@ -66,8 +66,13 @@ export function AuthPage() {
                     <Input.Password autoComplete="current-password" />
                   </Form.Item>
                   {needTotp ? (
-                    <Form.Item name="totpCode" label={t('totpCode')} rules={[{ required: true, len: 6 }]}>
-                      <Input inputMode="numeric" maxLength={6} autoComplete="one-time-code" />
+                    <Form.Item
+                      name="totpCode"
+                      label={t('totpCode')}
+                      rules={[{ required: true, min: 6, max: 16 }]}
+                      extra={t('mfaRequired')}
+                    >
+                      <Input autoComplete="one-time-code" placeholder="123456 or XXXX-XXXX" />
                     </Form.Item>
                   ) : null}
                   <Button type="primary" htmlType="submit" block loading={loading}>
