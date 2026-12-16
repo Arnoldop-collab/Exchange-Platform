@@ -103,6 +103,21 @@ export const exchangeApi = {
   }) {
     return apiPost<OrderView>('/api/v1/order', body)
   },
+  /** Binance Spot order/test — validate only, no fill / freeze. */
+  testOrder(body: {
+    symbol: string
+    side: string
+    type: string
+    tif?: string
+    price?: string
+    stopPrice?: string
+    quantity?: string
+    quoteOrderQty?: string
+    clientOrderId: string
+    selfTradePreventionMode?: string
+  }) {
+    return apiPost<Record<string, never>>('/api/v1/order/test', body)
+  },
   placeOco(body: {
     symbol: string
     side: string

@@ -69,7 +69,8 @@
 | M43 | ticker/tradingDay | 完成验收 | 见 `docs/development/M43-ACCEPTANCE.md` |
 | M44 | GET /account/commission | 完成验收 | 见 `docs/development/M44-ACCEPTANCE.md` |
 | M45 | GET /ticker 滚动窗 | 完成验收 | 见 `docs/development/M45-ACCEPTANCE.md` |
-| M46+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M46 | POST /order/test | 完成验收 | 见 `docs/development/M46-ACCEPTANCE.md` |
+| M47+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

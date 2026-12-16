@@ -79,6 +79,32 @@ public class OrderController {
         return ApiResponse.ok(order, UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot–style order test: identical validation to place, no funds freeze / matching /
+     * persistence. Success body is an empty object.
+     */
+    @PostMapping({"/order/test", "/orders/test"})
+    public ApiResponse<Map<String, Object>> testPlace(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOrderRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.testPlace(new PlaceOrderCommand(
+                        principal.userId(),
+                        accountId,
+                        request.symbol(),
+                        request.side(),
+                        request.type(),
+                        request.tif(),
+                        request.price(),
+                        request.stopPrice(),
+                        request.quantity(),
+                        request.quoteOrderQty(),
+                        request.clientOrderId(),
+                        null,
+                        request.selfTradePreventionMode())),
+                UUID.randomUUID().toString());
+    }
+
     public record PlaceOcoRequest(
             @NotBlank String symbol,
             @NotBlank String side,

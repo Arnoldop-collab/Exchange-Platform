@@ -209,14 +209,25 @@ public class OrderService {
                 HttpStatus.BAD_REQUEST);
     }
 
-    @Transactional
-    public OrderView place(PlaceOrderCommand cmd) {
-        String clientOrderId = cmd.clientOrderId().trim();
-        OrderView existing = findByClientOrderId(cmd.accountId(), clientOrderId);
-        if (existing != null) {
-            return existing;
-        }
+    record PreparedPlace(
+            String side,
+            String type,
+            String tif,
+            String stpMode,
+            boolean market,
+            boolean stopOrder,
+            BigDecimal price,
+            BigDecimal stopPrice,
+            BigDecimal qty,
+            BigDecimal quoteOrderQty,
+            String reserveAsset,
+            BigDecimal reserveAmount) {}
 
+    /**
+     * Shared pre-trade validation for place and order/test (filters, limits, reserves sizing).
+     * Does not touch ledger or orders table.
+     */
+    PreparedPlace prepareValidatedOrder(PlaceOrderCommand cmd) {
         assertAccountOwner(cmd.userId(), cmd.accountId());
         SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
         String stpMode = SelfTradePreventionMode.normalizeOptional(cmd.selfTradePreventionMode());
@@ -268,9 +279,7 @@ public class OrderService {
         BigDecimal stopPrice = null;
         BigDecimal qty;
         BigDecimal reserveAmount;
-        String baseAsset = rules.baseAsset();
-        String quoteAsset = rules.quoteAsset();
-        String reserveAsset = "BUY".equals(side) ? quoteAsset : baseAsset;
+        String reserveAsset = "BUY".equals(side) ? rules.quoteAsset() : rules.baseAsset();
         int priceScale = rules.priceScale();
 
         boolean marketByQuote =
@@ -381,6 +390,53 @@ public class OrderService {
                 reserveAmount = qty;
             }
         }
+        return new PreparedPlace(
+                side,
+                type,
+                tif,
+                stpMode,
+                market,
+                stopOrder,
+                price,
+                stopPrice,
+                qty,
+                quoteOrderQty,
+                reserveAsset,
+                reserveAmount);
+    }
+
+    /**
+     * Binance Spot {@code POST /api/v3/order/test}: run the same pre-trade validation as place,
+     * without ledger reserve, persistence, or matching.
+     *
+     * @return empty object on success (Binance-compatible)
+     */
+    public Map<String, Object> testPlace(PlaceOrderCommand cmd) {
+        prepareValidatedOrder(cmd);
+        return Map.of();
+    }
+
+    @Transactional
+    public OrderView place(PlaceOrderCommand cmd) {
+        String clientOrderId = cmd.clientOrderId().trim();
+        OrderView existing = findByClientOrderId(cmd.accountId(), clientOrderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        PreparedPlace prepared = prepareValidatedOrder(cmd);
+        String side = prepared.side();
+        String type = prepared.type();
+        String tif = prepared.tif();
+        String stpMode = prepared.stpMode();
+        boolean market = prepared.market();
+        boolean stopOrder = prepared.stopOrder();
+        BigDecimal price = prepared.price();
+        BigDecimal stopPrice = prepared.stopPrice();
+        BigDecimal qty = prepared.qty();
+        BigDecimal quoteOrderQty = prepared.quoteOrderQty();
+        String reserveAsset = prepared.reserveAsset();
+        BigDecimal reserveAmount = prepared.reserveAmount();
 
         String reserveKey = "order-reserve:" + cmd.accountId() + ":" + clientOrderId;
         ReservationResult reservation = ledgerService.reserve(
