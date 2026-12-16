@@ -30,4 +30,13 @@ public class AccountController {
                 accountInfoService.account(principal.userId(), omitZeroBalances),
                 UUID.randomUUID().toString());
     }
+
+    /** Binance Spot–style per-symbol commission rates (USER_DATA). */
+    @GetMapping("/account/commission")
+    public ApiResponse<Map<String, Object>> commission(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestParam String symbol) {
+        return ApiResponse.ok(
+                accountInfoService.commission(principal.userId(), symbol),
+                UUID.randomUUID().toString());
+    }
 }

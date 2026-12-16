@@ -71,6 +71,21 @@ export const exchangeApi = {
       updateTime: number
     }>('/api/v1/account', omitZeroBalances ? { omitZeroBalances: true } : undefined)
   },
+  /** Binance Spot–style per-symbol commission rates. */
+  accountCommission(symbol: string) {
+    return apiGet<{
+      symbol: string
+      standardCommission: { maker: string; taker: string; buyer: string; seller: string }
+      specialCommission: { maker: string; taker: string; buyer: string; seller: string }
+      taxCommission: { maker: string; taker: string; buyer: string; seller: string }
+      discount: {
+        enabledForAccount: boolean
+        enabledForSymbol: boolean
+        discountAsset: string | null
+        discount: string
+      }
+    }>('/api/v1/account/commission', { symbol })
+  },
   simulateDeposit(assetCode: string, amount: string, idempotencyKey: string) {
     return apiPost('/api/v1/wallet/deposits/simulate', { assetCode, amount, idempotencyKey })
   },

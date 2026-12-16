@@ -67,7 +67,8 @@
 | M41 | GET /account | 完成验收 | 见 `docs/development/M41-ACCEPTANCE.md` |
 | M42 | MFA 备份码 | 完成验收 | 见 `docs/development/M42-ACCEPTANCE.md` |
 | M43 | ticker/tradingDay | 完成验收 | 见 `docs/development/M43-ACCEPTANCE.md` |
-| M44+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M44 | GET /account/commission | 完成验收 | 见 `docs/development/M44-ACCEPTANCE.md` |
+| M45+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

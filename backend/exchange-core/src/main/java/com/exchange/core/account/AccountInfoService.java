@@ -115,6 +115,75 @@ public class AccountInfoService {
         return body;
     }
 
+    /**
+     * Binance Spot {@code GET /api/v3/account/commission}: per-symbol commission rates.
+     * LOCAL: standard rates from {@code symbols.*_fee_bps}; special/tax/BNB discount unused.
+     */
+    public Map<String, Object> commission(UUID userId, String symbol) {
+        if (symbol == null || symbol.isBlank()) {
+            throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
+        }
+        String sym = symbol.trim().toUpperCase();
+        // Ensure caller has a spot account (USER_DATA semantics).
+        Boolean hasAcct = jdbc.query(
+                """
+                SELECT 1 FROM accounts
+                WHERE user_id = ? AND account_type = 'SPOT' AND mode = 'LOCAL' AND status = 'ACTIVE'
+                LIMIT 1
+                """,
+                rs -> rs.next() ? Boolean.TRUE : Boolean.FALSE,
+                userId);
+        if (!Boolean.TRUE.equals(hasAcct)) {
+            throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
+        }
+        Map<String, Object> fees = jdbc.query(
+                """
+                SELECT maker_fee_bps, taker_fee_bps
+                FROM symbols
+                WHERE symbol = ?
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return Map.of(
+                            "maker", rs.getInt("maker_fee_bps"),
+                            "taker", rs.getInt("taker_fee_bps"));
+                },
+                sym);
+        if (fees == null) {
+            throw new BusinessException("SYMBOL_NOT_FOUND", "Unknown symbol: " + sym, HttpStatus.BAD_REQUEST);
+        }
+        int makerBps = ((Number) fees.get("maker")).intValue();
+        int takerBps = ((Number) fees.get("taker")).intValue();
+        return commissionBody(sym, makerBps, takerBps);
+    }
+
+    static Map<String, Object> commissionBody(String symbol, int makerBps, int takerBps) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("symbol", symbol);
+        body.put("standardCommission", rateQuad(makerBps, takerBps, 0, 0));
+        body.put("specialCommission", rateQuad(0, 0, 0, 0));
+        body.put("taxCommission", rateQuad(0, 0, 0, 0));
+        Map<String, Object> discount = new LinkedHashMap<>();
+        discount.put("enabledForAccount", false);
+        discount.put("enabledForSymbol", false);
+        discount.put("discountAsset", null);
+        discount.put("discount", "0");
+        body.put("discount", discount);
+        body.put("source", "LOCAL");
+        return body;
+    }
+
+    static Map<String, Object> rateQuad(int makerBps, int takerBps, int buyerBps, int sellerBps) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("maker", rateFromBps(makerBps));
+        m.put("taker", rateFromBps(takerBps));
+        m.put("buyer", rateFromBps(buyerBps));
+        m.put("seller", rateFromBps(sellerBps));
+        return m;
+    }
+
     static String rateFromBps(int bps) {
         return BigDecimal.valueOf(bps)
                 .divide(BigDecimal.valueOf(10_000), 8, RoundingMode.HALF_UP)

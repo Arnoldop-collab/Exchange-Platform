@@ -56,9 +56,10 @@
 | M41 | GET /account | 账户快照与佣金权限 | 见 M41-ACCEPTANCE |
 | M42 | MFA 备份码 | TOTP 一次性恢复码 | 见 M42-ACCEPTANCE |
 | M43 | ticker/tradingDay | 时区交易日行情统计 | 见 M43-ACCEPTANCE |
-| M44 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M45 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M46 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M44 | GET /account/commission | 按交易对佣金费率 | 见 M44-ACCEPTANCE |
+| M45 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M46 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M47 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
