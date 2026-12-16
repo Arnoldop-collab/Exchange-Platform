@@ -80,12 +80,31 @@ public class SymbolCatalog {
         return out;
     }
 
-    /** Binance Spot–style exchangeInfo payload (LOCAL filters subset). */
+    /** Binance Spot–style exchangeInfo payload (LOCAL filters + capability flags). */
     public Map<String, Object> exchangeInfo(String symbolFilter) {
+        return exchangeInfo(symbolFilter, null);
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/exchangeInfo}: optional {@code symbol} or {@code symbols}
+     * (JSON array string). Both together are rejected.
+     */
+    public Map<String, Object> exchangeInfo(String symbolFilter, String symbolsJson) {
+        boolean hasSymbol = symbolFilter != null && !symbolFilter.isBlank();
+        boolean hasSymbols = symbolsJson != null && !symbolsJson.isBlank();
+        if (hasSymbol && hasSymbols) {
+            throw new BusinessException(
+                    "INVALID_PARAMS",
+                    "symbol and symbols cannot both be provided",
+                    HttpStatus.BAD_REQUEST);
+        }
         List<SymbolRules> rules = listAll();
-        if (symbolFilter != null && !symbolFilter.isBlank()) {
-            String sym = symbolFilter.toUpperCase();
+        if (hasSymbol) {
+            String sym = symbolFilter.trim().toUpperCase();
             rules = rules.stream().filter(r -> sym.equals(r.symbol())).toList();
+        } else if (hasSymbols) {
+            java.util.Set<String> wanted = parseSymbolsJson(symbolsJson);
+            rules = rules.stream().filter(r -> wanted.contains(r.symbol())).toList();
         }
         List<Map<String, Object>> symbols = new ArrayList<>();
         for (SymbolRules r : rules) {
@@ -124,11 +143,13 @@ public class SymbolCatalog {
                                 1,
                                 "limit",
                                 OrderCountLimitService.LIMIT_1D)));
+        body.put("exchangeFilters", List.of());
         body.put("symbols", symbols);
         return body;
     }
 
-    private static Map<String, Object> toExchangeSymbol(SymbolRules r) {
+    /** Package-visible for unit tests. */
+    static Map<String, Object> toExchangeSymbol(SymbolRules r) {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("symbol", r.symbol());
         s.put("status", r.status());
@@ -137,6 +158,31 @@ public class SymbolCatalog {
         s.put("baseAssetPrecision", r.qtyScale());
         s.put("quoteAssetPrecision", r.priceScale());
         s.put("quotePrecision", r.priceScale());
+        s.put(
+                "orderTypes",
+                List.of(
+                        "LIMIT",
+                        "LIMIT_MAKER",
+                        "MARKET",
+                        "STOP_LOSS",
+                        "STOP_LOSS_LIMIT",
+                        "TAKE_PROFIT",
+                        "TAKE_PROFIT_LIMIT"));
+        s.put("icebergAllowed", false);
+        s.put("ocoAllowed", true);
+        s.put("otoAllowed", true);
+        s.put("otocoAllowed", true);
+        s.put("opoAllowed", false);
+        s.put("quoteOrderQtyMarketAllowed", true);
+        s.put("allowTrailingStop", false);
+        s.put("cancelReplaceAllowed", true);
+        s.put("isSpotTradingAllowed", "TRADING".equalsIgnoreCase(r.status()));
+        s.put("isMarginTradingAllowed", false);
+        s.put("permissions", List.of("SPOT"));
+        s.put("defaultSelfTradePreventionMode", "EXPIRE_TAKER");
+        s.put(
+                "allowedSelfTradePreventionModes",
+                List.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH"));
         s.put("filters", List.of(
                 priceFilter(r),
                 percentPriceFilter(r),
@@ -145,6 +191,36 @@ public class SymbolCatalog {
                 maxNumOrdersFilter(r),
                 maxNumAlgoOrdersFilter(r)));
         return s;
+    }
+
+    /** Parse Binance-style {@code symbols=["BTCUSDT","ETHUSDT"]} query value. */
+    static java.util.Set<String> parseSymbolsJson(String raw) {
+        String t = raw.trim();
+        if (!t.startsWith("[") || !t.endsWith("]")) {
+            throw new BusinessException(
+                    "INVALID_SYMBOLS",
+                    "symbols must be a JSON array string, e.g. [\"BTCUSDT\",\"ETHUSDT\"]",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String inner = t.substring(1, t.length() - 1).trim();
+        if (inner.isEmpty()) {
+            throw new BusinessException("INVALID_SYMBOLS", "symbols array is empty", HttpStatus.BAD_REQUEST);
+        }
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (String part : inner.split(",")) {
+            String p = part.trim();
+            if (p.startsWith("\"") && p.endsWith("\"") && p.length() >= 2) {
+                p = p.substring(1, p.length() - 1);
+            }
+            if (p.isBlank()) {
+                continue;
+            }
+            out.add(p.toUpperCase());
+        }
+        if (out.isEmpty()) {
+            throw new BusinessException("INVALID_SYMBOLS", "symbols array is empty", HttpStatus.BAD_REQUEST);
+        }
+        return out;
     }
 
     private static Map<String, Object> priceFilter(SymbolRules r) {

@@ -453,10 +453,15 @@ public class OrderController {
         return ApiResponse.ok(symbolCatalog.markets(), UUID.randomUUID().toString());
     }
 
-    /** Binance Spot–style exchangeInfo with PRICE_FILTER / PERCENT_PRICE / LOT_SIZE / MIN_NOTIONAL. */
+    /**
+     * Binance Spot–style exchangeInfo: filters + Spot capability flags; optional {@code symbol} or
+     * {@code symbols}.
+     */
     @GetMapping("/exchangeInfo")
-    public ApiResponse<Map<String, Object>> exchangeInfo(@RequestParam(required = false) String symbol) {
-        return ApiResponse.ok(symbolCatalog.exchangeInfo(symbol), UUID.randomUUID().toString());
+    public ApiResponse<Map<String, Object>> exchangeInfo(
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) String symbols) {
+        return ApiResponse.ok(symbolCatalog.exchangeInfo(symbol, symbols), UUID.randomUUID().toString());
     }
 
     private UUID requireSpotAccount(UUID userId) {

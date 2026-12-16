@@ -79,7 +79,8 @@
 | M53 | POST /orderList/oto（OTO） | 完成验收 | 见 `docs/development/M53-ACCEPTANCE.md` |
 | M54 | POST /orderList/otoco（OTOCO） | 完成验收 | 见 `docs/development/M54-ACCEPTANCE.md` |
 | M55 | openOrderList / allOrderList | 完成验收 | 见 `docs/development/M55-ACCEPTANCE.md` |
-| M56+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M56 | exchangeInfo Spot 能力标志 | 完成验收 | 见 `docs/development/M56-ACCEPTANCE.md` |
+| M57+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
