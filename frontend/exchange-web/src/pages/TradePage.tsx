@@ -184,6 +184,15 @@ export function TradePage() {
     },
     onError: (e) => message.error(errorMessage(e)),
   })
+  const withdrawMut = useMutation({
+    mutationFn: (v: { assetCode: string; amount: string }) =>
+      exchangeApi.simulateWithdraw(v.assetCode, v.amount, clientOrderId('wd')),
+    onSuccess: async () => {
+      message.success(t('withdrawOk'))
+      await qc.invalidateQueries({ queryKey: ['balances'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
 
   const mfaQ = useQuery({
     queryKey: ['mfaStatus'],
@@ -576,6 +585,28 @@ export function TradePage() {
               </Form.Item>
               <Button htmlType="submit" loading={depositMut.isPending}>
                 {t('simulateDeposit')}
+              </Button>
+            </Form>
+            <Form
+              layout="inline"
+              style={{ marginTop: 8 }}
+              initialValues={{ assetCode: 'USDT', amount: '100' }}
+              onFinish={(v) => withdrawMut.mutate({ assetCode: v.assetCode, amount: String(v.amount) })}
+            >
+              <Form.Item name="assetCode" rules={[{ required: true }]}>
+                <Select
+                  style={{ width: 100 }}
+                  options={[
+                    { value: 'USDT', label: 'USDT' },
+                    { value: 'BTC', label: 'BTC' },
+                  ]}
+                />
+              </Form.Item>
+              <Form.Item name="amount" rules={[{ required: true }]}>
+                <Input style={{ width: 120 }} />
+              </Form.Item>
+              <Button htmlType="submit" loading={withdrawMut.isPending}>
+                {t('simulateWithdraw')}
               </Button>
             </Form>
             <Typography.Text className="panel-title" style={{ display: 'block', marginTop: 16 }}>

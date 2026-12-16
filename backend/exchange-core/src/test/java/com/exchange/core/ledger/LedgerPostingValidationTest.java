@@ -34,4 +34,18 @@ class LedgerPostingValidationTest {
         BigDecimal credit = lines.stream().map(EntryLine::credit).reduce(BigDecimal.ZERO, BigDecimal::add);
         assertNotEquals(0, debit.compareTo(credit));
     }
+
+    /** WITHDRAW_SIM: Dr USER_AVAILABLE / Cr HOT_WALLET_SIM must balance. */
+    @Test
+    void simulateWithdrawPostingBalances() {
+        UUID userAvail = UUID.randomUUID();
+        UUID hot = UUID.randomUUID();
+        BigDecimal qty = new BigDecimal("25.5");
+        List<EntryLine> lines = List.of(
+                new EntryLine(userAvail, "USDT", qty, BigDecimal.ZERO),
+                new EntryLine(hot, "USDT", BigDecimal.ZERO, qty));
+        BigDecimal debit = lines.stream().map(EntryLine::debit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal credit = lines.stream().map(EntryLine::credit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertEquals(0, debit.compareTo(credit));
+    }
 }

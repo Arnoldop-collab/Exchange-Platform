@@ -98,6 +98,10 @@ export const exchangeApi = {
   simulateDeposit(assetCode: string, amount: string, idempotencyKey: string) {
     return apiPost('/api/v1/wallet/deposits/simulate', { assetCode, amount, idempotencyKey })
   },
+  /** LOCAL simulate withdraw (no mainnet). */
+  simulateWithdraw(assetCode: string, amount: string, idempotencyKey: string) {
+    return apiPost('/api/v1/wallet/withdrawals/simulate', { assetCode, amount, idempotencyKey })
+  },
   placeOrder(body: {
     symbol: string
     side: string

@@ -66,6 +66,46 @@ public class LedgerService {
         return tx;
     }
 
+    /**
+     * LOCAL simulate withdraw (mainnet signing remains disabled). Reverse of simulate deposit:
+     * Dr USER_AVAILABLE / Cr HOT_WALLET_SIM. Idempotent; rejects insufficient available.
+     */
+    @Transactional
+    public LedgerTxResult simulateWithdraw(
+            UUID accountId, String assetCode, BigDecimal amount, String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        int scale = assetScale(assetCode);
+        BigDecimal qty = positive(amount, scale);
+
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        BigDecimal available = currentAvailable(accountId, assetCode);
+        if (available.compareTo(qty) < 0) {
+            throw new BusinessException(
+                    "INSUFFICIENT_BALANCE", "Insufficient available balance", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID userAvailable = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", assetCode);
+        UUID hotWallet = systemLedgerAccount("HOT_WALLET_SIM", assetCode);
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "WITHDRAW_SIM",
+                accountId + ":" + assetCode,
+                idempotencyKey,
+                "simulate withdraw",
+                List.of(
+                        new EntryLine(userAvailable, assetCode, qty, BigDecimal.ZERO),
+                        new EntryLine(hotWallet, assetCode, BigDecimal.ZERO, qty))));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(accountId, assetCode, qty.negate(), BigDecimal.ZERO);
+        }
+        return tx;
+    }
+
     @Transactional
     public ReservationResult reserve(
             UUID accountId, String assetCode, BigDecimal amount, String bizType, String bizId, String idempotencyKey) {

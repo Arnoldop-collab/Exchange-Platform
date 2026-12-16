@@ -62,9 +62,10 @@
 | M47 | GET /order + bookTicker 批量 | 查询委托；全市场/多标最优价 | 见 M47-ACCEPTANCE |
 | M48 | DELETE /order 查询撤单 | symbol + orderId/origClientOrderId | 见 M48-ACCEPTANCE |
 | M49 | JWT refresh/logout | 轮换刷新令牌与注销吊销 | 见 M49-ACCEPTANCE |
-| M50 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M51 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M52 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M50 | 模拟提现 | LOCAL 复式出金；主网仍关闭 | 见 M50-ACCEPTANCE |
+| M51 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M52 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M53 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

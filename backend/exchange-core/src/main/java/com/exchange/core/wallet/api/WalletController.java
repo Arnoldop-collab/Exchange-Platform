@@ -54,6 +54,30 @@ public class WalletController {
                 UUID.randomUUID().toString());
     }
 
+    public record SimulateWithdrawRequest(
+            @NotBlank String assetCode,
+            @NotNull @DecimalMin(value = "0.00000001") BigDecimal amount,
+            @NotBlank String idempotencyKey) {}
+
+    /** LOCAL simulate withdraw only (no mainnet signing / custody transfer). */
+    @PostMapping("/withdrawals/simulate")
+    public ApiResponse<Map<String, Object>> simulateWithdraw(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateWithdrawRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        LedgerTxResult tx = ledgerService.simulateWithdraw(
+                accountId, request.assetCode().toUpperCase(), request.amount(), request.idempotencyKey());
+        return ApiResponse.ok(
+                Map.of(
+                        "txId", tx.txId(),
+                        "reused", tx.reused(),
+                        "idempotencyKey", tx.idempotencyKey(),
+                        "accountId", accountId,
+                        "assetCode", request.assetCode().toUpperCase(),
+                        "amount", request.amount(),
+                        "mode", "LOCAL_SIM"),
+                UUID.randomUUID().toString());
+    }
+
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(
                 "SELECT id FROM accounts WHERE user_id=? AND account_type='SPOT' AND mode='LOCAL' AND status='ACTIVE'",

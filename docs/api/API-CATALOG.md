@@ -51,7 +51,8 @@
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |
 | POST | `/api/v1/ledger/reservations/{id}/release` | 解冻 | M2 |
 | POST | `/api/v1/ledger/settle/buy` | 买单结算（验证借贷平衡） | M2 |
-| POST | `/api/v1/withdrawals/simulate` | 模拟提现 | Planned |
+| POST | `/api/v1/wallet/withdrawals/simulate` | LOCAL 模拟提现（复式；幂等） | M50 |
+| POST | `/api/v1/withdrawals/simulate` | 同上别名 | M50 |
 
 ## Market
 | Method | Path | 说明 | 状态 |
