@@ -113,11 +113,29 @@ public class MarketDataController {
     /**
      * Binance Spot–style best bid/ask.
      * Declared before {@code /ticker/{symbol}} so {@code bookTicker} is not captured as a symbol.
+     * Omit both {@code symbol}/{@code symbols} for all TRADING books; they are mutually exclusive.
      */
     @GetMapping({"/ticker/bookTicker", "/bookTicker"})
-    public ApiResponse<Map<String, Object>> bookTicker(@RequestParam String symbol) {
-        requireSymbol(symbol);
-        return ApiResponse.ok(marketDataService.bookTicker(symbol), UUID.randomUUID().toString());
+    public ApiResponse<?> bookTicker(
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) String symbols) {
+        boolean hasSymbol = symbol != null && !symbol.isBlank();
+        boolean hasSymbols = symbols != null && !symbols.isBlank();
+        if (hasSymbol && hasSymbols) {
+            throw new BusinessException(
+                    "INVALID_PARAM",
+                    "symbol and symbols cannot be used together",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (hasSymbols) {
+            return ApiResponse.ok(
+                    marketDataService.bookTickers(parseSymbolsJson(symbols)),
+                    UUID.randomUUID().toString());
+        }
+        if (hasSymbol) {
+            return ApiResponse.ok(marketDataService.bookTicker(symbol), UUID.randomUUID().toString());
+        }
+        return ApiResponse.ok(marketDataService.bookTickersAll(), UUID.randomUUID().toString());
     }
 
     /** Binance Spot–style last price (optional symbol; omit for all). */

@@ -71,6 +71,33 @@ public class MarketDataService {
         return BookTicker.fromBook(symbol, book);
     }
 
+    /** Batch bookTicker for explicit symbols (unknown / empty books still returned). */
+    public List<Map<String, Object>> bookTickers(List<String> symbols) {
+        if (symbols == null || symbols.isEmpty()) {
+            return List.of();
+        }
+        if (symbols.size() > 100) {
+            throw new BusinessException(
+                    "TOO_MANY_SYMBOLS", "symbols max 100", HttpStatus.BAD_REQUEST);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String s : symbols) {
+            if (s == null || s.isBlank()) {
+                continue;
+            }
+            out.add(bookTicker(s.trim()));
+        }
+        return out;
+    }
+
+    /** All TRADING symbols' bookTicker (Binance omit-symbol form). */
+    public List<Map<String, Object>> bookTickersAll() {
+        List<String> symbols = jdbc.query(
+                "SELECT symbol FROM symbols WHERE status = 'TRADING' ORDER BY symbol",
+                (rs, i) -> rs.getString(1));
+        return bookTickers(symbols);
+    }
+
     private void publishBookTicker(String symbol, Map<String, Object> depthSnap) {
         Map<String, Object> rest = BookTicker.fromBook(symbol, depthSnap);
         wsHub.broadcast("bookTicker@" + symbol, BookTicker.toWsEvent(rest));

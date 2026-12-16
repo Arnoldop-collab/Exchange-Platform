@@ -35,6 +35,7 @@
 | GET | `/api/v1/openOrders` / `/orders/open` | 当前委托（可选 symbol / side / type） | M3/M28/M35 |
 | GET | `/api/v1/allOrders` / `/orders` | 历史委托（可选 symbol/orderId/startTime/endTime） | M3/M5/M37 |
 | GET | `/api/v1/orders/{id}` | 订单详情 | M3 |
+| GET | `/api/v1/order` | 查询委托（symbol + orderId / origClientOrderId） | M47 |
 | GET | `/api/v1/myTrades` | 账户成交（symbol/orderId/startTime/endTime/fromId） | M5/M37 |
 | GET | `/api/v1/trades` | 同 myTrades 别名 | M5 |
 | GET | `/api/v1/orders/{id}/trades` | 订单成交明细 | M5 |
@@ -62,7 +63,7 @@
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr` | 24h Ticker（可选 symbol / symbols JSON 数组） | M6/M33 |
 | GET | `/api/v1/ticker/tradingDay` | 交易日行情（必填 symbol 或 symbols；timeZone/type） | M43 |
-| GET | `/api/v1/ticker/bookTicker?symbol=` | 最优买卖价 bookTicker | M29 |
+| GET | `/api/v1/ticker/bookTicker` | 最优买卖价（可选 symbol / symbols；省略=全市场） | M29/M47 |
 | GET | `/api/v1/ticker/price` | 最新价（可选 symbol） | M32 |
 | GET | `/api/v1/avgPrice?symbol=` | 近 N 分钟成交量加权均价 | M32 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |

@@ -244,6 +244,22 @@ public class OrderController {
         return ApiResponse.ok(orderService.get(accountId, orderId), UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot–style query order: {@code symbol} + {@code orderId} and/or
+     * {@code origClientOrderId}.
+     */
+    @GetMapping("/order")
+    public ApiResponse<OrderView> query(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String symbol,
+            @RequestParam(required = false) Long orderId,
+            @RequestParam(required = false) String origClientOrderId) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.query(accountId, symbol, orderId, origClientOrderId),
+                UUID.randomUUID().toString());
+    }
+
     @GetMapping("/markets")
     public ApiResponse<List<Map<String, Object>>> markets() {
         return ApiResponse.ok(symbolCatalog.markets(), UUID.randomUUID().toString());

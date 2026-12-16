@@ -141,6 +141,18 @@ export const exchangeApi = {
   cancelOrder(orderId: number) {
     return apiDelete<OrderView>(`/api/v1/order/${orderId}`)
   },
+  /** Binance Spot query order (symbol + orderId and/or origClientOrderId). */
+  queryOrder(params: {
+    symbol: string
+    orderId?: number
+    origClientOrderId?: string
+  }) {
+    return apiGet<OrderView>('/api/v1/order', {
+      symbol: params.symbol,
+      ...(params.orderId != null ? { orderId: params.orderId } : {}),
+      ...(params.origClientOrderId ? { origClientOrderId: params.origClientOrderId } : {}),
+    })
+  },
   cancelReplace(body: {
     cancelOrderId?: number
     cancelClientOrderId?: string
@@ -259,6 +271,13 @@ export const exchangeApi = {
   },
   bookTicker(symbol: string) {
     return apiGet<BookTicker>('/api/v1/ticker/bookTicker', { symbol })
+  },
+  bookTickerAll() {
+    return apiGet<BookTicker[]>('/api/v1/ticker/bookTicker')
+  },
+  bookTickerSymbols(symbols: string[]) {
+    const encoded = `[${symbols.map((s) => `"${s}"`).join(',')}]`
+    return apiGet<BookTicker[]>('/api/v1/ticker/bookTicker', { symbols: encoded })
   },
   avgPrice(symbol: string, mins = 5) {
     return apiGet<{ mins: number; price: string; closeTime: number; symbol?: string }>(

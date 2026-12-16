@@ -1417,6 +1417,44 @@ public class OrderService {
         return view;
     }
 
+    /**
+     * Binance Spot {@code GET /api/v3/order}: require {@code symbol} and either {@code orderId}
+     * or {@code origClientOrderId}. When both IDs are sent, orderId is loaded first and must match
+     * the client id.
+     */
+    public OrderView query(UUID accountId, String symbol, Long orderId, String origClientOrderId) {
+        if (symbol == null || symbol.isBlank()) {
+            throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
+        }
+        String sym = symbol.trim().toUpperCase();
+        boolean hasOrderId = orderId != null;
+        boolean hasClientId = origClientOrderId != null && !origClientOrderId.isBlank();
+        if (!hasOrderId && !hasClientId) {
+            throw new BusinessException(
+                    "ORDER_ID_REQUIRED",
+                    "orderId or origClientOrderId is required",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (hasOrderId) {
+            OrderView view = get(accountId, orderId);
+            if (!sym.equalsIgnoreCase(view.symbol())) {
+                throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+            }
+            if (hasClientId && !origClientOrderId.trim().equals(view.clientOrderId())) {
+                throw new BusinessException(
+                        "ORDER_ID_MISMATCH",
+                        "orderId and origClientOrderId do not refer to the same order",
+                        HttpStatus.BAD_REQUEST);
+            }
+            return view;
+        }
+        OrderView view = findByClientOrderId(accountId, origClientOrderId.trim());
+        if (view == null || !sym.equalsIgnoreCase(view.symbol())) {
+            throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+        }
+        return view;
+    }
+
     private void transition(long orderId, OrderStatus from, OrderStatus to, String payload) {
         if (!from.canTransitionTo(to)) {
             throw new BusinessException("INVALID_STATE", "Illegal transition " + from + " -> " + to, HttpStatus.CONFLICT);
