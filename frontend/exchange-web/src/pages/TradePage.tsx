@@ -45,7 +45,9 @@ export function TradePage() {
   >('LIMIT')
   const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK' | 'GTX'>('GTC')
-  const [interval, setInterval] = useState<'1m' | '5m' | '15m' | '1h'>('1m')
+  const [interval, setInterval] = useState<
+    '1m' | '3m' | '5m' | '15m' | '30m' | '1h' | '2h' | '4h' | '1d' | '1w'
+  >('1m')
   const [marketMode, setMarketMode] = useState<'BASE' | 'QUOTE'>('BASE')
   const loggedIn = Boolean(email)
   useMarketWs(SYMBOL, true)
@@ -278,9 +280,15 @@ export function TradePage() {
                 style={{ width: 90 }}
                 options={[
                   { value: '1m', label: '1m' },
+                  { value: '3m', label: '3m' },
                   { value: '5m', label: '5m' },
                   { value: '15m', label: '15m' },
+                  { value: '30m', label: '30m' },
                   { value: '1h', label: '1h' },
+                  { value: '2h', label: '2h' },
+                  { value: '4h', label: '4h' },
+                  { value: '1d', label: '1d' },
+                  { value: '1w', label: '1w' },
                 ]}
                 onChange={(v) => setInterval(v)}
               />

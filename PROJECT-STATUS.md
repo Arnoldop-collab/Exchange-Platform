@@ -53,7 +53,8 @@
 | M27 | MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS | 完成验收 | 见 `docs/development/M27-ACCEPTANCE.md` |
 | M28 | openOrders 按 side 过滤 | 完成验收 | 见 `docs/development/M28-ACCEPTANCE.md` |
 | M29 | bookTicker 最优买卖价 | 完成验收 | 见 `docs/development/M29-ACCEPTANCE.md` |
-| M30+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
+| M30 | K 线周期扩展 | 完成验收 | 见 `docs/development/M30-ACCEPTANCE.md` |
+| M31+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -66,7 +67,7 @@
 5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24/M27 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_***；缺独立 risk / ICEBERG 上限
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
-8. ~~quoteOrderQty + 多周期 K 线（M12/M25）~~ → **已关闭 BUY+SELL quoteOrderQty**；缺全量 kline interval 
+8. ~~quoteOrderQty + 多周期 K 线（M12/M25/M30）~~ → **已关闭 BUY+SELL quoteOrderQty + 扩展 interval**；缺 1M/历史回填
 9. ~~用户私有 WS（M13）~~ → **已关闭（单机 listenKey）**；缺多实例共享  
 10. ~~API Key IP 白名单 + 限频（M14）~~ → **已关闭（单机）**；缺 CIDR / Redis 限频 / KMS  
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  

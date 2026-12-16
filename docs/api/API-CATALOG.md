@@ -58,8 +58,8 @@
 | GET | `/api/v1/ticker/bookTicker?symbol=` | 最优买卖价 bookTicker | M29 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |
 | GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
-| GET | `/api/v1/klines` | K线（1m/5m/15m/1h） | M6/M12 |
-| GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12 |
+| GET | `/api/v1/klines` | K线（1m/3m/5m/15m/30m/1h/2h/4h/1d/1w） | M6/M12/M30 |
+| GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12/M30 |
 | WS | `/ws/v1/market` | SUBSCRIBE trade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29 |
 | POST/PUT/DELETE | `/api/v1/userDataStream` | listenKey 签发/续期/关闭 | M13 |
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |
