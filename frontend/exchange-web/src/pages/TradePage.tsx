@@ -56,6 +56,11 @@ export function TradePage() {
     queryFn: () => exchangeApi.ticker(SYMBOL),
     refetchInterval: 5000,
   })
+  const bookTickerQ = useQuery({
+    queryKey: ['bookTicker', SYMBOL],
+    queryFn: () => exchangeApi.bookTicker(SYMBOL),
+    refetchInterval: 5000,
+  })
   const klineQ = useQuery({
     queryKey: ['klines', SYMBOL, interval],
     queryFn: () => exchangeApi.klines(SYMBOL, interval, 120),
@@ -215,6 +220,14 @@ export function TradePage() {
             <span>
               <span className="label">{SYMBOL}</span>
               <b>{fmtNum(last, 2)}</b>
+            </span>
+            <span>
+              <span className="label">Bid</span>
+              {fmtNum(bookTickerQ.data?.bidPrice, 2)}
+            </span>
+            <span>
+              <span className="label">Ask</span>
+              {fmtNum(bookTickerQ.data?.askPrice, 2)}
             </span>
             <span>
               <span className="label">24h%</span>

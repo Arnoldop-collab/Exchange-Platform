@@ -8,6 +8,7 @@ import type {
   OcoOrderListView,
   OrderView,
   PublicTrade,
+  BookTicker,
   Ticker,
   TradeView,
   UserProfile,
@@ -114,6 +115,9 @@ export const exchangeApi = {
   },
   ticker(symbol: string) {
     return apiGet<Ticker>(`/api/v1/ticker/${symbol}`)
+  },
+  bookTicker(symbol: string) {
+    return apiGet<BookTicker>('/api/v1/ticker/bookTicker', { symbol })
   },
   depth(symbol: string, limit = 15) {
     return apiGet<Depth>('/api/v1/depth', { symbol, limit })

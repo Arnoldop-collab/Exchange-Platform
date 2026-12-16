@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Depth } from '../api/types'
+import type { BookTicker, Depth } from '../api/types'
 import { applyDepthUpdate } from '../utils/applyDepthUpdate'
 
 /** Subscribe to Binance-style streams via /ws/v1/market and invalidate React Query caches. */
@@ -16,7 +16,13 @@ export function useMarketWs(symbol: string, enabled: boolean) {
     const ws = new WebSocket(url)
     let alive = true
 
-    const streams = (s: string) => [`${s}@trade`, `${s}@ticker`, `${s}@depth`, `${s}@depthUpdate`]
+    const streams = (s: string) => [
+      `${s}@trade`,
+      `${s}@ticker`,
+      `${s}@bookTicker`,
+      `${s}@depth`,
+      `${s}@depthUpdate`,
+    ]
 
     ws.onopen = () => {
       const s = symbolRef.current.toLowerCase()
@@ -63,6 +69,30 @@ export function useMarketWs(symbol: string, enabled: boolean) {
         }
         if (stream.startsWith('ticker@')) {
           void qc.invalidateQueries({ queryKey: ['ticker', sym] })
+        }
+        if (stream.startsWith('bookticker@')) {
+          const d = msg.data as {
+            s?: string
+            b?: string
+            B?: string
+            a?: string
+            A?: string
+            u?: number
+          }
+          if (d) {
+            const next: BookTicker = {
+              symbol: d.s ?? sym,
+              bidPrice: d.b,
+              bidQty: d.B,
+              askPrice: d.a,
+              askQty: d.A,
+              lastUpdateId: d.u,
+              source: 'LOCAL',
+            }
+            qc.setQueryData(['bookTicker', sym], next)
+          } else {
+            void qc.invalidateQueries({ queryKey: ['bookTicker', sym] })
+          }
         }
       } catch {
         /* ignore non-json ping */

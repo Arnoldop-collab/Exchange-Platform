@@ -13,7 +13,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
  * Binance-style combined stream control messages:
- * {"method":"SUBSCRIBE","params":["btcusdt@trade","btcusdt@ticker"],"id":1}
+ * {"method":"SUBSCRIBE","params":["btcusdt@trade","btcusdt@ticker","btcusdt@bookTicker"],"id":1}
  */
 @Component
 public class MarketWsHandler extends TextWebSocketHandler {

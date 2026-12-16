@@ -55,11 +55,12 @@
 | GET | `/api/v1/exchangeInfo` | 币安风格 filters（PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*） | M8/M24/M27 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr?symbol=` | 24h Ticker | M6 |
+| GET | `/api/v1/ticker/bookTicker?symbol=` | 最优买卖价 bookTicker | M29 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |
 | GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
 | GET | `/api/v1/klines` | K线（1m/5m/15m/1h） | M6/M12 |
 | GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12 |
-| WS | `/ws/v1/market` | SUBSCRIBE trade/ticker/depth/depthUpdate | M6/M16/M22 |
+| WS | `/ws/v1/market` | SUBSCRIBE trade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29 |
 | POST/PUT/DELETE | `/api/v1/userDataStream` | listenKey 签发/续期/关闭 | M13 |
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |
 | PUT | `/api/v1/apiKeys/{id}/ipAllowlist` | API Key IP 白名单 | M14 |

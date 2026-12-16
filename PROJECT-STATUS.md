@@ -52,7 +52,8 @@
 | M26 | STOP_LOSS / TAKE_PROFIT 市价条件单 | 完成验收 | 见 `docs/development/M26-ACCEPTANCE.md` |
 | M27 | MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS | 完成验收 | 见 `docs/development/M27-ACCEPTANCE.md` |
 | M28 | openOrders 按 side 过滤 | 完成验收 | 见 `docs/development/M28-ACCEPTANCE.md` |
-| M29+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
+| M29 | bookTicker 最优买卖价 | 完成验收 | 见 `docs/development/M29-ACCEPTANCE.md` |
+| M30+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

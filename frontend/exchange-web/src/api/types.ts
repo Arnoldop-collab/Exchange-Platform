@@ -85,6 +85,17 @@ export type Ticker = {
   priceChangePercent?: string | number | null
 }
 
+/** Binance Spot–style best bid/ask */
+export type BookTicker = {
+  symbol: string
+  bidPrice?: string | number | null
+  bidQty?: string | number | null
+  askPrice?: string | number | null
+  askQty?: string | number | null
+  lastUpdateId?: number
+  source?: string
+}
+
 export type Depth = {
   symbol: string
   source?: string

@@ -31,6 +31,16 @@ public class MarketDataController {
         return ApiResponse.ok(marketDataService.ticker(symbol), UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot–style best bid/ask.
+     * Declared before {@code /ticker/{symbol}} so {@code bookTicker} is not captured as a symbol.
+     */
+    @GetMapping({"/ticker/bookTicker", "/bookTicker"})
+    public ApiResponse<Map<String, Object>> bookTicker(@RequestParam String symbol) {
+        requireSymbol(symbol);
+        return ApiResponse.ok(marketDataService.bookTicker(symbol), UUID.randomUUID().toString());
+    }
+
     @GetMapping("/ticker/{symbol}")
     public ApiResponse<Map<String, Object>> tickerBySymbol(@PathVariable("symbol") String symbol) {
         return ApiResponse.ok(marketDataService.ticker(symbol), UUID.randomUUID().toString());

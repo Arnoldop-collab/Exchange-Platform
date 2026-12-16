@@ -51,12 +51,24 @@ public class MarketDataService {
         publishDepth(event.symbol());
     }
 
-    /** Push depth snapshot + incremental depthUpdate for subscribers. */
+    /** Push depth snapshot + incremental depthUpdate + bookTicker for subscribers. */
     public void publishDepth(String symbol) {
         String sym = symbol.toUpperCase();
         Map<String, Object> snap = depth(sym, 50);
         wsHub.broadcast("depth@" + sym, snap);
         wsHub.broadcast("depthUpdate@" + sym, depthDiffService.nextUpdate(sym, snap));
+        publishBookTicker(sym, snap);
+    }
+
+    /** Best bid/ask ticker (Binance Spot bookTicker). */
+    public Map<String, Object> bookTicker(String symbol) {
+        Map<String, Object> book = matchingClient.book(symbol, 5);
+        return BookTicker.fromBook(symbol, book);
+    }
+
+    private void publishBookTicker(String symbol, Map<String, Object> depthSnap) {
+        Map<String, Object> rest = BookTicker.fromBook(symbol, depthSnap);
+        wsHub.broadcast("bookTicker@" + symbol, BookTicker.toWsEvent(rest));
     }
 
     @EventListener
