@@ -115,4 +115,45 @@ public final class AmendRules {
                         && newOrig.compareTo(currentOrigQty) < 0;
         return new AmendPlan(newPrice, newOrig, leaves, priceChanged, qtyChanged, keepPriority);
     }
+
+    /**
+     * Binance Spot {@code PUT /api/v3/order/amend/keepPriority}: quantity decrease only; price
+     * unchanged; matching time priority preserved.
+     */
+    public static AmendPlan planKeepPriority(
+            SymbolRules rules,
+            String type,
+            String tif,
+            String status,
+            BigDecimal currentPrice,
+            BigDecimal currentOrigQty,
+            BigDecimal executedQty,
+            BigDecimal icebergQty,
+            Long orderListId,
+            BigDecimal newQty,
+            BigDecimal referencePrice) {
+        if (newQty == null) {
+            throw new BusinessException("PARAM_EXCEPTION", "newQty is required", HttpStatus.BAD_REQUEST);
+        }
+        AmendPlan plan = plan(
+                rules,
+                type,
+                tif,
+                status,
+                currentPrice,
+                currentOrigQty,
+                executedQty,
+                icebergQty,
+                orderListId,
+                null,
+                newQty,
+                referencePrice);
+        if (!plan.keepPriority()) {
+            throw new BusinessException(
+                    "PARAM_EXCEPTION",
+                    "newQty must be greater than 0 and less than the order quantity",
+                    HttpStatus.BAD_REQUEST);
+        }
+        return plan;
+    }
 }

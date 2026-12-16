@@ -16,6 +16,7 @@ import com.exchange.core.order.domain.OpenOrderType;
 import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.SelfTradePreventionMode;
 import com.exchange.core.order.domain.OrderTerminalEvent;
+import com.exchange.core.order.domain.OrderAmendmentView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.domain.TrailingStopRules;
@@ -395,6 +396,18 @@ public class OrderService {
             BigDecimal price,
             BigDecimal quantity) {}
 
+    public record AmendKeepPriorityCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            Long orderId,
+            String origClientOrderId,
+            BigDecimal newQty,
+            String newClientOrderId) {}
+
+    public record AmendKeepPriorityResult(
+            long executionId, long transactTime, String origClientOrderId, OrderView amendedOrder) {}
+
     /**
      * Binance Spot-style order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
      * open LIMIT/LIMIT_MAKER while keeping the same {@code orderId}. Same-price quantity decrease
@@ -497,7 +510,7 @@ public class OrderService {
             MatchResultDto reduced = matchingClient.amendReduce(
                     new MatchingClient.AmendReduceRequest(symbol, orderId, leaves));
             if (Boolean.TRUE.equals(reduced.canceled()) || !Boolean.TRUE.equals(reduced.resting())) {
-                // Order missing on book — fall through to re-place.
+                // Order missing on book - fall through to re-place.
                 MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
                         symbol,
                         orderId,
@@ -512,6 +525,15 @@ public class OrderService {
                         null));
                 return finishAmendAfterMatch(symbol, orderId, cmd.accountId(), reservation.reservationId(), tif, match);
             }
+            String clientOrderId = (String) row.get("client_order_id");
+            insertAmendment(
+                    orderId,
+                    cmd.accountId(),
+                    symbol,
+                    clientOrderId,
+                    clientOrderId,
+                    currentOrig,
+                    newOrig);
             OrderView view = requireOrder(orderId);
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             userDataPublisher.publishAccountPosition(cmd.accountId());
@@ -536,6 +558,237 @@ public class OrderService {
                 null));
         return finishAmendAfterMatch(symbol, orderId, cmd.accountId(), reservation.reservationId(), tif, match);
     }
+
+
+    /**
+     * Binance Spot {@code PUT /api/v3/order/amend/keepPriority}: reduce quantity in place,
+     * preserving matching time priority. Optional {@code newClientOrderId}.
+     */
+    @Transactional
+    public AmendKeepPriorityResult amendKeepPriority(AmendKeepPriorityCommand cmd) {
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OrderView target = query(cmd.accountId(), cmd.symbol(), cmd.orderId(), cmd.origClientOrderId());
+        long orderId = target.orderId();
+        Map<String, Object> row = loadOrderForAmend(orderId);
+        if (row == null) {
+            throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+        }
+        if (!cmd.accountId().equals(row.get("account_id"))) {
+            throw new BusinessException("ORDER_FORBIDDEN", "Order does not belong to account", HttpStatus.FORBIDDEN);
+        }
+
+        String symbol = ((String) row.get("symbol")).toUpperCase();
+        String side = (String) row.get("side");
+        String type = (String) row.get("ord_type");
+        String tif = (String) row.get("tif");
+        String status = (String) row.get("status");
+        BigDecimal currentPrice = (BigDecimal) row.get("price");
+        BigDecimal currentOrig = (BigDecimal) row.get("orig_qty");
+        BigDecimal executed = (BigDecimal) row.get("executed_qty");
+        BigDecimal icebergQty = (BigDecimal) row.get("iceberg_qty");
+        Long listId = (Long) row.get("order_list_id");
+        UUID oldReservation = (UUID) row.get("reservation_id");
+        String stpMode = (String) row.get("self_trade_prevention_mode");
+        String origClientOrderId = (String) row.get("client_order_id");
+
+        SymbolRules rules = symbolCatalog.requireTrading(symbol);
+        BigDecimal ref = percentPriceReference(symbol, side, rules);
+        AmendRules.AmendPlan plan = AmendRules.planKeepPriority(
+                rules,
+                type,
+                tif,
+                status,
+                currentPrice,
+                currentOrig,
+                executed,
+                icebergQty,
+                listId,
+                cmd.newQty(),
+                ref);
+
+        BigDecimal leaves = plan.leavesQty();
+        BigDecimal newOrig = plan.newOrigQty();
+        String newClientOrderId = resolveNewClientOrderId(
+                cmd.accountId(), orderId, origClientOrderId, cmd.newClientOrderId());
+
+        if (oldReservation != null) {
+            ledgerService.release(oldReservation, "order-amend-kp-release:" + orderId + ":" + oldReservation);
+        }
+
+        int priceScale = rules.priceScale();
+        BigDecimal reserveAmount;
+        String reserveAsset = "BUY".equals(side) ? rules.quoteAsset() : rules.baseAsset();
+        if ("BUY".equals(side)) {
+            BigDecimal notional = currentPrice.multiply(leaves).setScale(priceScale, RoundingMode.HALF_UP);
+            BigDecimal feeBuffer = notional
+                    .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                    .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+            reserveAmount = notional.add(feeBuffer);
+        } else {
+            reserveAmount = leaves;
+        }
+        String reserveKey = "order-amend-kp-reserve:" + orderId + ":" + UUID.randomUUID();
+        ReservationResult reservation = ledgerService.reserve(
+                cmd.accountId(),
+                reserveAsset,
+                reserveAmount,
+                "ORDER",
+                String.valueOf(orderId),
+                reserveKey);
+
+        jdbc.update(
+                """
+                UPDATE orders
+                SET orig_qty = ?, client_order_id = ?, reservation_id = ?, updated_at = NOW()
+                WHERE id = ?
+                """,
+                newOrig,
+                newClientOrderId,
+                reservation.reservationId(),
+                orderId);
+        appendEvent(
+                orderId,
+                "AMENDED_KEEP_PRIORITY",
+                OrderStatus.valueOf(status),
+                OrderStatus.valueOf(status),
+                "origQty="
+                        + newOrig.toPlainString()
+                        + ",clientOrderId="
+                        + newClientOrderId);
+
+        MatchResultDto reduced = matchingClient.amendReduce(
+                new MatchingClient.AmendReduceRequest(symbol, orderId, leaves));
+        if (Boolean.TRUE.equals(reduced.canceled()) || !Boolean.TRUE.equals(reduced.resting())) {
+            MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                    symbol,
+                    orderId,
+                    cmd.accountId(),
+                    side,
+                    currentPrice,
+                    leaves,
+                    ("LIMIT_MAKER".equalsIgnoreCase(type) || "GTX".equalsIgnoreCase(tif)) ? "GTX" : tif,
+                    "LIMIT",
+                    null,
+                    stpMode,
+                    null));
+            finishAmendAfterMatch(symbol, orderId, cmd.accountId(), reservation.reservationId(), tif, match);
+        } else {
+            OrderView view = requireOrder(orderId);
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+            events.publishEvent(new BookChangedEvent(symbol));
+        }
+
+        long executionId = insertAmendment(
+                orderId,
+                cmd.accountId(),
+                symbol,
+                origClientOrderId,
+                newClientOrderId,
+                currentOrig,
+                newOrig);
+        OrderView amended = requireOrder(orderId);
+        long transactTime = amended.updatedAt() == null
+                ? System.currentTimeMillis()
+                : amended.updatedAt().toInstant().toEpochMilli();
+        return new AmendKeepPriorityResult(executionId, transactTime, origClientOrderId, amended);
+    }
+
+    public List<OrderAmendmentView> listAmendments(
+            UUID accountId, String symbol, long orderId, Long fromExecutionId, Integer limit) {
+        if (symbol == null || symbol.isBlank()) {
+            throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
+        }
+        String sym = symbol.trim().toUpperCase();
+        OrderView order = get(accountId, orderId);
+        if (!sym.equalsIgnoreCase(order.symbol())) {
+            throw new BusinessException("ORDER_NOT_FOUND", "Order not found", HttpStatus.NOT_FOUND);
+        }
+        int capped = limit == null ? 500 : Math.min(Math.max(limit, 1), 1000);
+        long fromId = fromExecutionId == null ? 0L : fromExecutionId;
+        return jdbc.query(
+                """
+                SELECT id, symbol, order_id, orig_client_order_id, new_client_order_id, orig_qty, new_qty, created_at
+                FROM order_amendments
+                WHERE account_id = ? AND symbol = ? AND order_id = ? AND id >= ?
+                ORDER BY id ASC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> new OrderAmendmentView(
+                        rs.getString("symbol"),
+                        rs.getLong("order_id"),
+                        rs.getLong("id"),
+                        rs.getString("orig_client_order_id"),
+                        rs.getString("new_client_order_id"),
+                        rs.getBigDecimal("orig_qty"),
+                        rs.getBigDecimal("new_qty"),
+                        rs.getTimestamp("created_at").toInstant().toEpochMilli()),
+                accountId,
+                sym,
+                orderId,
+                fromId,
+                capped);
+    }
+
+    private String resolveNewClientOrderId(
+            UUID accountId, long orderId, String currentClientOrderId, String requested) {
+        String candidate;
+        if (requested == null || requested.isBlank()) {
+            candidate = "amend-" + UUID.randomUUID().toString().replace("-", "");
+            if (candidate.length() > 64) {
+                candidate = candidate.substring(0, 64);
+            }
+        } else {
+            candidate = requested.trim();
+            if (candidate.length() > 64) {
+                throw new BusinessException(
+                        "PARAM_EXCEPTION", "newClientOrderId max length is 64", HttpStatus.BAD_REQUEST);
+            }
+        }
+        if (candidate.equals(currentClientOrderId)) {
+            return candidate;
+        }
+        Integer clash = jdbc.query(
+                """
+                SELECT 1 FROM orders
+                WHERE account_id = ? AND client_order_id = ? AND id <> ?
+                """,
+                rs -> rs.next() ? 1 : null,
+                accountId,
+                candidate,
+                orderId);
+        if (clash != null) {
+            throw new BusinessException(
+                    "DUP_CLIENT_ORDER_ID", "newClientOrderId already exists", HttpStatus.BAD_REQUEST);
+        }
+        return candidate;
+    }
+
+    private long insertAmendment(
+            long orderId,
+            UUID accountId,
+            String symbol,
+            String origClientOrderId,
+            String newClientOrderId,
+            BigDecimal origQty,
+            BigDecimal newQty) {
+        return jdbc.queryForObject(
+                """
+                INSERT INTO order_amendments (
+                    order_id, account_id, symbol, orig_client_order_id, new_client_order_id, orig_qty, new_qty)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """,
+                Long.class,
+                orderId,
+                accountId,
+                symbol,
+                origClientOrderId,
+                newClientOrderId,
+                origQty,
+                newQty);
+    }
+
 
     private OrderView finishAmendAfterMatch(
             String symbol,
@@ -569,7 +822,7 @@ public class OrderService {
     private Map<String, Object> loadOrderForAmend(long orderId) {
         return jdbc.query(
                 """
-                SELECT id, account_id, symbol, side, ord_type, tif, price, orig_qty, executed_qty,
+                SELECT id, account_id, client_order_id, symbol, side, ord_type, tif, price, orig_qty, executed_qty,
                        status, reservation_id, order_list_id, iceberg_qty, self_trade_prevention_mode
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
@@ -580,6 +833,7 @@ public class OrderService {
                     Map<String, Object> m = new HashMap<>();
                     m.put("id", rs.getLong("id"));
                     m.put("account_id", rs.getObject("account_id"));
+                    m.put("client_order_id", rs.getString("client_order_id"));
                     m.put("symbol", rs.getString("symbol"));
                     m.put("side", rs.getString("side"));
                     m.put("ord_type", rs.getString("ord_type"));

@@ -29,6 +29,9 @@
 | POST | `/api/v1/order/test` | 与下单相同校验；成功返回空对象；不冻结/不成交 | M46 |
 | POST | `/api/v1/order/oco` | OCO 双腿下单 | M19 |
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
+| PUT | `/api/v1/order` | 改价/改量（同价减量 keep-priority） | M64/M66 |
+| PUT | `/api/v1/order/amend/keepPriority` | 专用同价减量保持时间优先 | M67 |
+| GET | `/api/v1/order/amendments` | 查询订单改量审计 | M67 |
 | DELETE | `/api/v1/order/{id}` / `/orders/{id}` | 撤单并解冻 | M3/M5 |
 | DELETE | `/api/v1/order` | 按 symbol + orderId / origClientOrderId 撤单 | M48 |
 | DELETE | `/api/v1/orderList/{id}` | 撤销 OCO 列表 | M19 |

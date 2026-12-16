@@ -92,6 +92,43 @@ class AmendRulesTest {
     }
 
     @Test
+    void planKeepPriorityAcceptsDecrease() {
+        AmendRules.AmendPlan plan = AmendRules.planKeepPriority(
+                BTCUSDT,
+                "LIMIT",
+                "GTC",
+                "NEW",
+                new BigDecimal("50000.00"),
+                new BigDecimal("0.010000"),
+                BigDecimal.ZERO,
+                null,
+                null,
+                new BigDecimal("0.004000"),
+                new BigDecimal("50000"));
+        assertTrue(plan.keepPriority());
+        assertEquals(0, plan.newOrigQty().compareTo(new BigDecimal("0.004000")));
+    }
+
+    @Test
+    void planKeepPriorityRejectsIncrease() {
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> AmendRules.planKeepPriority(
+                        BTCUSDT,
+                        "LIMIT",
+                        "GTC",
+                        "NEW",
+                        new BigDecimal("50000.00"),
+                        new BigDecimal("0.010000"),
+                        BigDecimal.ZERO,
+                        null,
+                        null,
+                        new BigDecimal("0.020000"),
+                        new BigDecimal("50000")));
+        assertEquals("PARAM_EXCEPTION", ex.getCode());
+    }
+
+    @Test
     void rejectsBelowExecuted() {
         BusinessException ex = assertThrows(
                 BusinessException.class,

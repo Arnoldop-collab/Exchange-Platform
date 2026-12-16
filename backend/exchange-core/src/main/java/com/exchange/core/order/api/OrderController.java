@@ -9,8 +9,11 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.NewOrderRespTypes;
 import com.exchange.core.order.domain.OcoOrderListView;
+import com.exchange.core.order.domain.OrderAmendmentView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
+import com.exchange.core.order.service.OrderService.AmendKeepPriorityCommand;
+import com.exchange.core.order.service.OrderService.AmendKeepPriorityResult;
 import com.exchange.core.order.service.OrderService.AmendOrderCommand;
 import com.exchange.core.order.service.OrderService.CancelReplaceCommand;
 import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
@@ -89,6 +92,13 @@ public class OrderController {
             @DecimalMin("0.00000001") BigDecimal quantity,
             @JsonAlias("newOrderRespType") String newOrderRespType) {}
 
+    public record AmendKeepPriorityRequest(
+            @NotBlank String symbol,
+            Long orderId,
+            @JsonAlias("origClientOrderId") String origClientOrderId,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("newQty") BigDecimal newQty,
+            @JsonAlias("newClientOrderId") @Size(max = 64) String newClientOrderId) {}
+
     /**
      * Binance Spot–style order amend: {@code PUT /api/v3/order} — change price and/or quantity
      * while keeping the same {@code orderId}.
@@ -112,6 +122,67 @@ public class OrderController {
         }
         return ApiResponse.ok(
                 NewOrderRespTypes.project(order, respType, fills), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code PUT /api/v3/order/amend/keepPriority}: same-price quantity decrease
+     * keeping matching time priority.
+     */
+    @PutMapping({"/order/amend/keepPriority", "/orders/amend/keepPriority"})
+    public ApiResponse<Map<String, Object>> amendKeepPriority(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody AmendKeepPriorityRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        AmendKeepPriorityResult result = orderService.amendKeepPriority(new AmendKeepPriorityCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.orderId(),
+                request.origClientOrderId(),
+                request.newQty(),
+                request.newClientOrderId()));
+        OrderView o = result.amendedOrder();
+        Map<String, Object> amended = new java.util.LinkedHashMap<>();
+        amended.put("symbol", o.symbol());
+        amended.put("orderId", o.orderId());
+        amended.put("orderListId", o.orderListId());
+        amended.put("origClientOrderId", result.origClientOrderId());
+        amended.put("clientOrderId", o.clientOrderId());
+        amended.put("price", o.price() == null ? null : o.price().toPlainString());
+        amended.put("qty", o.origQty() == null ? null : o.origQty().toPlainString());
+        amended.put("executedQty", o.executedQty() == null ? null : o.executedQty().toPlainString());
+        amended.put("cummulativeQuoteQty", o.cumQuote() == null ? null : o.cumQuote().toPlainString());
+        amended.put("status", o.status());
+        amended.put("timeInForce", o.tif());
+        amended.put("type", o.type());
+        amended.put("side", o.side());
+        amended.put(
+                "workingTime",
+                o.updatedAt() == null ? null : o.updatedAt().toInstant().toEpochMilli());
+        amended.put("selfTradePreventionMode", "NONE");
+        return ApiResponse.ok(
+                Map.of(
+                        "transactTime",
+                        result.transactTime(),
+                        "executionId",
+                        result.executionId(),
+                        "amendedOrder",
+                        amended),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /api/v3/order/amendments}. */
+    @GetMapping({"/order/amendments", "/orders/amendments"})
+    public ApiResponse<List<OrderAmendmentView>> orderAmendments(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String symbol,
+            @RequestParam long orderId,
+            @RequestParam(required = false) Long fromExecutionId,
+            @RequestParam(required = false) Integer limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.listAmendments(accountId, symbol, orderId, fromExecutionId, limit),
+                UUID.randomUUID().toString());
     }
 
     @PostMapping({"/orders", "/order"})

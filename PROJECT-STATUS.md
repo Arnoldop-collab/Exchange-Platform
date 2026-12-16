@@ -90,7 +90,8 @@
 | M64 | Spot PUT order amend | 完成验收 | 见 `docs/development/M64-ACCEPTANCE.md` |
 | M65 | Spot myPreventedMatches | 完成验收 | 见 `docs/development/M65-ACCEPTANCE.md` |
 | M66 | Spot amend keep-priority | 完成验收 | 见 `docs/development/M66-ACCEPTANCE.md` |
-| M67+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M67 | Spot amend/keepPriority API | 完成验收 | 见 `docs/development/M67-ACCEPTANCE.md` |
+| M68+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
