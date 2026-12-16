@@ -15,6 +15,12 @@ import type {
 } from './types'
 
 export const exchangeApi = {
+  ping() {
+    return apiGet<Record<string, never>>('/api/v1/ping')
+  },
+  serverTime() {
+    return apiGet<{ serverTime: number }>('/api/v1/time')
+  },
   register(email: string, password: string, displayName: string) {
     return apiPost<AuthData>('/api/v1/auth/register', { email, password, displayName })
   },

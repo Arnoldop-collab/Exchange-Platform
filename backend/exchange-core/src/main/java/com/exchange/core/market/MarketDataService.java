@@ -136,6 +136,7 @@ public class MarketDataService {
         boolean isBuyerMaker = Boolean.TRUE.equals(payload.get("isBuyerMaker"))
                 || "true".equalsIgnoreCase(String.valueOf(payload.get("isBuyerMaker")));
         String source = payload.get("source") == null ? "LOCAL" : String.valueOf(payload.get("source"));
+        long eventTime = Instant.now().toEpochMilli();
 
         Map<String, Object> tradeMsg = new HashMap<>();
         tradeMsg.put("e", "trade");
@@ -144,12 +145,45 @@ public class MarketDataService {
         tradeMsg.put("p", price);
         tradeMsg.put("q", qty);
         tradeMsg.put("m", isBuyerMaker);
-        tradeMsg.put("T", Instant.now().toEpochMilli());
+        tradeMsg.put("T", eventTime);
         tradeMsg.put("source", source);
         wsHub.broadcast("trade@" + symbol, tradeMsg);
+        broadcastAggTrade(symbol, tradeId, price, qty, isBuyerMaker, eventTime);
         wsHub.broadcast("ticker@" + symbol, ticker(symbol));
         // Trade mutates the book — emit snapshot + depthUpdate.
         publishDepth(symbol);
+    }
+
+    /**
+     * Binance Spot {@code <symbol>@aggTrade}: LOCAL maps each tape print to one aggregate
+     * (first/last trade id = tape PK) until engine-native aggregation exists.
+     */
+    private void broadcastAggTrade(
+            String symbol,
+            String tradeId,
+            BigDecimal price,
+            BigDecimal qty,
+            boolean isBuyerMaker,
+            long eventTime) {
+        Long tapePk = jdbc.query(
+                "SELECT id FROM market_trade_tape WHERE trade_id = ?",
+                rs -> rs.next() ? rs.getLong(1) : null,
+                tradeId);
+        if (tapePk == null) {
+            return;
+        }
+        Map<String, Object> agg = new HashMap<>();
+        agg.put("e", "aggTrade");
+        agg.put("s", symbol);
+        agg.put("a", tapePk);
+        agg.put("p", price.stripTrailingZeros().toPlainString());
+        agg.put("q", qty.stripTrailingZeros().toPlainString());
+        agg.put("f", tapePk);
+        agg.put("l", tapePk);
+        agg.put("T", eventTime);
+        agg.put("m", isBuyerMaker);
+        agg.put("source", "LOCAL");
+        wsHub.broadcast("aggTrade@" + symbol, agg);
     }
 
     public Map<String, Object> ticker(String symbol) {

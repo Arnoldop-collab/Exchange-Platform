@@ -18,6 +18,7 @@ export function useMarketWs(symbol: string, enabled: boolean) {
 
     const streams = (s: string) => [
       `${s}@trade`,
+      `${s}@aggTrade`,
       `${s}@ticker`,
       `${s}@bookTicker`,
       `${s}@depth`,
@@ -40,9 +41,10 @@ export function useMarketWs(symbol: string, enabled: boolean) {
         const msg = JSON.parse(String(ev.data)) as { stream?: string; data?: unknown }
         const stream = (msg.stream ?? '').toLowerCase()
         const sym = symbolRef.current
-        if (stream.startsWith('trade@')) {
+        if (stream.startsWith('trade@') || stream.startsWith('aggtrade@')) {
           void qc.invalidateQueries({ queryKey: ['publicTrades', sym] })
           void qc.invalidateQueries({ queryKey: ['klines', sym] })
+          void qc.invalidateQueries({ queryKey: ['aggTrades', sym] })
         }
         if (stream.startsWith('depthupdate@')) {
           const data = msg.data as {

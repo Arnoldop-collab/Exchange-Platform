@@ -74,6 +74,11 @@ export function TradePage() {
     queryFn: () => exchangeApi.ticker24hrAll(),
     refetchInterval: 15000,
   })
+  const serverTimeQ = useQuery({
+    queryKey: ['serverTime'],
+    queryFn: () => exchangeApi.serverTime(),
+    refetchInterval: 10000,
+  })
   const klineQ = useQuery({
     queryKey: ['klines', SYMBOL, interval],
     queryFn: () => exchangeApi.klines(SYMBOL, interval, 120),
@@ -265,6 +270,12 @@ export function TradePage() {
             <span>
               <span className="label">Mkts</span>
               {Array.isArray(tickers24hrQ.data) ? tickers24hrQ.data.length : '—'}
+            </span>
+            <span>
+              <span className="label">Srv</span>
+              {serverTimeQ.data?.serverTime
+                ? new Date(serverTimeQ.data.serverTime).toISOString().slice(11, 19)
+                : '—'}
             </span>
           </div>
         </Space>

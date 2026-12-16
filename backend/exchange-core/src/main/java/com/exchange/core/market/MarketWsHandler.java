@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -13,7 +12,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
  * Binance-style combined stream control messages:
- * {"method":"SUBSCRIBE","params":["btcusdt@trade","btcusdt@ticker","btcusdt@bookTicker"],"id":1}
+ * {"method":"SUBSCRIBE","params":["btcusdt@trade","btcusdt@aggTrade","btcusdt@ticker","btcusdt@bookTicker"],"id":1}
  */
 @Component
 public class MarketWsHandler extends TextWebSocketHandler {
@@ -48,15 +47,21 @@ public class MarketWsHandler extends TextWebSocketHandler {
             for (String p : params) {
                 hub.subscribe(session, normalize(p));
             }
-            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(
-                    Map.of("result", (Object) null, "id", root.path("id").asInt(0)))));
+            session.sendMessage(new TextMessage(ackJson(root.path("id").asInt(0))));
         } else if ("UNSUBSCRIBE".equalsIgnoreCase(method)) {
             for (String p : params) {
                 hub.unsubscribe(session, normalize(p));
             }
-            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(
-                    Map.of("result", (Object) null, "id", root.path("id").asInt(0)))));
+            session.sendMessage(new TextMessage(ackJson(root.path("id").asInt(0))));
         }
+    }
+
+    private String ackJson(int id) throws Exception {
+        // Map.of forbids null values; Binance-style ACK uses {"result":null,"id":n}.
+        java.util.LinkedHashMap<String, Object> ack = new java.util.LinkedHashMap<>();
+        ack.put("result", null);
+        ack.put("id", id);
+        return objectMapper.writeValueAsString(ack);
     }
 
     private static String normalize(String stream) {

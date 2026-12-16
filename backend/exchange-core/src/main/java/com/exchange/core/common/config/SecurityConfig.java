@@ -50,6 +50,8 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
+                                "/api/v1/ping",
+                                "/api/v1/time",
                                 "/api/v1/markets",
                                 "/api/v1/exchangeInfo",
                                 "/api/v1/meta/**")

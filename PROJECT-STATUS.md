@@ -59,7 +59,8 @@
 | M33 | ticker/24hr 全市场 | 完成验收 | 见 `docs/development/M33-ACCEPTANCE.md` |
 | M34 | aggTrades / historicalTrades | 完成验收 | 见 `docs/development/M34-ACCEPTANCE.md` |
 | M35 | openOrders type 过滤 | 完成验收 | 见 `docs/development/M35-ACCEPTANCE.md` |
-| M36+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M36 | ping/time + @aggTrade | 完成验收 | 见 `docs/development/M36-ACCEPTANCE.md` |
+| M37+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

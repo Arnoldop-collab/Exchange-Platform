@@ -51,6 +51,8 @@
 ## Market
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
+| GET | `/api/v1/ping` | 连通性探测（空对象） | M36 |
+| GET | `/api/v1/time` | 服务器时间 `serverTime` | M36 |
 | GET | `/api/v1/markets` | 交易对（含 priceTick/qtyStep） | M3/M8 |
 | GET | `/api/v1/exchangeInfo` | 币安风格 filters（PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*） | M8/M24/M27 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
@@ -64,7 +66,7 @@
 | GET | `/api/v1/aggTrades?symbol=` | 归集成交（同价同侧合并） | M34 |
 | GET | `/api/v1/klines` | K线（1m/3m/5m/15m/30m/1h/2h/4h/1d/1w） | M6/M12/M30 |
 | GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12/M30 |
-| WS | `/ws/v1/market` | SUBSCRIBE trade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29 |
+| WS | `/ws/v1/market` | SUBSCRIBE trade/aggTrade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29/M36 |
 | POST/PUT/DELETE | `/api/v1/userDataStream` | listenKey 签发/续期/关闭 | M13 |
 | WS | `/ws/v1/userData?listenKey=` | 私有 executionReport / 余额 | M13 |
 | PUT | `/api/v1/apiKeys/{id}/ipAllowlist` | API Key IP 白名单 | M14 |
