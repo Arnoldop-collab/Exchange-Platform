@@ -67,9 +67,10 @@
 | M52 | GET /rateLimit/order | 未成交下单计数 + 响应头 | 见 M52-ACCEPTANCE |
 | M53 | POST /orderList/oto | OTO：working 成交后激活 pending | 见 M53-ACCEPTANCE |
 | M54 | POST /orderList/otoco | OTOCO：working + 挂起 OCO 对 | 见 M54-ACCEPTANCE |
-| M55 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M56 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M57 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M55 | openOrderList / allOrderList | 订单列表查询与查询撤单 | 见 M55-ACCEPTANCE |
+| M56 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M57 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M58 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

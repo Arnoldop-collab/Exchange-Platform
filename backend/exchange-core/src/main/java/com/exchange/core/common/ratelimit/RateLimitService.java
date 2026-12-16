@@ -55,6 +55,18 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.equals("/api/v1/rateLimit/order") || p.startsWith("/api/v1/rateLimit/order?"))) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        if ("GET".equals(m) && (p.equals("/api/v1/allOrderList") || p.startsWith("/api/v1/allOrderList?")
+                || p.equals("/api/v1/allOrderLists") || p.startsWith("/api/v1/allOrderLists?"))) {
+            return Math.max(props.getDefaultWeight(), 20);
+        }
+        if ("GET".equals(m) && (p.equals("/api/v1/openOrderList") || p.startsWith("/api/v1/openOrderList?")
+                || p.equals("/api/v1/openOrderLists") || p.startsWith("/api/v1/openOrderLists?"))) {
+            return Math.max(props.getDefaultWeight(), 6);
+        }
+        if ("GET".equals(m) && (p.equals("/api/v1/orderList") || p.startsWith("/api/v1/orderList?")
+                || p.equals("/api/v1/orderLists") || p.startsWith("/api/v1/orderLists?"))) {
+            return Math.max(props.getDefaultWeight(), 4);
+        }
         if (("POST".equals(m) || "DELETE".equals(m))
                 && (p.startsWith("/api/v1/order") || p.startsWith("/api/v1/orders"))) {
             return props.getOrderWeight();

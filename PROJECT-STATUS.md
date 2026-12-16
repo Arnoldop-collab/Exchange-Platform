@@ -78,7 +78,8 @@
 | M52 | GET /rateLimit/order | 完成验收 | 见 `docs/development/M52-ACCEPTANCE.md` |
 | M53 | POST /orderList/oto（OTO） | 完成验收 | 见 `docs/development/M53-ACCEPTANCE.md` |
 | M54 | POST /orderList/otoco（OTOCO） | 完成验收 | 见 `docs/development/M54-ACCEPTANCE.md` |
-| M55+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M55 | openOrderList / allOrderList | 完成验收 | 见 `docs/development/M55-ACCEPTANCE.md` |
+| M56+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -133,6 +134,6 @@
 
 1. 人工评审 Blueprint  
 2. **P1** secret KMS / 备份恢复码  
-3. openOrderList/allOrderList 查询补齐 / 提现审批流  
+3. 提现审批流 / secret KMS / 压测基线  
 4. 真实资金相关开发保持关闭  
 

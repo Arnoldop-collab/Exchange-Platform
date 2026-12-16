@@ -266,12 +266,62 @@ public class OrderController {
         return ApiResponse.ok(orderService.getOrderList(accountId, listId), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot–style query order list by orderListId and/or origClientOrderId. */
+    @GetMapping({"/orderList", "/orderLists"})
+    public ApiResponse<OcoOrderListView> queryOrderList(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long orderListId,
+            @RequestParam(required = false) String origClientOrderId) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.queryOrderList(accountId, orderListId, origClientOrderId),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style open order lists (EXECUTING). */
+    @GetMapping({"/openOrderList", "/openOrderLists"})
+    public ApiResponse<List<OcoOrderListView>> openOrderLists(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(orderService.openOrderLists(accountId), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style all order lists (optional fromId / startTime / endTime / limit). */
+    @GetMapping({"/allOrderList", "/allOrderLists"})
+    public ApiResponse<List<OcoOrderListView>> allOrderLists(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long fromId,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(defaultValue = "500") int limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                orderService.allOrderLists(accountId, fromId, startTime, endTime, limit),
+                UUID.randomUUID().toString());
+    }
+
     @DeleteMapping({"/orderList/{listId}", "/orderLists/{listId}"})
     public ApiResponse<OcoOrderListView> cancelOrderList(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable("listId") long listId) {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
                 orderService.cancelOrderList(principal.userId(), accountId, listId), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style cancel order list by orderListId and/or listClientOrderId. */
+    @DeleteMapping({"/orderList", "/orderLists"})
+    public ApiResponse<OcoOrderListView> cancelOrderListByQuery(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long orderListId,
+            @RequestParam(required = false) String listClientOrderId,
+            @RequestParam(required = false) String origClientOrderId) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        String clientId = listClientOrderId != null && !listClientOrderId.isBlank()
+                ? listClientOrderId
+                : origClientOrderId;
+        return ApiResponse.ok(
+                orderService.cancelOrderListByQuery(principal.userId(), accountId, orderListId, clientId),
+                UUID.randomUUID().toString());
     }
 
     public record CancelReplaceRequest(

@@ -188,6 +188,18 @@ export const exchangeApi = {
   cancelOrderList(listId: number) {
     return apiDelete<OcoOrderListView>(`/api/v1/orderList/${listId}`)
   },
+  queryOrderList(params: { orderListId?: number; origClientOrderId?: string }) {
+    return apiGet<OcoOrderListView>('/api/v1/orderList', params)
+  },
+  openOrderLists() {
+    return apiGet<OcoOrderListView[]>('/api/v1/openOrderList')
+  },
+  allOrderLists(params?: { fromId?: number; startTime?: number; endTime?: number; limit?: number }) {
+    return apiGet<OcoOrderListView[]>('/api/v1/allOrderList', params)
+  },
+  cancelOrderListByQuery(params: { orderListId?: number; listClientOrderId?: string }) {
+    return apiDelete<OcoOrderListView>('/api/v1/orderList', params)
+  },
   klines(symbol: string, interval = '1m', limit = 120) {
     return apiGet<KlineRow[]>('/api/v1/klines', { symbol, interval, limit })
   },
