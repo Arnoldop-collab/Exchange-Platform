@@ -113,8 +113,12 @@ export const exchangeApi = {
     quoteOrderQty?: string
     clientOrderId: string
     selfTradePreventionMode?: string
+    newOrderRespType?: 'ACK' | 'RESULT' | 'FULL'
   }) {
-    return apiPost<OrderView>('/api/v1/order', body)
+    return apiPost<OrderView & { fills?: unknown[]; transactTime?: number }>(
+      '/api/v1/order',
+      body,
+    )
   },
   /** Binance Spot order/test — validate only, no fill / freeze. */
   testOrder(body: {

@@ -74,7 +74,8 @@
 | M48 | DELETE /order 查询撤单 | 完成验收 | 见 `docs/development/M48-ACCEPTANCE.md` |
 | M49 | JWT refresh/logout | 完成验收 | 见 `docs/development/M49-ACCEPTANCE.md` |
 | M50 | 模拟提现 | 完成验收 | 见 `docs/development/M50-ACCEPTANCE.md` |
-| M51+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M51 | newOrderRespType | 完成验收 | 见 `docs/development/M51-ACCEPTANCE.md` |
+| M52+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -1,9 +1,12 @@
 package com.exchange.core.order.api;
 
+import com.exchange.core.clearing.TradeQueryService;
+import com.exchange.core.clearing.TradeView;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.CancelReplaceView;
+import com.exchange.core.order.domain.NewOrderRespTypes;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.service.OrderService;
@@ -38,11 +41,17 @@ public class OrderController {
 
     private final OrderService orderService;
     private final SymbolCatalog symbolCatalog;
+    private final TradeQueryService tradeQueryService;
     private final JdbcTemplate jdbc;
 
-    public OrderController(OrderService orderService, SymbolCatalog symbolCatalog, JdbcTemplate jdbc) {
+    public OrderController(
+            OrderService orderService,
+            SymbolCatalog symbolCatalog,
+            TradeQueryService tradeQueryService,
+            JdbcTemplate jdbc) {
         this.orderService = orderService;
         this.symbolCatalog = symbolCatalog;
+        this.tradeQueryService = tradeQueryService;
         this.jdbc = jdbc;
     }
 
@@ -56,10 +65,11 @@ public class OrderController {
             @DecimalMin("0.00000001") BigDecimal quantity,
             @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
             @NotBlank @Size(max = 64) String clientOrderId,
-            @JsonAlias("selfTradePreventionMode") String selfTradePreventionMode) {}
+            @JsonAlias("selfTradePreventionMode") String selfTradePreventionMode,
+            @JsonAlias("newOrderRespType") String newOrderRespType) {}
 
     @PostMapping({"/orders", "/order"})
-    public ApiResponse<OrderView> place(
+    public ApiResponse<Map<String, Object>> place(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOrderRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
         OrderView order = orderService.place(new PlaceOrderCommand(
@@ -76,7 +86,13 @@ public class OrderController {
                 request.clientOrderId(),
                 null,
                 request.selfTradePreventionMode()));
-        return ApiResponse.ok(order, UUID.randomUUID().toString());
+        String respType = NewOrderRespTypes.resolve(request.newOrderRespType(), order.type());
+        List<TradeView> fills = List.of();
+        if ("FULL".equals(respType)) {
+            fills = tradeQueryService.listForOrder(accountId, order.orderId());
+        }
+        return ApiResponse.ok(
+                NewOrderRespTypes.project(order, respType, fills), UUID.randomUUID().toString());
     }
 
     /**

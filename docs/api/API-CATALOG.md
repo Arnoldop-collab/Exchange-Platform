@@ -25,7 +25,7 @@
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
-| POST | `/api/v1/order` / `/api/v1/orders` | LIMIT/MARKET/… + 可选 `selfTradePreventionMode` | M3/M5/M10/M11/M23/M39 |
+| POST | `/api/v1/order` / `/api/v1/orders` | LIMIT/MARKET/… + STP；可选 `newOrderRespType` ACK/RESULT/FULL | M3/M5/M10/M11/M23/M39/M51 |
 | POST | `/api/v1/order/test` | 与下单相同校验；成功返回空对象；不冻结/不成交 | M46 |
 | POST | `/api/v1/order/oco` | OCO 双腿下单 | M19 |
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
