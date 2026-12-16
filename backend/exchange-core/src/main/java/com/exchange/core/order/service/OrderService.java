@@ -139,6 +139,28 @@ public class OrderService {
             String pendingTimeInForce,
             String pendingClientOrderId) {}
 
+    public record PlaceOtocoCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            String listClientOrderId,
+            String workingType,
+            String workingSide,
+            BigDecimal workingPrice,
+            BigDecimal workingQuantity,
+            String workingTimeInForce,
+            String workingClientOrderId,
+            String pendingSide,
+            BigDecimal pendingQuantity,
+            String pendingAboveType,
+            BigDecimal pendingAbovePrice,
+            String pendingAboveTimeInForce,
+            String pendingAboveClientOrderId,
+            String pendingBelowType,
+            BigDecimal pendingBelowPrice,
+            BigDecimal pendingBelowStopPrice,
+            String pendingBelowClientOrderId) {}
+
     public record PlaceOcoCommand(
             UUID userId,
             UUID accountId,
@@ -170,7 +192,7 @@ public class OrderService {
             String clientOrderId) {}
 
     /**
-     * Binance SpotÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂstyle cancel-then-place.
+     * Binance SpotÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂstyle cancel-then-place.
      * STOP_ON_FAILURE: cancel must succeed before place.
      * ALLOW_FAILURE: place even when cancel fails.
      */
@@ -898,7 +920,7 @@ public class OrderService {
                 return ask;
             }
         } catch (Exception ignored) {
-            // matching down ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ?fall through to ticker
+            // matching down ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ?fall through to ticker
         }
         return jdbc.query(
                 "SELECT last_price FROM market_ticker WHERE symbol = ?",
@@ -1089,7 +1111,7 @@ public class OrderService {
 
     /**
      * After a listed order reaches FILLED/CANCELED/EXPIRED:
-     * OCO ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ cancel remaining open legs; OTO ÃÂÃÂ¢ÃÂÃÂÃÂÃÂ working FILLED activates pending, else cancel siblings.
+     * OCO ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ cancel remaining open legs; OTO ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ working FILLED activates pending, else cancel siblings.
      */
     @Transactional
     public void onOrderTerminal(OrderTerminalEvent event) {
@@ -1101,7 +1123,9 @@ public class OrderService {
             return;
         }
         String contingency = contingencyType(event.orderListId());
-        if ("OTO".equals(contingency)) {
+        if ("OTOCO".equals(contingency)) {
+            handleOtocoTerminal(event.orderId(), event.orderListId(), st);
+        } else if ("OTO".equals(contingency)) {
             handleOtoTerminal(event.orderId(), event.orderListId(), st);
         } else {
             cancelOpenSiblings(event.orderId(), event.orderListId());
@@ -1292,7 +1316,7 @@ public class OrderService {
         }, keyHolder);
         long listId = keyHolder.getKey().longValue();
 
-        // Working first (lower id) ÃÂ¢ÃÂÃÂ must go on book immediately.
+        // Working first (lower id) ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ must go on book immediately.
         place(new PlaceOrderCommand(
                 cmd.userId(),
                 cmd.accountId(),
@@ -1321,6 +1345,152 @@ public class OrderService {
                 cmd.pendingQuantity(),
                 null,
                 pendingClientOrderId,
+                listId,
+                null,
+                true));
+
+        return requireOrderList(cmd.accountId(), listId);
+    }
+
+    /**
+     * Binance Spot-style OTOCO: working on book; two deferred pending legs form an OCO pair after
+     * working fully fills.
+     */
+    @Transactional
+    public OcoOrderListView placeOtoco(PlaceOtocoCommand cmd) {
+        String listClientOrderId = cmd.listClientOrderId() == null ? "" : cmd.listClientOrderId().trim();
+        if (listClientOrderId.isEmpty() || listClientOrderId.length() > 64) {
+            throw new BusinessException(
+                    "INVALID_LIST_CLIENT_ORDER_ID", "listClientOrderId required (max 64)", HttpStatus.BAD_REQUEST);
+        }
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OcoOrderListView existing = findListByClientOrderId(cmd.accountId(), listClientOrderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        String workingType = cmd.workingType() == null ? "" : cmd.workingType().trim().toUpperCase();
+        if (!"LIMIT".equals(workingType) && !"LIMIT_MAKER".equals(workingType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OTOCO workingType must be LIMIT or LIMIT_MAKER",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String workingSide = normalizeSide(cmd.workingSide());
+        String pendingSide = normalizeSide(cmd.pendingSide());
+
+        String aboveType = cmd.pendingAboveType() == null ? "" : cmd.pendingAboveType().trim().toUpperCase();
+        if (!"LIMIT".equals(aboveType) && !"LIMIT_MAKER".equals(aboveType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OTOCO pendingAboveType must be LIMIT or LIMIT_MAKER",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String belowType = cmd.pendingBelowType() == null || cmd.pendingBelowType().isBlank()
+                ? "STOP_LOSS_LIMIT"
+                : cmd.pendingBelowType().trim().toUpperCase();
+        if (!StopTriggerRules.isStopLimitType(belowType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OTOCO pendingBelowType must be STOP_LOSS_LIMIT or TAKE_PROFIT_LIMIT",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        if (cmd.workingQuantity() == null || cmd.workingQuantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingQuantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingQuantity() == null || cmd.pendingQuantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingQuantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.workingPrice() == null || cmd.workingPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingPrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingAbovePrice() == null || cmd.pendingAbovePrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingAbovePrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingBelowStopPrice() == null || cmd.pendingBelowStopPrice().signum() <= 0) {
+            throw new BusinessException(
+                    "STOP_PRICE_REQUIRED", "pendingBelowStopPrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingBelowPrice() == null || cmd.pendingBelowPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingBelowPrice required", HttpStatus.BAD_REQUEST);
+        }
+
+        SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
+        assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, 3, 1);
+
+        String workingClientOrderId = resolveLegClientId(cmd.workingClientOrderId(), listClientOrderId, "W");
+        String aboveClientOrderId = resolveLegClientId(cmd.pendingAboveClientOrderId(), listClientOrderId, "A");
+        String belowClientOrderId = resolveLegClientId(cmd.pendingBelowClientOrderId(), listClientOrderId, "B");
+        if (workingClientOrderId.equals(aboveClientOrderId)
+                || workingClientOrderId.equals(belowClientOrderId)
+                || aboveClientOrderId.equals(belowClientOrderId)) {
+            throw new BusinessException(
+                    "INVALID_CLIENT_ORDER_ID",
+                    "working/pendingAbove/pendingBelow clientOrderId must differ",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        String workingTif = resolveOtoTif(workingType, cmd.workingTimeInForce());
+        String aboveTif = resolveOtoTif(aboveType, cmd.pendingAboveTimeInForce());
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var ps = connection.prepareStatement(
+                    """
+                    INSERT INTO order_lists (account_id, symbol, list_client_order_id, contingency_type, list_status)
+                    VALUES (?, ?, ?, 'OTOCO', 'EXECUTING')
+                    """,
+                    new String[] {"id"});
+            ps.setObject(1, cmd.accountId());
+            ps.setString(2, cmd.symbol().toUpperCase());
+            ps.setString(3, listClientOrderId);
+            return ps;
+        }, keyHolder);
+        long listId = keyHolder.getKey().longValue();
+
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                workingSide,
+                workingType,
+                workingTif,
+                cmd.workingPrice(),
+                null,
+                cmd.workingQuantity(),
+                null,
+                workingClientOrderId,
+                listId,
+                null,
+                false));
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                pendingSide,
+                aboveType,
+                aboveTif,
+                cmd.pendingAbovePrice(),
+                null,
+                cmd.pendingQuantity(),
+                null,
+                aboveClientOrderId,
+                listId,
+                null,
+                true));
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                pendingSide,
+                belowType,
+                "GTC",
+                cmd.pendingBelowPrice(),
+                cmd.pendingBelowStopPrice(),
+                cmd.pendingQuantity(),
+                null,
+                belowClientOrderId,
                 listId,
                 null,
                 true));
@@ -1402,6 +1572,52 @@ public class OrderService {
             if (working != null && OrderStatus.valueOf((String) working.get("status")).isOpen()) {
                 cancelOneInternal(workingId, working, "OTO pending terminated", false);
             }
+        }
+    }
+
+    private void handleOtocoTerminal(long terminalOrderId, long listId, String status) {
+        List<Long> legIds = jdbc.query(
+                "SELECT id FROM orders WHERE order_list_id = ? ORDER BY id FOR UPDATE",
+                (rs, i) -> rs.getLong(1),
+                listId);
+        if (legIds.size() < 3) {
+            cancelOpenSiblings(terminalOrderId, listId);
+            return;
+        }
+        long workingId = legIds.get(0);
+        long aboveId = legIds.get(1);
+        long belowId = legIds.get(2);
+
+        if (terminalOrderId == workingId) {
+            if ("FILLED".equals(status)) {
+                activatePendingOto(aboveId);
+                activatePendingOto(belowId);
+            } else {
+                cancelOpenSibling(aboveId, "OTOCO working terminated");
+                cancelOpenSibling(belowId, "OTOCO working terminated");
+            }
+            return;
+        }
+
+        // Pending leg terminal: cancel remaining open siblings (other pending and/or working).
+        cancelOpenSibling(workingId == terminalOrderId ? -1 : workingId, "OTOCO sibling canceled");
+        if (terminalOrderId == aboveId) {
+            cancelOpenSibling(belowId, "OTOCO sibling canceled");
+        } else if (terminalOrderId == belowId) {
+            cancelOpenSibling(aboveId, "OTOCO sibling canceled");
+        } else {
+            cancelOpenSibling(aboveId, "OTOCO sibling canceled");
+            cancelOpenSibling(belowId, "OTOCO sibling canceled");
+        }
+    }
+
+    private void cancelOpenSibling(long orderId, String reason) {
+        if (orderId <= 0) {
+            return;
+        }
+        Map<String, Object> row = loadOrderForUpdate(orderId);
+        if (row != null && OrderStatus.valueOf((String) row.get("status")).isOpen()) {
+            cancelOneInternal(orderId, row, reason, false);
         }
     }
 

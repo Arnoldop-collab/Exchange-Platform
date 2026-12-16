@@ -43,6 +43,7 @@ export function TradePage() {
     | 'TAKE_PROFIT_LIMIT'
     | 'OCO'
     | 'OTO'
+    | 'OTOCO'
   >('LIMIT')
   const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK' | 'GTX'>('GTC')
@@ -134,6 +135,14 @@ export function TradePage() {
 
   const placeOtoMut = useMutation({
     mutationFn: exchangeApi.placeOto,
+    onSuccess: async () => {
+      message.success(t('orderPlaced'))
+      await invalidateTrade()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const placeOtocoMut = useMutation({
+    mutationFn: exchangeApi.placeOtoco,
     onSuccess: async () => {
       message.success(t('orderPlaced'))
       await invalidateTrade()
@@ -428,6 +437,7 @@ export function TradePage() {
                   { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
                   { value: 'OCO', label: 'OCO' },
                   { value: 'OTO', label: 'OTO' },
+                  { value: 'OTOCO', label: 'OTOCO' },
                 ]}
                 onChange={(v) => {
                   setOrderType(v)
@@ -473,6 +483,9 @@ export function TradePage() {
               initialValues={{
                 price: 50000,
                 pendingPrice: 52000,
+                pendingAbovePrice: 52000,
+                pendingBelowStopPrice: 48000,
+                pendingBelowPrice: 47500,
                 stopPrice: 49000,
                 stopLimitPrice: 48500,
                 quantity: 0.01,
@@ -512,6 +525,28 @@ export function TradePage() {
                   })
                   return
                 }
+                if (orderType === 'OTOCO') {
+                  const listId = clientOrderId('otoco')
+                  const pendingSide = side === 'BUY' ? 'SELL' : 'BUY'
+                  placeOtocoMut.mutate({
+                    symbol: SYMBOL,
+                    listClientOrderId: listId,
+                    workingType: 'LIMIT',
+                    workingSide: side,
+                    workingPrice: String(v.price),
+                    workingQuantity: String(v.quantity),
+                    workingTimeInForce: 'GTC',
+                    pendingSide,
+                    pendingQuantity: String(v.quantity),
+                    pendingAboveType: 'LIMIT',
+                    pendingAbovePrice: String(v.pendingAbovePrice),
+                    pendingAboveTimeInForce: 'GTC',
+                    pendingBelowType: 'STOP_LOSS_LIMIT',
+                    pendingBelowStopPrice: String(v.pendingBelowStopPrice),
+                    pendingBelowPrice: String(v.pendingBelowPrice),
+                  })
+                  return
+                }
                 const byQuote = orderType === 'MARKET' && marketMode === 'QUOTE'
                 const stopLimit =
                   orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
@@ -543,10 +578,11 @@ export function TradePage() {
               orderType === 'STOP_LOSS_LIMIT' ||
               orderType === 'TAKE_PROFIT_LIMIT' ||
               orderType === 'OCO' ||
-              orderType === 'OTO' ? (
+              orderType === 'OTO' ||
+              orderType === 'OTOCO' ? (
                 <Form.Item
                   name="price"
-                  label={orderType === 'OCO' || orderType === 'OTO' ? 'Working / limit price' : t('price')}
+                  label={orderType === 'OCO' || orderType === 'OTO' || orderType === 'OTOCO' ? 'Working / limit price' : t('price')}
                   rules={[{ required: true }]}
                 >
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
@@ -556,6 +592,19 @@ export function TradePage() {
                 <Form.Item name="pendingPrice" label="Pending limit price" rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
+              ) : null}
+              {orderType === 'OTOCO' ? (
+                <>
+                  <Form.Item name="pendingAbovePrice" label="Pending above price" rules={[{ required: true }]}>
+                    <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                  </Form.Item>
+                  <Form.Item name="pendingBelowStopPrice" label="Pending below stop" rules={[{ required: true }]}>
+                    <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                  </Form.Item>
+                  <Form.Item name="pendingBelowPrice" label="Pending below limit" rules={[{ required: true }]}>
+                    <InputNumber style={{ width: '100%' }} min={0} step={1} />
+                  </Form.Item>
+                </>
               ) : null}
               {orderType === 'STOP_LOSS' ||
               orderType === 'TAKE_PROFIT' ||
@@ -584,7 +633,7 @@ export function TradePage() {
                 type="primary"
                 htmlType="submit"
                 block
-                loading={placeMut.isPending || placeOcoMut.isPending || placeOtoMut.isPending}
+                loading={placeMut.isPending || placeOcoMut.isPending || placeOtoMut.isPending || placeOtocoMut.isPending}
                 danger={side === 'SELL'}
               >
                 {side === 'BUY' ? t('buy') : t('sell')} {SYMBOL} {orderType}

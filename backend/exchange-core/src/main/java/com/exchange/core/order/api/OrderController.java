@@ -15,6 +15,7 @@ import com.exchange.core.order.service.OrderService.CancelReplaceCommand;
 import com.exchange.core.order.service.OrderService.PlaceOcoCommand;
 import com.exchange.core.order.service.OrderService.PlaceOrderCommand;
 import com.exchange.core.order.service.OrderService.PlaceOtoCommand;
+import com.exchange.core.order.service.OrderService.PlaceOtocoCommand;
 import com.exchange.core.order.service.SymbolCatalog;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.validation.Valid;
@@ -206,6 +207,55 @@ public class OrderController {
                 request.pendingQuantity(),
                 request.pendingTimeInForce(),
                 request.pendingClientOrderId()));
+        return ApiResponse.ok(list, UUID.randomUUID().toString());
+    }
+
+    public record PlaceOtocoRequest(
+            @NotBlank String symbol,
+            @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
+            @NotBlank @JsonAlias("workingType") String workingType,
+            @NotBlank @JsonAlias("workingSide") String workingSide,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingPrice") BigDecimal workingPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingQuantity") BigDecimal workingQuantity,
+            @JsonAlias("workingTimeInForce") String workingTimeInForce,
+            @Size(max = 64) @JsonAlias("workingClientOrderId") String workingClientOrderId,
+            @NotBlank @JsonAlias("pendingSide") String pendingSide,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingQuantity") BigDecimal pendingQuantity,
+            @NotBlank @JsonAlias("pendingAboveType") String pendingAboveType,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingAbovePrice") BigDecimal pendingAbovePrice,
+            @JsonAlias("pendingAboveTimeInForce") String pendingAboveTimeInForce,
+            @Size(max = 64) @JsonAlias("pendingAboveClientOrderId") String pendingAboveClientOrderId,
+            @JsonAlias("pendingBelowType") String pendingBelowType,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingBelowPrice") BigDecimal pendingBelowPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingBelowStopPrice") BigDecimal pendingBelowStopPrice,
+            @Size(max = 64) @JsonAlias("pendingBelowClientOrderId") String pendingBelowClientOrderId) {}
+
+    /** Binance Spot–style OTOCO: working fills then activates pendingAbove + pendingBelow as OCO. */
+    @PostMapping({"/orderList/otoco", "/order/otoco"})
+    public ApiResponse<OcoOrderListView> placeOtoco(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOtocoRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OcoOrderListView list = orderService.placeOtoco(new PlaceOtocoCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.listClientOrderId(),
+                request.workingType(),
+                request.workingSide(),
+                request.workingPrice(),
+                request.workingQuantity(),
+                request.workingTimeInForce(),
+                request.workingClientOrderId(),
+                request.pendingSide(),
+                request.pendingQuantity(),
+                request.pendingAboveType(),
+                request.pendingAbovePrice(),
+                request.pendingAboveTimeInForce(),
+                request.pendingAboveClientOrderId(),
+                request.pendingBelowType(),
+                request.pendingBelowPrice(),
+                request.pendingBelowStopPrice(),
+                request.pendingBelowClientOrderId()));
         return ApiResponse.ok(list, UUID.randomUUID().toString());
     }
 

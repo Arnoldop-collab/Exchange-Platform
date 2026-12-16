@@ -77,7 +77,8 @@
 | M51 | newOrderRespType | 完成验收 | 见 `docs/development/M51-ACCEPTANCE.md` |
 | M52 | GET /rateLimit/order | 完成验收 | 见 `docs/development/M52-ACCEPTANCE.md` |
 | M53 | POST /orderList/oto（OTO） | 完成验收 | 见 `docs/development/M53-ACCEPTANCE.md` |
-| M54+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M54 | POST /orderList/otoco（OTOCO） | 完成验收 | 见 `docs/development/M54-ACCEPTANCE.md` |
+| M55+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -98,7 +99,7 @@
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件单（M18/M26）~~ → **已关闭 STOP/TP LIMIT + MARKET**；缺 trailing 
-15. ~~OCO/OTO（M19/M53）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTOCO / 多实例事件总线  
+15. ~~OCO/OTO/OTOCO（M19/M53/M54）~~ → **已关闭（LOCAL Spot 切片）**；缺 OPO / 多实例事件总线  
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
@@ -132,6 +133,6 @@
 
 1. 人工评审 Blueprint  
 2. **P1** secret KMS / 备份恢复码  
-3. 增量 depthUpdate / OTOCO / 提现审批流  
+3. openOrderList/allOrderList 查询补齐 / 提现审批流  
 4. 真实资金相关开发保持关闭  
 
