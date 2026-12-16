@@ -72,7 +72,8 @@
 | M46 | POST /order/test | 完成验收 | 见 `docs/development/M46-ACCEPTANCE.md` |
 | M47 | GET /order + bookTicker 批量 | 完成验收 | 见 `docs/development/M47-ACCEPTANCE.md` |
 | M48 | DELETE /order 查询撤单 | 完成验收 | 见 `docs/development/M48-ACCEPTANCE.md` |
-| M49+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M49 | JWT refresh/logout | 完成验收 | 见 `docs/development/M49-ACCEPTANCE.md` |
+| M50+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

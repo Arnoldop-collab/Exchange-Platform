@@ -46,4 +46,8 @@ public class JwtService {
     public long accessTtlSeconds() {
         return properties.getAccessTokenTtlSeconds();
     }
+
+    public long refreshTtlSeconds() {
+        return properties.getRefreshTokenTtlSeconds();
+    }
 }

@@ -19,6 +19,8 @@ export type AuthData = {
   accessToken: string
   tokenType?: string
   expiresInSeconds?: number
+  refreshToken?: string
+  refreshExpiresInSeconds?: number
   user?: UserProfile
 }
 

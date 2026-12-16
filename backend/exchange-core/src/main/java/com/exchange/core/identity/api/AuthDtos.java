@@ -20,10 +20,16 @@ public final class AuthDtos {
             @NotBlank String password,
             String totpCode) {}
 
+    public record RefreshRequest(@NotBlank String refreshToken) {}
+
+    public record LogoutRequest(String refreshToken) {}
+
     public record TokenResponse(
             String accessToken,
             String tokenType,
             long expiresInSeconds,
+            String refreshToken,
+            long refreshExpiresInSeconds,
             UserProfile user) {}
 
     public record UserProfile(

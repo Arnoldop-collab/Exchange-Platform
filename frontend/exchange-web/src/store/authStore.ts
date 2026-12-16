@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { exchangeApi } from '../api/exchange'
-import { getToken, setToken } from '../api/client'
+import { getRefreshToken, getToken, setRefreshToken, setToken } from '../api/client'
 
 type AuthState = {
   token: string | null
@@ -9,7 +9,12 @@ type AuthState = {
   hydrate: () => Promise<void>
   login: (email: string, password: string, totpCode?: string) => Promise<void>
   register: (email: string, password: string, displayName: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
+}
+
+function persistSession(accessToken: string, refreshToken?: string | null) {
+  setToken(accessToken)
+  if (refreshToken) setRefreshToken(refreshToken)
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -26,7 +31,19 @@ export const useAuthStore = create<AuthState>((set) => ({
       const me = await exchangeApi.me()
       set({ token, email: me.email })
     } catch {
+      const refresh = getRefreshToken()
+      if (refresh) {
+        try {
+          const data = await exchangeApi.refresh(refresh)
+          persistSession(data.accessToken, data.refreshToken)
+          set({ token: data.accessToken, email: data.user?.email ?? null })
+          return
+        } catch {
+          /* fall through */
+        }
+      }
       setToken(null)
+      setRefreshToken(null)
       set({ token: null, email: null })
     }
   },
@@ -34,7 +51,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ loading: true })
     try {
       const data = await exchangeApi.login(email, password, totpCode)
-      setToken(data.accessToken)
+      persistSession(data.accessToken, data.refreshToken)
       set({ token: data.accessToken, email: data.user?.email ?? email })
     } finally {
       set({ loading: false })
@@ -44,14 +61,21 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ loading: true })
     try {
       const data = await exchangeApi.register(email, password, displayName)
-      setToken(data.accessToken)
+      persistSession(data.accessToken, data.refreshToken)
       set({ token: data.accessToken, email: data.user?.email ?? email })
     } finally {
       set({ loading: false })
     }
   },
-  logout() {
+  async logout() {
+    const refresh = getRefreshToken()
+    try {
+      await exchangeApi.logout(refresh)
+    } catch {
+      /* local clear still */
+    }
     setToken(null)
+    setRefreshToken(null)
     set({ token: null, email: null })
   },
 }))

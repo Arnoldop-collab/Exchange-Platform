@@ -31,6 +31,15 @@ export const exchangeApi = {
       ...(totpCode ? { totpCode } : {}),
     })
   },
+  refresh(refreshToken: string) {
+    return apiPost<AuthData>('/api/v1/auth/refresh', { refreshToken })
+  },
+  logout(refreshToken?: string | null) {
+    return apiPost<{ loggedOut: boolean }>(
+      '/api/v1/auth/logout',
+      refreshToken ? { refreshToken } : {},
+    )
+  },
   me() {
     return apiGet<UserProfile>('/api/v1/auth/me')
   },
