@@ -58,6 +58,7 @@ class ExchangeInfoCapabilitiesTest {
         List<Map<String, Object>> filters = (List<Map<String, Object>>) s.get("filters");
         assertTrue(filters.stream().anyMatch(f -> "TRAILING_DELTA".equals(f.get("filterType"))));
         assertTrue(filters.stream().anyMatch(f -> "ICEBERG_PARTS".equals(f.get("filterType"))));
+        assertTrue(filters.stream().anyMatch(f -> "MAX_NUM_ICEBERG_ORDERS".equals(f.get("filterType"))));
         assertEquals(true, s.get("cancelReplaceAllowed"));
         assertEquals(true, s.get("quoteOrderQtyMarketAllowed"));
     }

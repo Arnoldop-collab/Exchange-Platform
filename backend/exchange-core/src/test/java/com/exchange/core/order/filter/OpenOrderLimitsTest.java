@@ -57,4 +57,17 @@ class OpenOrderLimitsTest {
         assertEquals(false, OpenOrderLimits.isAlgoType("LIMIT"));
         assertEquals(false, OpenOrderLimits.isAlgoType("MARKET"));
     }
+
+    @Test
+    void rejectsMaxNumIcebergOrders() {
+        BusinessException ex = assertThrows(
+                BusinessException.class, () -> OpenOrderLimits.assertIcebergWithinLimit(5, 1, 5));
+        assertEquals("MAX_NUM_ICEBERG_ORDERS", ex.getCode());
+    }
+
+    @Test
+    void acceptsIcebergUnderCap() {
+        assertDoesNotThrow(() -> OpenOrderLimits.assertIcebergWithinLimit(4, 1, 5));
+        assertDoesNotThrow(() -> OpenOrderLimits.assertIcebergWithinLimit(5, 0, 5));
+    }
 }

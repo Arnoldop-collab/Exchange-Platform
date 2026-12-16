@@ -3,9 +3,11 @@
 | 属性 | 值 |
 |------|-----|
 | 文档编号 | ARCH-001 |
-| 版本 | 0.2.0 |
+| 版本 | 0.3.0 |
 | 状态 | Draft · 待审核 |
+| 更新日期 | 2026-12-17 |
 | 升级 | 生产级蓝图见 [PRODUCTION-ARCHITECTURE-BLUEPRINT](PRODUCTION-ARCHITECTURE-BLUEPRINT.md) |
+| 面试手册 | [docs/interview/01-EXCHANGE-CORE-ARCHITECTURE.md](../interview/01-EXCHANGE-CORE-ARCHITECTURE.md) |
 
 ---
 
@@ -39,65 +41,76 @@ flowchart TB
     ADM[exchange-admin]
   end
   subgraph BE[Backend]
-    GW[exchange-gateway]
-    CORE[exchange-core]
+    CORE[exchange-core Modular Monolith]
   end
-  ME[matching-core]
+  ME[matching-core SingleWriter]
   ADP[binance-adapter]
   subgraph Data
-    PG[(PostgreSQL)]
-    RD[(Redis)]
-    KF[(Kafka)]
-    CH[(ClickHouse)]
+    PG[(PostgreSQL Authority)]
+    RD[(Redis NonAuthority)]
+    KF[[Kafka Target]]
+    CH[(ClickHouse Later)]
   end
-  WEB --> GW --> CORE
-  ADM --> GW
   WEB --> CORE
-  CORE --> KF
-  KF --> ME
-  ME --> KF
+  ADM --> CORE
+  CORE -->|"Place/Cancel HTTP now"| ME
+  ME -->|"MatchResult sync now"| CORE
   CORE --> PG
-  CORE --> RD
-  ME --> PG
+  CORE -.-> RD
+  CORE -.-> KF
+  ME -.-> KF
   ADP -.-> CORE
-  CORE --> CH
+  CORE -.-> CH
 ```
+
+**LOCAL 现状：** OMS ↔ Matching 为同步 HTTP（`:18091` ↔ `:18092`）；生产目标为 Kafka 分区单写者 + TradeEvent 消费。见蓝图与面试手册。
 
 ## 5. 组件职责
 
 | 组件 | 职责 |
 |------|------|
-| exchange-gateway | 鉴权、限流、路由、OpenAPI 聚合（可先与 core 同栈简化） |
-| exchange-core | 账户/订单/资产/账本/清算/行情/风控/管理 |
-| matching-core | 订单簿、撮合、快照、事件日志 |
-| binance-adapter | Testnet REST/WS 协议适配 |
-| PostgreSQL | 业务 + 账本权威 |
-| Redis | 会话、行情快照、限流 |
-| Kafka | 命令/事件传输 |
+| exchange-core | identity / OMS / ledger / clearing / market / reconciliation / rate-limit（模块化单体） |
+| matching-core | 内存订单簿、价格-时间优先、iceberg 可见切片、journal/snapshot |
+| exchange-web / exchange-admin | 现货交易 UI / 运营审计 UI |
+| binance-adapter | Testnet REST/WS；**不**当本地撮合 |
+| PostgreSQL | 业务 + 账本权威（Flyway） |
+| Redis | 限流/会话目标位；**禁止**作资金权威 |
+| Kafka | 目标命令/事件总线（Compose 已备；LOCAL 多用 HTTP + Outbox relay） |
 | ClickHouse | 后期行情/成交分析 |
 
-## 6. 技术选型
+## 6. 核心技术栈（本仓库）
 
-见项目 README 与 ADR-002/003/007/008。
+| 层 | 选型 | ADR / 说明 |
+|----|------|------------|
+| 语言运行时 | Java 21 | [ADR-002](../adr/ADR-002-java-stack.md) |
+| 业务框架 | Spring Boot 3.3、Spring Security、JDBC/MyBatis-Plus | 模块化单体 [ADR-001](../adr/ADR-001-modular-monolith.md) |
+| 撮合 | 独立 Spring Boot JAR、内存簿 + 文件 journal | [ADR-004](../adr/ADR-004-matching-engine-process.md) |
+| 资金库 | PostgreSQL + Flyway；金额仅 BigDecimal | [ADR-005](../adr/ADR-005-ledger-model.md)、[ADR-007](../adr/ADR-007-database-choice.md) |
+| 前端 | React 19 + TypeScript + Vite + Ant Design + TanStack Query | [ADR-003](../adr/ADR-003-react-frontend.md) |
+| 消息（目标） | Kafka | [ADR-006](../adr/ADR-006-kafka-events.md) |
+| 本地基建 | Docker Compose（PG/Redis/Kafka/Prometheus） | [ADR-008](../adr/ADR-008-docker-local.md) |
+| 外部适配 | binance-adapter（Testnet） | [ADR-009](../adr/ADR-009-exchange-adapter.md)、[ADR-010](../adr/ADR-010-sim-vs-real-isolation.md) |
 
-## 7. 关键数据流（下单）
+**端口：** web `5173` · admin `5174` · core `18091` · matching `18092` · Redis `16379` · Postgres `5432`
+
+## 7. 关键数据流（下单 · LOCAL 现状）
 
 ```mermaid
 sequenceDiagram
-  participant U as User
-  participant GW as Gateway
-  participant C as Core
-  participant K as Kafka
-  participant M as Matcher
-  U->>GW: POST /orders
-  GW->>C: place
-  C->>C: risk + reserve
-  C->>K: OrderCommand
-  K->>M: consume
-  M->>K: TradeEvent
-  K->>C: clear + project
-  C-->>U: order view
+  participant U as User_or_Web
+  participant C as exchange-core
+  participant M as matching-core
+  participant PG as PostgreSQL
+  U->>C: POST /api/v1/order
+  C->>C: filters OpenOrderLimits IcebergRules
+  C->>PG: reserve + insert order
+  C->>M: Place HTTP
+  M-->>C: trades + book state
+  C->>PG: applyTrade settle + outbox
+  C-->>U: ACK/RESULT/FULL
 ```
+
+生产目标序列仍为：`OrderCommand → Kafka → Matcher → TradeEvent → Clearing`（见蓝图）。
 
 ## 8. 异常处理
 

@@ -2,8 +2,8 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | 1.0.0 |
-| 日期 | 2026-12-16 |
+| 版本 | 1.1.0 |
+| 日期 | 2026-12-17 |
 | 定位 | 面试/内训知识库；对齐公开 Spot 行为 + Exchange-Platform 实现 |
 | 边界 | **不**描述币安未公开内部实现；**不**宣称本仓已生产准入 |
 
@@ -15,22 +15,22 @@
 
 ---
 
-## 2. 技术栈（本仓库真实选型）
+## 2. 核心技术栈（本仓库真实选型）
 
-| 层 | 技术 | 角色 |
-|----|------|------|
-| 前端 | React 19 + TypeScript + Vite + Ant Design + TanStack Query + Zustand + i18n | 现货交易 UI（M7） |
-| 业务后端 | Java 21 + Spring Boot 3.3 | 模块化单体 `exchange-core` |
-| 撮合 | Java 21 + Spring Boot（独立 JAR） | 内存订单簿 + journal/snapshot |
-| 资金权威 | PostgreSQL + Flyway | 账本分录、订单、成交、outbox |
-| 缓存 | Redis（端口映射 16379） | **非**资金权威；会话/限流/行情缓存目标位 |
-| 消息 | Kafka（Compose 有；LOCAL 现多用 HTTP + 进程内 Outbox relay） | 目标：命令/事件分区投递 |
-| 分析 | ClickHouse（后期） | 行情/成交分析 |
-| 观测 | Prometheus + Grafana | 基础设施已备 |
-| 外部 | `binance-adapter` | Testnet 适配；与 LOCAL 隔离 |
-| 部署 | Docker Compose → K8s（规划） | 本地多端口启动 |
+| 层 | 技术 | 角色 | 权威文档 |
+|----|------|------|----------|
+| 前端 | React 19 + TypeScript + Vite + Ant Design + TanStack Query + Zustand + i18n | 现货 UI / 深度图 / K 线 | ADR-003 |
+| 业务后端 | Java 21 + Spring Boot 3.3 + Spring Security + JDBC | 模块化单体 `exchange-core` | ADR-001/002 |
+| 撮合 | Java 21 独立 JAR；单写者内存簿；iceberg 可见切片 | Place/Cancel/depth；file journal | ADR-004 |
+| 资金权威 | PostgreSQL + Flyway；**仅** BigDecimal | 复式分录、订单、成交、outbox | ADR-005/007 |
+| 缓存 | Redis `:16379` | **非**资金权威；限流/会话目标位 | ARCH-001 |
+| 消息 | Kafka（目标）；LOCAL=HTTP MatchingClient + 进程内 Outbox relay | 命令/事件分区投递目标态 | ADR-006 |
+| 安全 | JWT+refresh、TOTP MFA、API Key HMAC、IP 白名单 | 程序化与登录门禁；缺 secret KMS | ARCH-014/016 |
+| 观测 | Prometheus + Grafana | Compose 已备 | ARCH-018 |
+| 外部 | `binance-adapter` | Testnet only；与 LOCAL 隔离 | ADR-009/010 |
+| 部署 | Docker Compose → K8s（规划） | 本地多端口 | ADR-008 / ARCH-007 |
 
-**端口速查：** web `5173` · core `18091` · matching `18092` · Redis `16379` · Postgres `5432`
+**端口速查：** web `5173` · admin `5174` · core `18091` · matching `18092` · Redis `16379` · Postgres `5432`
 
 ---
 
@@ -122,21 +122,21 @@ flowchart LR
 
 | 模块/包 | 职责 | 代表代码 |
 |---------|------|----------|
-| `identity` | 注册/登录、JWT、RBAC、审计登录 | `AuthService`, `JwtService` |
-| `order` | OMS、状态机、`exchangeInfo`、盘前过滤 | `OrderService`, `PreTradeFilters`, `SymbolCatalog` |
+| `identity` | 注册/登录、JWT refresh、RBAC、TOTP MFA、API Key HMAC | `AuthService`, `ApiKeyService`, `MfaService` |
+| `order` | OMS、状态机、`exchangeInfo`、盘前过滤、OCO 族 | `OrderService`, `PreTradeFilters`, `IcebergRules`, `SymbolCatalog` |
 | `ledger` | 复式入账、reserve/release/settle、余额投影 | `LedgerService`, `Money` |
 | `clearing` | 成交双边结算、手续费、trades 落库 | `ClearingService`, `ClearingFees` |
 | `outbox` | TRADE_SETTLED 等出站事件 + inbox 幂等 | `OutboxService`, `InboxService` |
-| `market` | ticker/tape/klines 投影、公开 REST、WS | `MarketDataService` |
-| `matching`（客户端） | 调撮合 HTTP | `MatchingClient` |
-| `ops` | 对账运行 | `ReconciliationService` |
+| `market` | ticker/tape/klines/bookTicker、公开 REST/WS | `MarketDataService` |
+| `matching`（客户端） | 调撮合 HTTP（含 icebergQty） | `MatchingClient` |
+| `ops` / reconciliation | 对账运行 | `ReconciliationService` |
 
 ### 4.2 matching-core（独立进程）
 
 | 组件 | 职责 | 代表代码 |
 |------|------|----------|
 | `MatchingEngine` | 按 symbol 调度、持久化钩子 | `MatchingEngine.java` |
-| `OrderBook` / `SymbolMatcher` | 价格-时间 FIFO、STP | `OrderBook.java` |
+| `OrderBook` / `SymbolMatcher` / `BookOrder` | 价格-时间 FIFO、STP、iceberg 切片刷新 | `OrderBook.java` |
 | `FileMatchingPersistence` | journal + snapshot + replay | `persistence/*` |
 | `MatchingController` | Place/Cancel/depth/status HTTP | `MatchingController.java` |
 | `EngineIdentity` | engineEpoch，避免 tradeId 重启碰撞 | `EngineIdentity.java` |
@@ -170,15 +170,15 @@ flowchart LR
 ### 6.1 用户可见闭环
 
 ```text
-注册/登录(JWT)
-  → 模拟充值(ledger 入账)
-  → exchangeInfo / 过滤器校验
-  → LIMIT GTC 下单
-  → 冻结(reserve)
-  → 撮合成交或挂簿
-  → 清算(settle) + 订单状态推进
-  → 行情投影 + 我的成交
-  → 撤单 → 解冻剩余
+注册/登录(JWT[+MFA]) / API Key HMAC
+  → 模拟充值(ledger 入账) / 模拟提现
+  → exchangeInfo（filters + Spot 能力标志）
+  → 下单（LIMIT/MARKET/条件单/OCO 族/iceberg）
+  → 盘前过滤 + 挂单上限 + 冻结(reserve)
+  → 撮合（含 iceberg 可见切片）成交或挂簿
+  → 清算(settle) + 订单状态推进 + Outbox
+  → 行情投影 / 私有 WS executionReport
+  → 撤单 / cancelReplace / openOrders → 解冻剩余
 ```
 
 ### 6.2 下单业务序列（LOCAL 现状）
@@ -187,7 +187,7 @@ flowchart LR
 sequenceDiagram
   participant U as User_or_Web
   participant O as OrderService
-  participant F as PreTradeFilters
+  participant F as Filters_Limits
   participant L as LedgerService
   participant M as MatchingClient
   participant C as ClearingService
@@ -195,36 +195,37 @@ sequenceDiagram
 
   U->>O: POST /api/v1/order
   O->>O: clientOrderId idempotent
-  O->>F: PRICE LOT MIN_NOTIONAL
+  O->>F: PRICE LOT NOTIONAL PERCENT OpenOrderLimits Iceberg
   alt filter fail
     F-->>U: 4xx no reserve
   else pass
     O->>L: reserve
     O->>O: insert orders NEW
-    O->>M: place HTTP
+    O->>M: place HTTP icebergQty
     M-->>O: trades plus book state
     loop each trade
       O->>C: applyTrade
       C->>L: settleBuy settleSell
       C->>X: enqueue TRADE_SETTLED
     end
-    O-->>U: OrderView
+    O-->>U: ACK/RESULT/FULL
   end
 ```
 
-### 6.3 对标币安公开能力映射
+### 6.3 对标币安公开能力映射（摘要）
 
 | 币安公开概念 | 本仓库 |
 |--------------|--------|
-| `exchangeInfo` + filters | `GET /api/v1/exchangeInfo`（M8） |
-| `POST /api/v3/order` LIMIT GTC | `POST /api/v1/order` |
-| `DELETE /api/v3/order` | `DELETE /api/v1/order/{id}` |
-| `openOrders` / `myTrades` | 同名风格路径 |
-| depth / ticker / trades / klines | M6 REST + `/ws/v1/market`；**M16** 累计深度图 + `depth@symbol` 快照推送 |
-| userDataStream / 私有推送 | **M13** `listenKey` + `/ws/v1/userData`（单机内存） |
-| API Key HMAC | **M9** `X-MBX-APIKEY` + HMAC-SHA256（缺 KMS/MFA） |
-| LIMIT IOC / FOK / MARKET / quoteOrderQty | **M10–M12**（quoteOrderQty 仅 BUY；K 线 1m/5m/15m/1h） |
-| STOP_LOSS_LIMIT / TAKE_PROFIT_LIMIT | **M18**（LAST_PRICE 触发；`PENDING_TRIGGER`） |
+| `exchangeInfo` + filters + 能力标志 | `GET /api/v1/exchangeInfo`（至 M62：含 ICEBERG_PARTS / MAX_NUM_ICEBERG_ORDERS） |
+| `POST /api/v3/order` + `newOrderRespType` | `POST /api/v1/order`（M51） |
+| `icebergQty` | **M61** 撮合可见切片 + OMS 校验 |
+| OCO / OTO / OTOCO / OPO / OPOCO | **M19 / M53 / M54 / M59 / M60** |
+| `trailingDelta` | **M58** |
+| depth / ticker / trades / klines / bookTicker | M6–M45 族 REST + WS |
+| userDataStream | **M13** listenKey（单机） |
+| API Key HMAC + IP + 限频 | **M9 / M14 / M52** |
+| LIMIT IOC/FOK / MARKET / quoteOrderQty | **M10–M12 / M25** |
+| STOP/TP LIMIT + MARKET | **M18 / M26** |
 
 ---
 
@@ -280,13 +281,13 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 |---|------|----------|------------|------|
 | 1 | 不超卖 / 不超冻结 | 先 reserve 再撮合；成交只扣冻结 | `OrderService` + `LedgerService` | 账户级串行化证明 |
 | 2 | 不重复结算 | tradeId 幂等；inbox | `ClearingService` 查 trades；inbox | Kafka 端到端证明 |
-| 3 | 金额精度 | 禁止 float；BigDecimal + tick/step | `Money`, `PreTradeFilters` | 全过滤器集 |
+| 3 | 金额精度 | 禁止 float；BigDecimal + tick/step | `Money`, `PreTradeFilters` | 过滤器集基本齐；缺独立 risk |
 | 4 | 撮合确定性 | 单写者 + journal 可重放 | file journal/snapshot | fsync/多活 fencing |
 | 5 | 重启 tradeId 碰撞 | epoch 嵌入 tradeId | `engineEpoch` | 集群唯一分配 |
 | 6 | 行情与资金解耦 | Outbox；行情挂了不清空成交 | M6 outbox | Kafka + 多消费者 |
-| 7 | 自成交 | STP 策略 | `EXPIRE_TAKER` | 多策略可配 |
+| 7 | 自成交 | STP 策略 | 下单级 EXPIRE_*（M31/M39） | 多实例一致性证明 |
 | 8 | 对账 | 分录平衡 vs 余额投影 | `ReconciliationService` | 定时告警 |
-| 9 | 安全边界 | 托管独立域；默认禁用主网 | 模拟充值 only | MFA/API Key/HSM |
+| 9 | 安全边界 | 托管独立域；默认禁用主网 | 模拟充值/提现；MFA+HMAC | secret KMS / HSM |
 | 10 | 性能叙事 | 无压测不谈 QPS | ARCH-019 方法论 | 未跑基线 |
 
 ---
@@ -343,9 +344,9 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 
 ## 11. 里程碑与债务（口述现状）
 
-已完成功能切片：**M0–M8**（含 journal/对账/Outbox 行情/前端/盘前过滤）。  
+已完成功能切片：**M0–M62**（Spot 主路径至 iceberg + MAX_NUM_ICEBERG_ORDERS；架构文档已刷新）。  
 **未达生产准入（ARCH-020）。**  
-下一 P1：MFA / API Key HMAC，或 IOC/FOK + MARKET；真实资金保持关闭。
+下一 P1：GTD / secret KMS / 压测基线 / HA 演练；合约模拟延后；真实资金保持关闭。
 
 详见 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
 

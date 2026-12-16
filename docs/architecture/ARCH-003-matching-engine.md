@@ -1,7 +1,8 @@
 # ARCH-003 撮合引擎
 
 | 文档编号 | ARCH-003 |
-| 版本 | 0.1.0 |
+| 版本 | 0.2.0 |
+| 更新日期 | 2026-12-17 |
 
 ## 1. 设计背景
 
@@ -9,7 +10,7 @@
 
 ## 2. 业务目标
 
-价格优先、同价 FIFO；支持 LIMIT/MARKET、GTC/IOC/FOK、部分成交、撤单；Snapshot + Event Log 恢复；确定性回放。
+价格优先、同价 FIFO；支持 LIMIT/MARKET、GTC/IOC/FOK、部分成交、撤单、**iceberg 可见切片**（耗尽后刷新并失时间优先）；Snapshot + Event Log 恢复；确定性回放。
 
 ## 3. 架构原则
 
@@ -22,12 +23,12 @@
 
 | 组件 | 职责 |
 |------|------|
-| CommandConsumer | 消费 Kafka 订单命令 |
-| MatchingLoop | 单写者撮合循环 |
-| OrderBook | Bids 降序 / Asks 升序 + FIFO |
-| EventJournal | 追加事件日志 |
+| MatchingController | LOCAL：HTTP Place/Cancel/depth（生产目标→Kafka CommandConsumer） |
+| MatchingEngine / SymbolMatcher | 单写者撮合循环 |
+| OrderBook / BookOrder | Bids 降序 / Asks 升序 + FIFO；iceberg `visibleQty` |
+| EventJournal | 追加事件日志（含 icebergQty） |
 | SnapshotStore | 定期快照 |
-| Publisher | 发布 trade/book/order 事件 |
+| Publisher | 发布 trade/book/order 事件（目标 Kafka） |
 
 ## 5. 订单簿结构
 

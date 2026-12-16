@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |------|-----|
-| 更新 | 2026-12-16 |
+| 更新 | 2026-12-17 |
 | 定位 | Production-Grade Digital Asset Exchange |
 | 总状态 | **功能垂直切片 + P0 部分关闭；未达生产准入** |
 
@@ -85,7 +85,8 @@
 | M59 | Spot OPO（One-Pays-the-Other） | 完成验收 | 见 `docs/development/M59-ACCEPTANCE.md` |
 | M60 | Spot OPOCO | 完成验收 | 见 `docs/development/M60-ACCEPTANCE.md` |
 | M61 | Spot icebergQty | 完成验收 | 见 `docs/development/M61-ACCEPTANCE.md` |
-| M62+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M62 | MAX_NUM_ICEBERG_ORDERS + 架构文档 | 完成验收 | 见 `docs/development/M62-ACCEPTANCE.md` |
+| M63+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -95,7 +96,7 @@
 2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
-5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24/M27/M61 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*/ICEBERG_PARTS**；缺独立 risk / MAX_NUM_ICEBERG
+5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24/M27/M61/M62 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*/ICEBERG_PARTS/MAX_NUM_ICEBERG**；缺独立 risk
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12/M25/M30/M40）~~ → **已关闭 BUY+SELL quoteOrderQty + 扩展 interval（含 1M）**；缺历史回填
@@ -110,11 +111,11 @@
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
-19. ~~GTX/LIMIT_MAKER/iceberg（M23/M61）~~ → **已关闭（LOCAL）**；缺 GTD / MAX_NUM_ICEBERG  
+19. ~~GTX/LIMIT_MAKER/iceberg（M23/M61/M62）~~ → **已关闭（LOCAL）**；缺 GTD  
 20. ~~PERCENT_PRICE（M24/M38）~~ → **已关闭（LOCAL，含 avgPriceMins VWAP 参考）**  
 21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
 22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；trailing 见 M58  
-23. ~~MAX_NUM_ORDERS/ALGO（M27）~~ → **已关闭（LOCAL）**；ICEBERG_PARTS 见 M61；缺 MAX_NUM_ICEBERG  
+23. ~~MAX_NUM_ORDERS/ALGO/ICEBERG（M27/M61/M62）~~ → **已关闭（LOCAL）**
 24. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
 25. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
@@ -138,8 +139,8 @@
 
 ## 6. 下一步建议
 
-1. 人工评审 Blueprint  
-2. **P1** secret KMS / 备份恢复码  
-3. 提现审批流 / secret KMS / 压测基线  
+1. 人工评审 Blueprint / ARCH-001（已含核心技术栈与 LOCAL 下单链路）  
+2. **P1** GTD 或 secret KMS  
+3. 压测基线（ARCH-019）/ HA 演练（ARCH-017）  
 4. 真实资金相关开发保持关闭  
 

@@ -5,8 +5,8 @@ import com.exchange.core.order.domain.StopTriggerRules;
 import org.springframework.http.HttpStatus;
 
 /**
- * Binance Spot–style open-order caps (MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS).
- * Counts are supplied by OMS; this type only enforces the inequality.
+ * Binance Spot–style open-order caps (MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS /
+ * MAX_NUM_ICEBERG_ORDERS). Counts are supplied by OMS; this type only enforces the inequality.
  */
 public final class OpenOrderLimits {
 
@@ -34,6 +34,21 @@ public final class OpenOrderLimits {
             throw new BusinessException(
                     "MAX_NUM_ALGO_ORDERS",
                     "Open algo orders exceed MAX_NUM_ALGO_ORDERS (" + rules.maxNumAlgoOrders() + ")",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * @param openIceberg current open orders with {@code iceberg_qty IS NOT NULL}
+     * @param additionalIceberg iceberg legs about to be accepted
+     * @param maxNumIcebergOrders filter limit (≤0 disables)
+     */
+    public static void assertIcebergWithinLimit(int openIceberg, int additionalIceberg, int maxNumIcebergOrders) {
+        if (maxNumIcebergOrders > 0 && additionalIceberg > 0
+                && openIceberg + additionalIceberg > maxNumIcebergOrders) {
+            throw new BusinessException(
+                    "MAX_NUM_ICEBERG_ORDERS",
+                    "Open iceberg orders exceed MAX_NUM_ICEBERG_ORDERS (" + maxNumIcebergOrders + ")",
                     HttpStatus.BAD_REQUEST);
         }
     }

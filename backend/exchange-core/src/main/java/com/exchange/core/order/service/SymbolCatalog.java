@@ -191,7 +191,8 @@ public class SymbolCatalog {
                 maxNumOrdersFilter(r),
                 maxNumAlgoOrdersFilter(r),
                 trailingDeltaFilter(),
-                icebergPartsFilter()));
+                icebergPartsFilter(),
+                maxNumIcebergOrdersFilter()));
         return s;
     }
 
@@ -289,6 +290,15 @@ public class SymbolCatalog {
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("filterType", "ICEBERG_PARTS");
         f.put("limit", com.exchange.core.order.domain.IcebergRules.DEFAULT_PARTS_LIMIT);
+        return f;
+    }
+
+    private static Map<String, Object> maxNumIcebergOrdersFilter() {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("filterType", "MAX_NUM_ICEBERG_ORDERS");
+        f.put(
+                "maxNumIcebergOrders",
+                com.exchange.core.order.domain.IcebergRules.DEFAULT_MAX_NUM_ICEBERG_ORDERS);
         return f;
     }
 

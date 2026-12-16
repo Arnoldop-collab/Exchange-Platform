@@ -18,6 +18,9 @@ public final class IcebergRules {
     /** LOCAL default ICEBERG_PARTS.limit */
     public static final int DEFAULT_PARTS_LIMIT = 10;
 
+    /** LOCAL default MAX_NUM_ICEBERG_ORDERS.maxNumIcebergOrders */
+    public static final int DEFAULT_MAX_NUM_ICEBERG_ORDERS = 5;
+
     private IcebergRules() {}
 
     public static boolean isIcebergEligibleType(String type) {

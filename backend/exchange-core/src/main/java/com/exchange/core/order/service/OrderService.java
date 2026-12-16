@@ -651,6 +651,9 @@ public class OrderService {
             }
         }
         BigDecimal icebergQty = IcebergRules.validateAndCanonical(rules, type, tif, qty, cmd.icebergQty());
+        if (icebergQty != null) {
+            assertIcebergOpenOrderLimit(cmd.accountId(), cmd.symbol().toUpperCase(), 1);
+        }
 
         return new PreparedPlace(
                 side,
@@ -1027,6 +1030,12 @@ public class OrderService {
         OpenOrderLimits.assertWithinLimits(rules, open, algo, additionalOpen, additionalAlgo);
     }
 
+    private void assertIcebergOpenOrderLimit(UUID accountId, String symbol, int additionalIceberg) {
+        int openIceberg = countOpenIcebergOrders(accountId, symbol);
+        OpenOrderLimits.assertIcebergWithinLimit(
+                openIceberg, additionalIceberg, IcebergRules.DEFAULT_MAX_NUM_ICEBERG_ORDERS);
+    }
+
     private int countOpenOrders(UUID accountId, String symbol) {
         Integer n = jdbc.queryForObject(
                 """
@@ -1047,6 +1056,20 @@ public class OrderService {
                 WHERE account_id = ? AND symbol = ?
                   AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
                   AND ord_type IN ('STOP_LOSS', 'TAKE_PROFIT', 'STOP_LOSS_LIMIT', 'TAKE_PROFIT_LIMIT')
+                """,
+                Integer.class,
+                accountId,
+                symbol);
+        return n == null ? 0 : n;
+    }
+
+    private int countOpenIcebergOrders(UUID accountId, String symbol) {
+        Integer n = jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM orders
+                WHERE account_id = ? AND symbol = ?
+                  AND status IN ('PENDING_NEW', 'PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND iceberg_qty IS NOT NULL
                 """,
                 Integer.class,
                 accountId,
