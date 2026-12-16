@@ -172,7 +172,7 @@ public class SymbolCatalog {
         s.put("ocoAllowed", true);
         s.put("otoAllowed", true);
         s.put("otocoAllowed", true);
-        s.put("opoAllowed", false);
+        s.put("opoAllowed", true);
         s.put("quoteOrderQtyMarketAllowed", true);
         s.put("allowTrailingStop", true);
         s.put("cancelReplaceAllowed", true);

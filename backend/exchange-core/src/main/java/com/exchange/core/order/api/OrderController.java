@@ -246,6 +246,47 @@ public class OrderController {
         return ApiResponse.ok(list, UUID.randomUUID().toString());
     }
 
+    public record PlaceOpoRequest(
+            @NotBlank String symbol,
+            @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
+            @NotBlank @JsonAlias("workingType") String workingType,
+            @NotBlank @JsonAlias("workingSide") String workingSide,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingPrice") BigDecimal workingPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingQuantity") BigDecimal workingQuantity,
+            @JsonAlias("workingTimeInForce") String workingTimeInForce,
+            @Size(max = 64) @JsonAlias("workingClientOrderId") String workingClientOrderId,
+            @NotBlank @JsonAlias("pendingType") String pendingType,
+            @NotBlank @JsonAlias("pendingSide") String pendingSide,
+            @DecimalMin("0.00000001") @JsonAlias("pendingPrice") BigDecimal pendingPrice,
+            @JsonAlias("pendingStopPrice") BigDecimal pendingStopPrice,
+            @JsonAlias("pendingTimeInForce") String pendingTimeInForce,
+            @Size(max = 64) @JsonAlias("pendingClientOrderId") String pendingClientOrderId) {}
+
+    /** Binance Spot OPO: working BUY funds pending SELL qty after full fill (no pendingQuantity). */
+    @PostMapping({"/orderList/opo", "/order/opo"})
+    public ApiResponse<OcoOrderListView> placeOpo(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOpoRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OcoOrderListView list = orderService.placeOpo(new OrderService.PlaceOpoCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.listClientOrderId(),
+                request.workingType(),
+                request.workingSide(),
+                request.workingPrice(),
+                request.workingQuantity(),
+                request.workingTimeInForce(),
+                request.workingClientOrderId(),
+                request.pendingType(),
+                request.pendingSide(),
+                request.pendingPrice(),
+                request.pendingStopPrice(),
+                request.pendingTimeInForce(),
+                request.pendingClientOrderId()));
+        return ApiResponse.ok(list, UUID.randomUUID().toString());
+    }
+
     public record PlaceOtocoRequest(
             @NotBlank String symbol,
             @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,

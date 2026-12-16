@@ -40,7 +40,7 @@ class ExchangeInfoCapabilitiesTest {
         assertEquals(true, s.get("ocoAllowed"));
         assertEquals(true, s.get("otoAllowed"));
         assertEquals(true, s.get("otocoAllowed"));
-        assertEquals(false, s.get("opoAllowed"));
+        assertEquals(true, s.get("opoAllowed"));
         assertEquals(true, s.get("isSpotTradingAllowed"));
         assertEquals(false, s.get("isMarginTradingAllowed"));
         assertEquals(List.of("SPOT"), s.get("permissions"));
