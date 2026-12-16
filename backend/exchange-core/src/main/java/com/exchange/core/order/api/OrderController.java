@@ -336,6 +336,53 @@ public class OrderController {
         return ApiResponse.ok(list, UUID.randomUUID().toString());
     }
 
+    public record PlaceOpocoRequest(
+            @NotBlank String symbol,
+            @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
+            @NotBlank @JsonAlias("workingType") String workingType,
+            @NotBlank @JsonAlias("workingSide") String workingSide,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingPrice") BigDecimal workingPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("workingQuantity") BigDecimal workingQuantity,
+            @JsonAlias("workingTimeInForce") String workingTimeInForce,
+            @Size(max = 64) @JsonAlias("workingClientOrderId") String workingClientOrderId,
+            @NotBlank @JsonAlias("pendingSide") String pendingSide,
+            @NotBlank @JsonAlias("pendingAboveType") String pendingAboveType,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingAbovePrice") BigDecimal pendingAbovePrice,
+            @JsonAlias("pendingAboveTimeInForce") String pendingAboveTimeInForce,
+            @Size(max = 64) @JsonAlias("pendingAboveClientOrderId") String pendingAboveClientOrderId,
+            @JsonAlias("pendingBelowType") String pendingBelowType,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingBelowPrice") BigDecimal pendingBelowPrice,
+            @NotNull @DecimalMin("0.00000001") @JsonAlias("pendingBelowStopPrice") BigDecimal pendingBelowStopPrice,
+            @Size(max = 64) @JsonAlias("pendingBelowClientOrderId") String pendingBelowClientOrderId) {}
+
+    /** Binance Spot OPOCO: OTOCO without pendingQuantity; pendings sized from working BUY fills. */
+    @PostMapping({"/orderList/opoco", "/order/opoco"})
+    public ApiResponse<OcoOrderListView> placeOpoco(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOpocoRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OcoOrderListView list = orderService.placeOpoco(new OrderService.PlaceOpocoCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.listClientOrderId(),
+                request.workingType(),
+                request.workingSide(),
+                request.workingPrice(),
+                request.workingQuantity(),
+                request.workingTimeInForce(),
+                request.workingClientOrderId(),
+                request.pendingSide(),
+                request.pendingAboveType(),
+                request.pendingAbovePrice(),
+                request.pendingAboveTimeInForce(),
+                request.pendingAboveClientOrderId(),
+                request.pendingBelowType(),
+                request.pendingBelowPrice(),
+                request.pendingBelowStopPrice(),
+                request.pendingBelowClientOrderId()));
+        return ApiResponse.ok(list, UUID.randomUUID().toString());
+    }
+
     @GetMapping({"/orderList/{listId}", "/orderLists/{listId}"})
     public ApiResponse<OcoOrderListView> getOrderList(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable("listId") long listId) {

@@ -72,9 +72,10 @@
 | M57 | orderList/oco above/below | 新版 OCO 参数兼容 | 见 M57-ACCEPTANCE |
 | M58 | Spot trailingDelta | 条件单回调跟踪 | 见 M58-ACCEPTANCE |
 | M59 | Spot OPO | One-Pays-the-Other 订单列表 | 见 M59-ACCEPTANCE |
-| M60 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M61 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M62 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M60 | Spot OPOCO | OPO + 挂起 OCO 对 | 见 M60-ACCEPTANCE |
+| M61 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M62 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M63 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

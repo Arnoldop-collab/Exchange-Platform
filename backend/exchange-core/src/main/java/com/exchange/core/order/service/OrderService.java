@@ -195,6 +195,28 @@ public class OrderService {
             String pendingTimeInForce,
             String pendingClientOrderId) {}
 
+    /** OPOCO: OTOCO without pendingQuantity; both pending SELLs sized from working BUY fills. */
+    public record PlaceOpocoCommand(
+            UUID userId,
+            UUID accountId,
+            String symbol,
+            String listClientOrderId,
+            String workingType,
+            String workingSide,
+            BigDecimal workingPrice,
+            BigDecimal workingQuantity,
+            String workingTimeInForce,
+            String workingClientOrderId,
+            String pendingSide,
+            String pendingAboveType,
+            BigDecimal pendingAbovePrice,
+            String pendingAboveTimeInForce,
+            String pendingAboveClientOrderId,
+            String pendingBelowType,
+            BigDecimal pendingBelowPrice,
+            BigDecimal pendingBelowStopPrice,
+            String pendingBelowClientOrderId) {}
+
     public record PlaceOtocoCommand(
             UUID userId,
             UUID accountId,
@@ -1295,7 +1317,7 @@ public class OrderService {
             return;
         }
         String contingency = contingencyType(event.orderListId());
-        if ("OTOCO".equals(contingency)) {
+        if ("OTOCO".equals(contingency) || "OPOCO".equals(contingency)) {
             handleOtocoTerminal(event.orderId(), event.orderListId(), st);
         } else if ("OTO".equals(contingency) || "OPO".equals(contingency)) {
             handleOtoTerminal(event.orderId(), event.orderListId(), st);
@@ -1658,6 +1680,156 @@ public class OrderService {
                 cmd.pendingPrice(),
                 pendingStop ? cmd.pendingStopPrice() : null,
                 pendingClientOrderId,
+                listId);
+
+        return requireOrderList(cmd.accountId(), listId);
+    }
+
+    /**
+     * Binance Spot OPOCO: working BUY on book; pendingAbove+pendingBelow unsized SELL OCO pair;
+     * both sized from working executedQty with a shared base reservation.
+     */
+    @Transactional
+    public OcoOrderListView placeOpoco(PlaceOpocoCommand cmd) {
+        String listClientOrderId = cmd.listClientOrderId() == null ? "" : cmd.listClientOrderId().trim();
+        if (listClientOrderId.isEmpty() || listClientOrderId.length() > 64) {
+            throw new BusinessException(
+                    "INVALID_LIST_CLIENT_ORDER_ID", "listClientOrderId required (max 64)", HttpStatus.BAD_REQUEST);
+        }
+        assertAccountOwner(cmd.userId(), cmd.accountId());
+        OcoOrderListView existing = findListByClientOrderId(cmd.accountId(), listClientOrderId);
+        if (existing != null) {
+            return existing;
+        }
+
+        String workingType = cmd.workingType() == null ? "" : cmd.workingType().trim().toUpperCase();
+        if (!"LIMIT".equals(workingType) && !"LIMIT_MAKER".equals(workingType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OPOCO workingType must be LIMIT or LIMIT_MAKER",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String workingSide = normalizeSide(cmd.workingSide());
+        String pendingSide = normalizeSide(cmd.pendingSide());
+        if (!"BUY".equals(workingSide) || !"SELL".equals(pendingSide)) {
+            throw new BusinessException(
+                    "INVALID_SIDE",
+                    "OPOCO requires workingSide=BUY and pendingSide=SELL",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        String aboveType = cmd.pendingAboveType() == null ? "" : cmd.pendingAboveType().trim().toUpperCase();
+        if (!"LIMIT".equals(aboveType) && !"LIMIT_MAKER".equals(aboveType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OPOCO pendingAboveType must be LIMIT or LIMIT_MAKER",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String belowType = cmd.pendingBelowType() == null || cmd.pendingBelowType().isBlank()
+                ? "STOP_LOSS_LIMIT"
+                : cmd.pendingBelowType().trim().toUpperCase();
+        if (!StopTriggerRules.isStopLimitType(belowType)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "OPOCO pendingBelowType must be STOP_LOSS_LIMIT or TAKE_PROFIT_LIMIT",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        if (cmd.workingQuantity() == null || cmd.workingQuantity().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingQuantity required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.workingPrice() == null || cmd.workingPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "workingPrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingAbovePrice() == null || cmd.pendingAbovePrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingAbovePrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingBelowStopPrice() == null || cmd.pendingBelowStopPrice().signum() <= 0) {
+            throw new BusinessException(
+                    "STOP_PRICE_REQUIRED", "pendingBelowStopPrice required", HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.pendingBelowPrice() == null || cmd.pendingBelowPrice().signum() <= 0) {
+            throw new BusinessException("INVALID_ORDER", "pendingBelowPrice required", HttpStatus.BAD_REQUEST);
+        }
+
+        SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
+        assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, 3, 1);
+
+        try {
+            PreTradeFilters.canonicalPrice(rules, cmd.pendingAbovePrice());
+            PreTradeFilters.canonicalPrice(rules, cmd.pendingBelowPrice());
+            PreTradeFilters.canonicalPrice(rules, cmd.pendingBelowStopPrice());
+        } catch (ArithmeticException ex) {
+            throw new BusinessException(
+                    "FILTER_FAILURE", "pending price scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+        }
+
+        String workingClientOrderId = resolveLegClientId(cmd.workingClientOrderId(), listClientOrderId, "W");
+        String aboveClientOrderId = resolveLegClientId(cmd.pendingAboveClientOrderId(), listClientOrderId, "A");
+        String belowClientOrderId = resolveLegClientId(cmd.pendingBelowClientOrderId(), listClientOrderId, "B");
+        if (workingClientOrderId.equals(aboveClientOrderId)
+                || workingClientOrderId.equals(belowClientOrderId)
+                || aboveClientOrderId.equals(belowClientOrderId)) {
+            throw new BusinessException(
+                    "INVALID_CLIENT_ORDER_ID",
+                    "working/pendingAbove/pendingBelow clientOrderId must differ",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        String workingTif = resolveOtoTif(workingType, cmd.workingTimeInForce());
+        String aboveTif = resolveOtoTif(aboveType, cmd.pendingAboveTimeInForce());
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var ps = connection.prepareStatement(
+                    """
+                    INSERT INTO order_lists (account_id, symbol, list_client_order_id, contingency_type, list_status)
+                    VALUES (?, ?, ?, 'OPOCO', 'EXECUTING')
+                    """,
+                    new String[] {"id"});
+            ps.setObject(1, cmd.accountId());
+            ps.setString(2, cmd.symbol().toUpperCase());
+            ps.setString(3, listClientOrderId);
+            return ps;
+        }, keyHolder);
+        long listId = keyHolder.getKey().longValue();
+
+        place(new PlaceOrderCommand(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol(),
+                workingSide,
+                workingType,
+                workingTif,
+                cmd.workingPrice(),
+                null,
+                cmd.workingQuantity(),
+                null,
+                workingClientOrderId,
+                listId,
+                null,
+                false));
+        placeUnsizedOpoPending(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol().toUpperCase(),
+                pendingSide,
+                aboveType,
+                aboveTif,
+                cmd.pendingAbovePrice(),
+                null,
+                aboveClientOrderId,
+                listId);
+        placeUnsizedOpoPending(
+                cmd.userId(),
+                cmd.accountId(),
+                cmd.symbol().toUpperCase(),
+                pendingSide,
+                belowType,
+                "GTC",
+                cmd.pendingBelowPrice(),
+                cmd.pendingBelowStopPrice(),
+                belowClientOrderId,
                 listId);
 
         return requireOrderList(cmd.accountId(), listId);
@@ -2127,8 +2299,8 @@ public class OrderService {
         }
         long listId = listNum.longValue();
         String contingency = contingencyType(listId);
-        if (!"OPO".equals(contingency)) {
-            cancelOneInternal(pendingId, pendingRow, "unsized pending without OPO", false);
+        if (!"OPO".equals(contingency) && !"OPOCO".equals(contingency)) {
+            cancelOneInternal(pendingId, pendingRow, "unsized pending without OPO/OPOCO", false);
             return false;
         }
         Long workingId = jdbc.query(
@@ -2166,14 +2338,36 @@ public class OrderService {
                 "SELECT client_order_id FROM orders WHERE id = ?",
                 rs -> rs.next() ? rs.getString(1) : ("opo-p-" + pendingId),
                 pendingId);
-        String reserveKey = "order-reserve:" + accountId + ":" + clientOrderId;
-        var reservation = ledgerService.reserve(
-                accountId,
-                rules.baseAsset(),
-                floored,
-                "ORDER",
-                clientOrderId,
-                reserveKey);
+
+        // OPOCO: both pending SELLs share one base reservation (received qty is singular).
+        UUID reservationId = null;
+        if ("OPOCO".equals(contingency)) {
+            Object shared = jdbc.query(
+                    """
+                    SELECT reservation_id FROM orders
+                    WHERE order_list_id = ? AND id <> ? AND reservation_id IS NOT NULL
+                    ORDER BY id LIMIT 1
+                    """,
+                    rs -> rs.next() ? rs.getObject(1) : null,
+                    listId,
+                    pendingId);
+            if (shared instanceof UUID u) {
+                reservationId = u;
+            }
+        }
+        if (reservationId == null) {
+            String reserveKey = "order-reserve:" + accountId + ":" + ("OPOCO".equals(contingency)
+                    ? ("opoco-shared:" + listId)
+                    : clientOrderId);
+            var reservation = ledgerService.reserve(
+                    accountId,
+                    rules.baseAsset(),
+                    floored,
+                    "ORDER",
+                    clientOrderId,
+                    reserveKey);
+            reservationId = reservation.reservationId();
+        }
         jdbc.update(
                 """
                 UPDATE orders
@@ -2181,7 +2375,7 @@ public class OrderService {
                 WHERE id = ? AND status = 'PENDING_NEW'
                 """,
                 floored,
-                reservation.reservationId(),
+                reservationId,
                 pendingId);
         appendEvent(pendingId, "SIZED", OrderStatus.PENDING_NEW, OrderStatus.PENDING_NEW, "opo qty=" + floored);
         return true;
@@ -2354,6 +2548,14 @@ public class OrderService {
 
         UUID reservationId = (UUID) row.get("reservation_id");
         if (reservationId != null) {
+            // OPOCO shared freeze: detach siblings before release so they do not double-release.
+            jdbc.update(
+                    """
+                    UPDATE orders SET reservation_id = NULL, updated_at = NOW()
+                    WHERE reservation_id = ? AND id <> ? AND status IN ('PENDING_NEW','PENDING_TRIGGER','NEW','PARTIALLY_FILLED')
+                    """,
+                    reservationId,
+                    orderId);
             ledgerService.release(reservationId, "order-release:" + orderId);
         }
 
