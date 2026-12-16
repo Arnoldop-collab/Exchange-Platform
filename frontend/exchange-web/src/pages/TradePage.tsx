@@ -34,7 +34,14 @@ export function TradePage() {
   const qc = useQueryClient()
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY')
   const [orderType, setOrderType] = useState<
-    'LIMIT' | 'LIMIT_MAKER' | 'MARKET' | 'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT' | 'OCO'
+    | 'LIMIT'
+    | 'LIMIT_MAKER'
+    | 'MARKET'
+    | 'STOP_LOSS'
+    | 'TAKE_PROFIT'
+    | 'STOP_LOSS_LIMIT'
+    | 'TAKE_PROFIT_LIMIT'
+    | 'OCO'
   >('LIMIT')
   const [ocoStopType, setOcoStopType] = useState<'STOP_LOSS_LIMIT' | 'TAKE_PROFIT_LIMIT'>('STOP_LOSS_LIMIT')
   const [tif, setTif] = useState<'GTC' | 'IOC' | 'FOK' | 'GTX'>('GTC')
@@ -328,6 +335,8 @@ export function TradePage() {
                   { value: 'LIMIT', label: 'LIMIT' },
                   { value: 'LIMIT_MAKER', label: 'LIMIT_MAKER' },
                   { value: 'MARKET', label: 'MARKET' },
+                  { value: 'STOP_LOSS', label: 'STOP_LOSS' },
+                  { value: 'TAKE_PROFIT', label: 'TAKE_PROFIT' },
                   { value: 'STOP_LOSS_LIMIT', label: 'STOP_LOSS_LIMIT' },
                   { value: 'TAKE_PROFIT_LIMIT', label: 'TAKE_PROFIT_LIMIT' },
                   { value: 'OCO', label: 'OCO' },
@@ -396,16 +405,24 @@ export function TradePage() {
                   return
                 }
                 const byQuote = orderType === 'MARKET' && marketMode === 'QUOTE'
-                const stop =
+                const stopLimit =
                   orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT'
+                const stopMarket = orderType === 'STOP_LOSS' || orderType === 'TAKE_PROFIT'
                 const maker = orderType === 'LIMIT_MAKER'
                 placeMut.mutate({
                   symbol: SYMBOL,
                   side,
                   type: orderType,
-                  tif: orderType === 'MARKET' ? 'IOC' : maker ? 'GTX' : stop ? 'GTC' : tif,
-                  ...(orderType === 'LIMIT' || maker || stop ? { price: String(v.price) } : {}),
-                  ...(stop ? { stopPrice: String(v.stopPrice) } : {}),
+                  tif:
+                    orderType === 'MARKET' || stopMarket
+                      ? 'IOC'
+                      : maker
+                        ? 'GTX'
+                        : stopLimit
+                          ? 'GTC'
+                          : tif,
+                  ...(orderType === 'LIMIT' || maker || stopLimit ? { price: String(v.price) } : {}),
+                  ...(stopLimit || stopMarket ? { stopPrice: String(v.stopPrice) } : {}),
                   ...(byQuote
                     ? { quoteOrderQty: String(v.quoteOrderQty) }
                     : { quantity: String(v.quantity) }),
@@ -422,7 +439,11 @@ export function TradePage() {
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>
               ) : null}
-              {orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT' || orderType === 'OCO' ? (
+              {orderType === 'STOP_LOSS' ||
+              orderType === 'TAKE_PROFIT' ||
+              orderType === 'STOP_LOSS_LIMIT' ||
+              orderType === 'TAKE_PROFIT_LIMIT' ||
+              orderType === 'OCO' ? (
                 <Form.Item name="stopPrice" label={t('stopPrice')} rules={[{ required: true }]}>
                   <InputNumber style={{ width: '100%' }} min={0} step={1} />
                 </Form.Item>

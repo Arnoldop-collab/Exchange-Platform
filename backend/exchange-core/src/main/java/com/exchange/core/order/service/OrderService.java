@@ -216,19 +216,21 @@ public class OrderService {
         boolean market = "MARKET".equals(type);
         boolean limitMaker = "LIMIT_MAKER".equals(type);
         boolean stopLimit = StopTriggerRules.isStopLimitType(type);
+        boolean stopMarket = StopTriggerRules.isStopMarketType(type);
+        boolean stopOrder = stopLimit || stopMarket;
         if (!"BUY".equals(side) && !"SELL".equals(side)) {
             throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
         }
-        if (!"LIMIT".equals(type) && !limitMaker && !market && !stopLimit) {
+        if (!"LIMIT".equals(type) && !limitMaker && !market && !stopOrder) {
             throw new BusinessException(
                     "UNSUPPORTED_TYPE",
-                    "Supported types: LIMIT, LIMIT_MAKER, MARKET, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
+                    "Supported types: LIMIT, LIMIT_MAKER, MARKET, STOP_LOSS, TAKE_PROFIT, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
                     HttpStatus.BAD_REQUEST);
         }
 
-        // Binance Spot: MARKET→IOC; LIMIT_MAKER→GTX post-only; stop-limits GTC until triggered.
+        // Binance Spot: MARKET/stop-market→IOC; LIMIT_MAKER→GTX; stop-limits GTC until triggered.
         String tif;
-        if (market) {
+        if (market || stopMarket) {
             tif = "IOC";
         } else if (limitMaker) {
             tif = "GTX";
@@ -240,7 +242,7 @@ public class OrderService {
                     "UNSUPPORTED_TIF", "Stop-limit orders support GTC only in LOCAL", HttpStatus.BAD_REQUEST);
         }
         if (!market
-                && !stopLimit
+                && !stopOrder
                 && !"GTC".equals(tif)
                 && !"IOC".equals(tif)
                 && !"FOK".equals(tif)
@@ -271,8 +273,25 @@ public class OrderService {
         BigDecimal quoteOrderQty = null;
 
         // Filters on raw input first (reject illegal tick/step), then canonicalize.
-        if (market) {
+        if (market || stopMarket) {
             price = null;
+            if (stopMarket) {
+                if (marketByQuote) {
+                    throw new BusinessException(
+                            "UNSUPPORTED_QUOTE_ORDER",
+                            "Stop-market orders use quantity only in LOCAL",
+                            HttpStatus.BAD_REQUEST);
+                }
+                if (cmd.stopPrice() == null || cmd.stopPrice().signum() <= 0) {
+                    throw new BusinessException("STOP_PRICE_REQUIRED", "stopPrice required", HttpStatus.BAD_REQUEST);
+                }
+                try {
+                    stopPrice = PreTradeFilters.canonicalPrice(rules, cmd.stopPrice());
+                } catch (ArithmeticException ex) {
+                    throw new BusinessException(
+                            "FILTER_FAILURE", "stopPrice scale incompatible with symbol rules", HttpStatus.BAD_REQUEST);
+                }
+            }
             BigDecimal ref = referencePrice(cmd.symbol().toUpperCase(), side);
             if (marketByQuote) {
                 quoteOrderQty = cmd.quoteOrderQty().setScale(priceScale, RoundingMode.HALF_UP);
@@ -359,7 +378,7 @@ public class OrderService {
                 clientOrderId,
                 reserveKey);
 
-        OrderStatus initialStatus = stopLimit ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW;
+        OrderStatus initialStatus = stopOrder ? OrderStatus.PENDING_TRIGGER : OrderStatus.NEW;
         BigDecimal persistPrice = price;
         BigDecimal persistStop = stopPrice;
         Long orderListId = cmd.orderListId();
@@ -397,10 +416,16 @@ public class OrderService {
         long orderId = keyHolder.getKey().longValue();
         appendEvent(orderId, "CREATED", null, initialStatus, "reservation=" + reservation.reservationId());
 
-        if (stopLimit) {
+        if (stopOrder) {
             OrderView view = requireOrder(orderId);
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             userDataPublisher.publishAccountPosition(cmd.accountId());
+            // Binance Spot LAST_PRICE: use last trade, not best bid/ask (book can sit far from last).
+            BigDecimal last = lastTradePrice(cmd.symbol().toUpperCase());
+            if (last != null && StopTriggerRules.shouldTrigger(type, side, stopPrice, last)) {
+                activateOne(orderId, last);
+                view = requireOrder(orderId);
+            }
             return view;
         }
 
@@ -512,15 +537,16 @@ public class OrderService {
         transition(orderId, OrderStatus.PENDING_TRIGGER, OrderStatus.NEW, "stop triggered last=" + lastPrice);
         jdbc.update("UPDATE orders SET triggered = TRUE, updated_at = NOW() WHERE id = ?", orderId);
 
+        boolean asMarket = StopTriggerRules.isStopMarketType(type);
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
                 (String) row.get("symbol"),
                 orderId,
                 (UUID) row.get("account_id"),
                 side,
-                (BigDecimal) row.get("price"),
+                asMarket ? null : (BigDecimal) row.get("price"),
                 (BigDecimal) row.get("orig_qty"),
-                (String) row.get("tif"),
-                "LIMIT",
+                asMarket ? "IOC" : (String) row.get("tif"),
+                asMarket ? "MARKET" : "LIMIT",
                 null));
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -528,7 +554,12 @@ public class OrderService {
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, (UUID) row.get("reservation_id"), (String) row.get("tif"));
+            expireRemaining(
+                    orderId,
+                    (UUID) row.get("reservation_id"),
+                    asMarket ? "MARKET" : (String) row.get("tif"));
+        } else if (asMarket) {
+            ledgerService.release((UUID) row.get("reservation_id"), "order-market-release:" + orderId);
         }
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
@@ -584,6 +615,38 @@ public class OrderService {
             return ref;
         }
         throw new BusinessException("NO_LIQUIDITY", "No book or ticker for MARKET", HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Last traded price for stop LAST_PRICE triggers.
+     * Prefer {@code trades} (settled in OMS TX) over {@code market_ticker} (async outbox).
+     */
+    private BigDecimal lastTradePrice(String symbol) {
+        BigDecimal fromTrades = jdbc.query(
+                """
+                SELECT price FROM trades WHERE symbol = ? ORDER BY created_at DESC, id DESC LIMIT 1
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    BigDecimal px = rs.getBigDecimal(1);
+                    return px != null && px.signum() > 0 ? px : null;
+                },
+                symbol);
+        if (fromTrades != null) {
+            return fromTrades;
+        }
+        return jdbc.query(
+                "SELECT last_price FROM market_ticker WHERE symbol = ?",
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    BigDecimal last = rs.getBigDecimal(1);
+                    return last != null && last.signum() > 0 ? last : null;
+                },
+                symbol);
     }
 
     /** Best opposite / last / mid for PERCENT_PRICE; null when book+ticker empty (bootstrap). */

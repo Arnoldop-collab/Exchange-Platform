@@ -49,7 +49,8 @@
 | M23 | GTX / LIMIT_MAKER | 完成验收 | 见 `docs/development/M23-ACCEPTANCE.md` |
 | M24 | PERCENT_PRICE 过滤器 | 完成验收 | 见 `docs/development/M24-ACCEPTANCE.md` |
 | M25 | MARKET SELL quoteOrderQty | 完成验收 | 见 `docs/development/M25-ACCEPTANCE.md` |
-| M26+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M26 | STOP_LOSS / TAKE_PROFIT 市价条件单 | 完成验收 | 见 `docs/development/M26-ACCEPTANCE.md` |
+| M27+ | secret KMS、合约/K8s/压测 | 未开始 | — |
 
 ---
 
@@ -68,7 +69,7 @@
 11. ~~TOTP MFA（M15）~~ → **已关闭（LOCAL）**；缺备份码 / secret KMS / 强制策略  
 12. ~~深度图（M16）~~ → **已关闭（快照+累计图）**；增量 depthUpdate 见 M22 
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
-14. ~~条件限价单（M18）~~ → **已关闭（STOP/TP LIMIT）**；缺市价条件单 / trailing  
+14. ~~条件单（M18/M26）~~ → **已关闭 STOP/TP LIMIT + MARKET**；缺 trailing 
 15. ~~OCO（M19）~~ → **已关闭（LOCAL Spot 切片）**；缺 OTO/OTOCO / 多实例事件总线  
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21）~~ → **已关闭（LOCAL）**；缺按 side 过滤  
@@ -76,8 +77,9 @@
 19. ~~GTX/LIMIT_MAKER（M23）~~ → **已关闭（LOCAL）**；缺冰山 / GTD  
 20. ~~PERCENT_PRICE（M24）~~ → **已关闭（LOCAL）**；缺 avgPriceMins 加权窗  
 21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
-22. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-23. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；缺 trailing  
+23. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+24. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

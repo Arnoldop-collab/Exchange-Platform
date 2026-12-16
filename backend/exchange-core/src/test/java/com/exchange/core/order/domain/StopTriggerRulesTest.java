@@ -35,4 +35,21 @@ class StopTriggerRulesTest {
         assertTrue(StopTriggerRules.shouldTrigger(
                 "TAKE_PROFIT_LIMIT", "BUY", new BigDecimal("100"), new BigDecimal("99")));
     }
+
+    @Test
+    void stopLossMarketUsesSameBandAsLimit() {
+        assertTrue(StopTriggerRules.isStopMarketType("STOP_LOSS"));
+        assertTrue(StopTriggerRules.shouldTrigger(
+                "STOP_LOSS", "SELL", new BigDecimal("100"), new BigDecimal("99")));
+        assertFalse(StopTriggerRules.shouldTrigger(
+                "STOP_LOSS", "SELL", new BigDecimal("100"), new BigDecimal("101")));
+    }
+
+    @Test
+    void takeProfitMarketUsesSameBandAsLimit() {
+        assertTrue(StopTriggerRules.shouldTrigger(
+                "TAKE_PROFIT", "SELL", new BigDecimal("100"), new BigDecimal("101")));
+        assertFalse(StopTriggerRules.shouldTrigger(
+                "TAKE_PROFIT", "SELL", new BigDecimal("100"), new BigDecimal("99")));
+    }
 }

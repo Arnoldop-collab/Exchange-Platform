@@ -3,13 +3,13 @@ package com.exchange.core.order.domain;
 import java.math.BigDecimal;
 
 /**
- * Binance Spot stop-limit trigger rules (LAST_PRICE working type).
+ * Binance Spot stop trigger rules (LAST_PRICE working type).
  *
  * <ul>
- *   <li>STOP_LOSS_LIMIT SELL: last ≤ stopPrice
- *   <li>STOP_LOSS_LIMIT BUY: last ≥ stopPrice
- *   <li>TAKE_PROFIT_LIMIT SELL: last ≥ stopPrice
- *   <li>TAKE_PROFIT_LIMIT BUY: last ≤ stopPrice
+ *   <li>STOP_LOSS / STOP_LOSS_LIMIT SELL: last ≤ stopPrice
+ *   <li>STOP_LOSS / STOP_LOSS_LIMIT BUY: last ≥ stopPrice
+ *   <li>TAKE_PROFIT / TAKE_PROFIT_LIMIT SELL: last ≥ stopPrice
+ *   <li>TAKE_PROFIT / TAKE_PROFIT_LIMIT BUY: last ≤ stopPrice
  * </ul>
  */
 public final class StopTriggerRules {
@@ -24,20 +24,36 @@ public final class StopTriggerRules {
         return "STOP_LOSS_LIMIT".equals(t) || "TAKE_PROFIT_LIMIT".equals(t);
     }
 
+    public static boolean isStopMarketType(String type) {
+        if (type == null) {
+            return false;
+        }
+        String t = type.toUpperCase();
+        return "STOP_LOSS".equals(t) || "TAKE_PROFIT".equals(t);
+    }
+
+    public static boolean isStopType(String type) {
+        return isStopLimitType(type) || isStopMarketType(type);
+    }
+
     public static boolean shouldTrigger(String type, String side, BigDecimal stopPrice, BigDecimal lastPrice) {
         if (stopPrice == null || lastPrice == null || lastPrice.signum() <= 0) {
             return false;
         }
         String t = type.toUpperCase();
         String s = side.toUpperCase();
-        return switch (t) {
-            case "STOP_LOSS_LIMIT" -> "SELL".equals(s)
+        boolean stopLoss = "STOP_LOSS".equals(t) || "STOP_LOSS_LIMIT".equals(t);
+        boolean takeProfit = "TAKE_PROFIT".equals(t) || "TAKE_PROFIT_LIMIT".equals(t);
+        if (stopLoss) {
+            return "SELL".equals(s)
                     ? lastPrice.compareTo(stopPrice) <= 0
                     : lastPrice.compareTo(stopPrice) >= 0;
-            case "TAKE_PROFIT_LIMIT" -> "SELL".equals(s)
+        }
+        if (takeProfit) {
+            return "SELL".equals(s)
                     ? lastPrice.compareTo(stopPrice) >= 0
                     : lastPrice.compareTo(stopPrice) <= 0;
-            default -> false;
-        };
+        }
+        return false;
     }
 }

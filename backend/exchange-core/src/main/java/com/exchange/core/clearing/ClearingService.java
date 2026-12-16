@@ -14,6 +14,8 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ClearingService {
+
+    private static final Logger log = LoggerFactory.getLogger(ClearingService.class);
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
@@ -49,7 +53,26 @@ public class ClearingService {
                 rs -> rs.next() ? 1 : null,
                 trade.tradeId());
         if (exists != null) {
-            return;
+            // Idempotent replay only when both legs already moved. Same tradeId with NEW legs
+            // means matching seq/epoch collided with an older row — never silently skip.
+            Map<String, Object> maker = requireOrder(trade.makerOrderId());
+            Map<String, Object> taker = requireOrder(trade.takerOrderId());
+            BigDecimal makerExec = (BigDecimal) maker.get("executed_qty");
+            BigDecimal takerExec = (BigDecimal) taker.get("executed_qty");
+            if (makerExec.signum() > 0 && takerExec.signum() > 0) {
+                return;
+            }
+            log.error(
+                    "TRADE_ID_COLLISION tradeId={} maker={} taker={} makerExec={} takerExec={}",
+                    trade.tradeId(),
+                    trade.makerOrderId(),
+                    trade.takerOrderId(),
+                    makerExec,
+                    takerExec);
+            throw new BusinessException(
+                    "TRADE_ID_COLLISION",
+                    "tradeId already settled for different orders; matching epoch/seq diverged from ledger",
+                    HttpStatus.CONFLICT);
         }
 
         Map<String, Object> maker = requireOrder(trade.makerOrderId());
