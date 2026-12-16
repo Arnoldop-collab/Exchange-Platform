@@ -1,8 +1,13 @@
 package com.exchange.matching.persistence;
 
-/** Self-trade prevention aligned with Binance Spot public STP modes (subset). */
+/** Self-trade prevention aligned with Binance Spot public STP modes. */
 public enum StpMode {
+    /** Allow matching against the same account (LOCAL only; ledger must tolerate). */
     NONE,
-    /** Cancel the taker when it would trade against the same account. */
-    EXPIRE_TAKER
+    /** Expire the taker when it would trade against the same account. */
+    EXPIRE_TAKER,
+    /** Cancel the resting maker(s) that would self-trade; taker continues. */
+    EXPIRE_MAKER,
+    /** Cancel the resting maker and expire the taker. */
+    EXPIRE_BOTH
 }

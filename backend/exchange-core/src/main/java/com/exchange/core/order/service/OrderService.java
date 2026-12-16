@@ -446,6 +446,7 @@ public class OrderService {
                 tif,
                 matchType,
                 quoteOrderQty));
+        applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -554,6 +555,7 @@ public class OrderService {
                 asMarket ? "IOC" : (String) row.get("tif"),
                 asMarket ? "MARKET" : "LIMIT",
                 null));
+        applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -765,6 +767,27 @@ public class OrderService {
             throw new BusinessException("NO_LIQUIDITY", "Cannot estimate MARKET buy notional", HttpStatus.BAD_REQUEST);
         }
         return quote.setScale(priceScale, RoundingMode.HALF_UP);
+    }
+
+    /** Cancel resting makers removed by STP EXPIRE_MAKER / EXPIRE_BOTH. */
+    private void applyExpiredMakersFromStp(MatchResultDto match) {
+        if (match == null || match.expiredMakerOrderIds() == null || match.expiredMakerOrderIds().isEmpty()) {
+            return;
+        }
+        for (Long makerId : match.expiredMakerOrderIds()) {
+            if (makerId == null) {
+                continue;
+            }
+            Map<String, Object> row = loadOrderForUpdate(makerId);
+            if (row == null) {
+                continue;
+            }
+            OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+            if (!current.isOpen()) {
+                continue;
+            }
+            cancelOneInternal(makerId, row, "STP expired maker", true);
+        }
     }
 
     private void expireRemaining(long orderId, UUID reservationId, String tif) {

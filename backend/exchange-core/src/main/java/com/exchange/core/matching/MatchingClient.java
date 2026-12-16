@@ -51,7 +51,8 @@ public class MatchingClient {
             boolean resting,
             boolean canceled,
             boolean expired,
-            List<TradeDto> trades) {}
+            List<TradeDto> trades,
+            List<Long> expiredMakerOrderIds) {}
 
     public MatchResultDto place(PlaceRequest request) {
         return restClient.post()

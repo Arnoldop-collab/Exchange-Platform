@@ -9,10 +9,26 @@ public record MatchResult(
         boolean resting,
         boolean canceled,
         boolean expired,
-        List<Trade> trades) {
+        List<Trade> trades,
+        List<Long> expiredMakerOrderIds) {
 
     public static MatchResult of(
             long orderId, BigDecimal leavesQty, boolean resting, boolean canceled, List<Trade> trades) {
-        return new MatchResult(orderId, leavesQty, resting, canceled, false, trades);
+        return new MatchResult(orderId, leavesQty, resting, canceled, false, trades, List.of());
+    }
+
+    public static MatchResult of(
+            long orderId,
+            BigDecimal leavesQty,
+            boolean resting,
+            boolean canceled,
+            boolean expired,
+            List<Trade> trades) {
+        return new MatchResult(orderId, leavesQty, resting, canceled, expired, trades, List.of());
+    }
+
+    public MatchResult withExpiredMakers(List<Long> makers) {
+        return new MatchResult(
+                orderId, leavesQty, resting, canceled, expired, trades, makers == null ? List.of() : List.copyOf(makers));
     }
 }
