@@ -63,7 +63,8 @@ public class SecurityConfig {
                                 "/api/v1/klines",
                                 "/api/v1/klines/**",
                                 "/api/v1/trades/public",
-                                "/api/v1/historicalTrades")
+                                "/api/v1/historicalTrades",
+                                "/api/v1/aggTrades")
                         .permitAll()
                         .requestMatchers("/ws/**")
                         .permitAll()

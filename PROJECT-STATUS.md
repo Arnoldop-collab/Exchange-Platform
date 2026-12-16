@@ -57,7 +57,8 @@
 | M31 | STP EXPIRE_MAKER / EXPIRE_BOTH | 完成验收 | 见 `docs/development/M31-ACCEPTANCE.md` |
 | M32 | avgPrice / ticker/price | 完成验收 | 见 `docs/development/M32-ACCEPTANCE.md` |
 | M33 | ticker/24hr 全市场 | 完成验收 | 见 `docs/development/M33-ACCEPTANCE.md` |
-| M34+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M34 | aggTrades / historicalTrades | 完成验收 | 见 `docs/development/M34-ACCEPTANCE.md` |
+| M35+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

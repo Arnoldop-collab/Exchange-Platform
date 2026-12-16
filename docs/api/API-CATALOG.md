@@ -60,6 +60,8 @@
 | GET | `/api/v1/avgPrice?symbol=` | 近 N 分钟成交量加权均价 | M32 |
 | GET | `/api/v1/depth?symbol=` | 深度快照 | M6 |
 | GET | `/api/v1/trades/public?symbol=` | 公开成交 | M6 |
+| GET | `/api/v1/historicalTrades?symbol=` | 历史成交（numeric id / fromId） | M34 |
+| GET | `/api/v1/aggTrades?symbol=` | 归集成交（同价同侧合并） | M34 |
 | GET | `/api/v1/klines` | K线（1m/3m/5m/15m/30m/1h/2h/4h/1d/1w） | M6/M12/M30 |
 | GET | `/api/v1/klines/intervals` | 支持的周期列表 | M12/M30 |
 | WS | `/ws/v1/market` | SUBSCRIBE trade/ticker/bookTicker/depth/depthUpdate | M6/M16/M22/M29 |

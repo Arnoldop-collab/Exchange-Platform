@@ -149,6 +149,25 @@ export const exchangeApi = {
   publicTrades(symbol: string, limit = 30) {
     return apiGet<PublicTrade[]>('/api/v1/trades/public', { symbol, limit })
   },
+  historicalTrades(symbol: string, limit = 50, fromId?: number) {
+    const q: Record<string, string | number> = { symbol, limit }
+    if (fromId != null) q.fromId = fromId
+    return apiGet<
+      Array<{
+        id: number
+        price: string
+        qty: string
+        quoteQty: string
+        time: number
+        isBuyerMaker: boolean
+      }>
+    >('/api/v1/historicalTrades', q)
+  },
+  aggTrades(symbol: string, limit = 50) {
+    return apiGet<
+      Array<{ a: number; p: string; q: string; f: number; l: number; T: number; m: boolean }>
+    >('/api/v1/aggTrades', { symbol, limit })
+  },
   createUserDataStream() {
     return apiPost<{ listenKey: string; expiresAt: string }>('/api/v1/userDataStream')
   },

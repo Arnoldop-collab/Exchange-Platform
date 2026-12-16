@@ -333,6 +333,100 @@ public class MarketDataService {
                 capped);
     }
 
+    /**
+     * Binance Spot {@code GET /api/v3/historicalTrades}: tape rows with numeric {@code id}
+     * (table PK) for {@code fromId} pagination.
+     */
+    public List<Map<String, Object>> historicalTrades(String symbol, int limit, Long fromId) {
+        int capped = Math.min(Math.max(limit, 1), 1000);
+        String sym = symbol.toUpperCase();
+        if (fromId == null) {
+            return jdbc.query(
+                    """
+                    SELECT id, price, qty, quote_qty, is_buyer_maker, traded_at
+                    FROM market_trade_tape
+                    WHERE symbol = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                    """,
+                    (rs, i) -> mapHistoricalTrade(rs),
+                    sym,
+                    capped);
+        }
+        return jdbc.query(
+                """
+                SELECT id, price, qty, quote_qty, is_buyer_maker, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ? AND id >= ?
+                ORDER BY id ASC
+                LIMIT ?
+                """,
+                (rs, i) -> mapHistoricalTrade(rs),
+                sym,
+                fromId,
+                capped);
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/aggTrades}: consecutive same-price / same-side merges.
+     * Result is newest-first truncated to {@code limit} (Binance returns ascending within page;
+     * we keep ascending after selecting the latest window).
+     */
+    public List<Map<String, Object>> aggTrades(
+            String symbol, int limit, Long fromId, Long startTime, Long endTime) {
+        int capped = Math.min(Math.max(limit, 1), 1000);
+        String sym = symbol.toUpperCase();
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT id, price, qty, is_buyer_maker, traded_at
+                FROM market_trade_tape
+                WHERE symbol = ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(sym);
+        if (fromId != null) {
+            sql.append(" AND id >= ?");
+            args.add(fromId);
+        }
+        if (startTime != null) {
+            sql.append(" AND traded_at >= ?");
+            args.add(Timestamp.from(Instant.ofEpochMilli(startTime)));
+        }
+        if (endTime != null) {
+            sql.append(" AND traded_at <= ?");
+            args.add(Timestamp.from(Instant.ofEpochMilli(endTime)));
+        }
+        sql.append(" ORDER BY id ASC");
+        List<AggTrades.TapePrint> prints = jdbc.query(
+                sql.toString(),
+                (rs, i) -> new AggTrades.TapePrint(
+                        rs.getLong("id"),
+                        rs.getBigDecimal("price"),
+                        rs.getBigDecimal("qty"),
+                        rs.getTimestamp("traded_at").toInstant().toEpochMilli(),
+                        rs.getBoolean("is_buyer_maker")),
+                args.toArray());
+        List<Map<String, Object>> all = AggTrades.aggregate(prints);
+        if (all.size() <= capped) {
+            return all;
+        }
+        return all.subList(all.size() - capped, all.size());
+    }
+
+    private static Map<String, Object> mapHistoricalTrade(java.sql.ResultSet rs)
+            throws java.sql.SQLException {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", rs.getLong("id"));
+        m.put("price", rs.getBigDecimal("price").stripTrailingZeros().toPlainString());
+        m.put("qty", rs.getBigDecimal("qty").stripTrailingZeros().toPlainString());
+        m.put("quoteQty", rs.getBigDecimal("quote_qty").stripTrailingZeros().toPlainString());
+        m.put("time", rs.getTimestamp("traded_at").toInstant().toEpochMilli());
+        m.put("isBuyerMaker", rs.getBoolean("is_buyer_maker"));
+        m.put("isBestMatch", true);
+        m.put("source", "LOCAL");
+        return m;
+    }
+
     public List<List<Object>> klines(String symbol, String interval, int limit) {
         int capped = Math.min(Math.max(limit, 1), 1000);
         String iv = KlineInterval.requireSupported(interval);

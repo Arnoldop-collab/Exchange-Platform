@@ -100,6 +100,32 @@ public class MarketDataController {
         return ApiResponse.ok(marketDataService.recentTrades(symbol, limit), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot–style historical trades (numeric tape id; optional fromId). */
+    @GetMapping("/historicalTrades")
+    public ApiResponse<List<Map<String, Object>>> historicalTrades(
+            @RequestParam String symbol,
+            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) Long fromId) {
+        requireSymbol(symbol);
+        return ApiResponse.ok(
+                marketDataService.historicalTrades(symbol, limit, fromId),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot–style aggregate trades (LOCAL consecutive merge). */
+    @GetMapping("/aggTrades")
+    public ApiResponse<List<Map<String, Object>>> aggTrades(
+            @RequestParam String symbol,
+            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) Long fromId,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime) {
+        requireSymbol(symbol);
+        return ApiResponse.ok(
+                marketDataService.aggTrades(symbol, limit, fromId, startTime, endTime),
+                UUID.randomUUID().toString());
+    }
+
     @GetMapping("/klines")
     public ApiResponse<List<List<Object>>> klines(
             @RequestParam String symbol,
