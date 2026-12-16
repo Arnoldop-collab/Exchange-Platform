@@ -82,6 +82,31 @@ class OcoPlaceValidationTest {
     }
 
     @Test
+    void rejectsUnsupportedAboveType() {
+        stubAccountAndNoList();
+
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> orderService.placeOco(new PlaceOcoCommand(
+                        userId,
+                        accountId,
+                        "BTCUSDT",
+                        "SELL",
+                        new BigDecimal("0.01"),
+                        new BigDecimal("52000"),
+                        new BigDecimal("48000"),
+                        new BigDecimal("47900"),
+                        "STOP_LOSS_LIMIT",
+                        "oco-bad-above",
+                        null,
+                        null,
+                        "MARKET",
+                        "GTC")));
+
+        assertEquals("UNSUPPORTED_TYPE", ex.getCode());
+    }
+
+    @Test
     void rejectsMissingStopLimitPrice() {
         stubAccountAndNoList();
 

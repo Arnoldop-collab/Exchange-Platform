@@ -134,36 +134,67 @@ public class OrderController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * OCO body: legacy {@code price/stopPrice/stopLimitPrice} or Binance {@code above*}/{@code below*}
+     * fields (prefer above/below when present).
+     */
     public record PlaceOcoRequest(
             @NotBlank String symbol,
             @NotBlank String side,
-            @DecimalMin("0.00000001") BigDecimal quantity,
+            @NotNull @DecimalMin("0.00000001") BigDecimal quantity,
             @DecimalMin("0.00000001") BigDecimal price,
             @JsonAlias("stopPrice") @DecimalMin("0.00000001") BigDecimal stopPrice,
             @JsonAlias("stopLimitPrice") @DecimalMin("0.00000001") BigDecimal stopLimitPrice,
             @JsonAlias("stopLimitType") String stopLimitType,
             @NotBlank @Size(max = 64) @JsonAlias("listClientOrderId") String listClientOrderId,
             @Size(max = 64) @JsonAlias("limitClientOrderId") String limitClientOrderId,
-            @Size(max = 64) @JsonAlias("stopClientOrderId") String stopClientOrderId) {}
+            @Size(max = 64) @JsonAlias("stopClientOrderId") String stopClientOrderId,
+            @JsonAlias("aboveType") String aboveType,
+            @DecimalMin("0.00000001") @JsonAlias("abovePrice") BigDecimal abovePrice,
+            @JsonAlias("aboveTimeInForce") String aboveTimeInForce,
+            @Size(max = 64) @JsonAlias("aboveClientOrderId") String aboveClientOrderId,
+            @JsonAlias("belowType") String belowType,
+            @DecimalMin("0.00000001") @JsonAlias("belowPrice") BigDecimal belowPrice,
+            @DecimalMin("0.00000001") @JsonAlias("belowStopPrice") BigDecimal belowStopPrice,
+            @Size(max = 64) @JsonAlias("belowClientOrderId") String belowClientOrderId) {}
 
-    /** Binance Spot–style OCO: LIMIT + stop-limit; one fill/cancel cancels the other. */
+    /** Binance Spot–style OCO: above LIMIT/LIMIT_MAKER + below stop-limit. */
     @PostMapping({"/order/oco", "/orderList/oco"})
     public ApiResponse<OcoOrderListView> placeOco(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody PlaceOcoRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
+        boolean modern = (request.aboveType() != null && !request.aboveType().isBlank())
+                || (request.belowType() != null && !request.belowType().isBlank())
+                || request.abovePrice() != null
+                || request.belowPrice() != null
+                || request.belowStopPrice() != null;
+        BigDecimal abovePrice = modern && request.abovePrice() != null ? request.abovePrice() : request.price();
+        BigDecimal belowStop = modern && request.belowStopPrice() != null ? request.belowStopPrice() : request.stopPrice();
+        BigDecimal belowLimit = modern && request.belowPrice() != null ? request.belowPrice() : request.stopLimitPrice();
+        String belowType = modern && request.belowType() != null && !request.belowType().isBlank()
+                ? request.belowType()
+                : request.stopLimitType();
+        String aboveClient = request.aboveClientOrderId() != null
+                ? request.aboveClientOrderId()
+                : request.limitClientOrderId();
+        String belowClient = request.belowClientOrderId() != null
+                ? request.belowClientOrderId()
+                : request.stopClientOrderId();
         OcoOrderListView list = orderService.placeOco(new PlaceOcoCommand(
                 principal.userId(),
                 accountId,
                 request.symbol(),
                 request.side(),
                 request.quantity(),
-                request.price(),
-                request.stopPrice(),
-                request.stopLimitPrice(),
-                request.stopLimitType(),
+                abovePrice,
+                belowStop,
+                belowLimit,
+                belowType,
                 request.listClientOrderId(),
-                request.limitClientOrderId(),
-                request.stopClientOrderId()));
+                aboveClient,
+                belowClient,
+                request.aboveType(),
+                request.aboveTimeInForce()));
         return ApiResponse.ok(list, UUID.randomUUID().toString());
     }
 
