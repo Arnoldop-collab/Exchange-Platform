@@ -116,6 +116,18 @@ export const exchangeApi = {
   ticker(symbol: string) {
     return apiGet<Ticker>(`/api/v1/ticker/${symbol}`)
   },
+  /** Single-symbol 24hr ticker. */
+  ticker24hr(symbol: string) {
+    return apiGet<Ticker>('/api/v1/ticker/24hr', { symbol })
+  },
+  /** All-market 24hr tickers (Binance array form). */
+  ticker24hrAll() {
+    return apiGet<Ticker[]>('/api/v1/ticker/24hr')
+  },
+  ticker24hrSymbols(symbols: string[]) {
+    const encoded = `[${symbols.map((s) => `"${s}"`).join(',')}]`
+    return apiGet<Ticker[]>('/api/v1/ticker/24hr', { symbols: encoded })
+  },
   bookTicker(symbol: string) {
     return apiGet<BookTicker>('/api/v1/ticker/bookTicker', { symbol })
   },

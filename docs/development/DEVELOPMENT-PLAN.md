@@ -45,9 +45,10 @@
 | M30 | K 线周期扩展 | 3m/30m/2h/4h/1d/1w | 见 M30-ACCEPTANCE |
 | M31 | STP EXPIRE_MAKER/BOTH | 自成交防护扩展 | 见 M31-ACCEPTANCE |
 | M32 | avgPrice / ticker/price | 均价与最新价 | 见 M32-ACCEPTANCE |
-| M33 | 合约模拟 | 保证金强平 | 风险场景 |
-| M34 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M35 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M33 | ticker/24hr 全市场 | 可选 symbol / symbols 批量 | 见 M33-ACCEPTANCE |
+| M34 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M35 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M36 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

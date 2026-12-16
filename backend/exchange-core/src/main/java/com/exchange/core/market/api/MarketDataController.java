@@ -3,6 +3,7 @@ package com.exchange.core.market.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.market.MarketDataService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,9 +27,31 @@ public class MarketDataController {
         this.marketDataService = marketDataService;
     }
 
+    /**
+     * Binance Spot–style 24hr ticker: single object when {@code symbol} is set; array when omitted
+     * or when {@code symbols} JSON array is provided (mutually exclusive with {@code symbol}).
+     */
     @GetMapping("/ticker/24hr")
-    public ApiResponse<Map<String, Object>> ticker24hr(@RequestParam String symbol) {
-        return ApiResponse.ok(marketDataService.ticker(symbol), UUID.randomUUID().toString());
+    public ApiResponse<?> ticker24hr(
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) String symbols) {
+        boolean hasSymbol = symbol != null && !symbol.isBlank();
+        boolean hasSymbols = symbols != null && !symbols.isBlank();
+        if (hasSymbol && hasSymbols) {
+            throw new BusinessException(
+                    "INVALID_PARAM",
+                    "symbol and symbols cannot be used together",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (hasSymbols) {
+            return ApiResponse.ok(
+                    marketDataService.tickers24hr(parseSymbolsJson(symbols)),
+                    UUID.randomUUID().toString());
+        }
+        if (hasSymbol) {
+            return ApiResponse.ok(marketDataService.ticker(symbol), UUID.randomUUID().toString());
+        }
+        return ApiResponse.ok(marketDataService.tickers24hr(), UUID.randomUUID().toString());
     }
 
     /**
@@ -96,5 +119,34 @@ public class MarketDataController {
         if (symbol == null || symbol.isBlank()) {
             throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
         }
+    }
+
+    /** Parses Binance-style {@code symbols=["BTCUSDT","ETHUSDT"]} query value. */
+    static List<String> parseSymbolsJson(String raw) {
+        String s = raw.trim();
+        if (s.length() < 2 || s.charAt(0) != '[' || s.charAt(s.length() - 1) != ']') {
+            throw new BusinessException(
+                    "INVALID_SYMBOLS",
+                    "symbols must be a JSON array string, e.g. [\"BTCUSDT\",\"ETHUSDT\"]",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String inner = s.substring(1, s.length() - 1).trim();
+        if (inner.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String part : inner.split(",")) {
+            String p = part.trim();
+            if (p.isEmpty()) {
+                continue;
+            }
+            if (p.length() >= 2 && p.charAt(0) == '"' && p.charAt(p.length() - 1) == '"') {
+                p = p.substring(1, p.length() - 1);
+            }
+            if (!p.isBlank()) {
+                out.add(p);
+            }
+        }
+        return out;
     }
 }

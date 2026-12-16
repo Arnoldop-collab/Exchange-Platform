@@ -54,7 +54,7 @@
 | GET | `/api/v1/markets` | 交易对（含 priceTick/qtyStep） | M3/M8 |
 | GET | `/api/v1/exchangeInfo` | 币安风格 filters（PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*） | M8/M24/M27 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
-| GET | `/api/v1/ticker/24hr?symbol=` | 24h Ticker | M6 |
+| GET | `/api/v1/ticker/24hr` | 24h Ticker（可选 symbol / symbols JSON 数组） | M6/M33 |
 | GET | `/api/v1/ticker/bookTicker?symbol=` | 最优买卖价 bookTicker | M29 |
 | GET | `/api/v1/ticker/price` | 最新价（可选 symbol） | M32 |
 | GET | `/api/v1/avgPrice?symbol=` | 近 N 分钟成交量加权均价 | M32 |

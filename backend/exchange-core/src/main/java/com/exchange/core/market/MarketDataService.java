@@ -160,22 +160,7 @@ public class MarketDataService {
                     if (!rs.next()) {
                         return null;
                     }
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("symbol", rs.getString("symbol"));
-                    m.put("source", rs.getString("source"));
-                    m.put("lastPrice", rs.getBigDecimal("last_price"));
-                    m.put("bidPrice", rs.getBigDecimal("bid_price"));
-                    m.put("askPrice", rs.getBigDecimal("ask_price"));
-                    m.put("highPrice", rs.getBigDecimal("high_24h"));
-                    m.put("lowPrice", rs.getBigDecimal("low_24h"));
-                    m.put("volume", rs.getBigDecimal("volume_24h"));
-                    m.put("quoteVolume", rs.getBigDecimal("quote_volume_24h"));
-                    m.put("openPrice", rs.getBigDecimal("open_24h"));
-                    m.put("priceChange", rs.getBigDecimal("price_change"));
-                    m.put("priceChangePercent", rs.getBigDecimal("price_change_percent"));
-                    m.put("count", rs.getLong("trade_count_24h"));
-                    m.put("closeTime", rs.getTimestamp("updated_at").toInstant().toEpochMilli());
-                    return m;
+                    return mapTickerRow(rs);
                 },
                 sym);
         if (row == null) {
@@ -186,6 +171,59 @@ public class MarketDataService {
             return empty;
         }
         return row;
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/ticker/24hr} without {@code symbol}: all known tickers.
+     */
+    public List<Map<String, Object>> tickers24hr() {
+        return jdbc.query(
+                "SELECT * FROM market_ticker ORDER BY symbol",
+                (rs, i) -> mapTickerRow(rs));
+    }
+
+    /**
+     * Binance Spot {@code symbols=["BTCUSDT","ETHUSDT"]} filter for 24hr ticker.
+     * Unknown symbols are omitted (same as empty tape rows are not invented).
+     */
+    public List<Map<String, Object>> tickers24hr(List<String> symbols) {
+        if (symbols == null || symbols.isEmpty()) {
+            return List.of();
+        }
+        List<String> normalized = new ArrayList<>();
+        for (String s : symbols) {
+            if (s != null && !s.isBlank()) {
+                normalized.add(s.trim().toUpperCase());
+            }
+        }
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(",", java.util.Collections.nCopies(normalized.size(), "?"));
+        return jdbc.query(
+                "SELECT * FROM market_ticker WHERE symbol IN (" + placeholders + ") ORDER BY symbol",
+                (rs, i) -> mapTickerRow(rs),
+                normalized.toArray());
+    }
+
+    private static Map<String, Object> mapTickerRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        Map<String, Object> m = new HashMap<>();
+        m.put("symbol", rs.getString("symbol"));
+        m.put("source", rs.getString("source"));
+        m.put("lastPrice", rs.getBigDecimal("last_price"));
+        m.put("bidPrice", rs.getBigDecimal("bid_price"));
+        m.put("askPrice", rs.getBigDecimal("ask_price"));
+        m.put("highPrice", rs.getBigDecimal("high_24h"));
+        m.put("lowPrice", rs.getBigDecimal("low_24h"));
+        m.put("volume", rs.getBigDecimal("volume_24h"));
+        m.put("quoteVolume", rs.getBigDecimal("quote_volume_24h"));
+        m.put("openPrice", rs.getBigDecimal("open_24h"));
+        m.put("priceChange", rs.getBigDecimal("price_change"));
+        m.put("priceChangePercent", rs.getBigDecimal("price_change_percent"));
+        m.put("count", rs.getLong("trade_count_24h"));
+        Timestamp updated = rs.getTimestamp("updated_at");
+        m.put("closeTime", updated == null ? null : updated.toInstant().toEpochMilli());
+        return m;
     }
 
     public Map<String, Object> depth(String symbol, int limit) {
