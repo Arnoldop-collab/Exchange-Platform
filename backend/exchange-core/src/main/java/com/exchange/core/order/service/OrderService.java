@@ -936,6 +936,17 @@ public class OrderService {
     }
 
     /**
+     * Binance Spot {@code DELETE /api/v3/order}: resolve by {@code symbol} + {@code orderId} /
+     * {@code origClientOrderId}, then cancel.
+     */
+    @Transactional
+    public OrderView cancelByQuery(
+            UUID userId, UUID accountId, String symbol, Long orderId, String origClientOrderId) {
+        OrderView target = query(accountId, symbol, orderId, origClientOrderId);
+        return cancel(userId, accountId, target.orderId());
+    }
+
+    /**
      * Cancel open orders with optional {@code symbol} / {@code side} / {@code type} filters.
      * {@code side}/{@code type} when set must be valid enums.
      */

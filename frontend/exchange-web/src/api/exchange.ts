@@ -141,6 +141,18 @@ export const exchangeApi = {
   cancelOrder(orderId: number) {
     return apiDelete<OrderView>(`/api/v1/order/${orderId}`)
   },
+  /** Binance Spot cancel by query (symbol + orderId and/or origClientOrderId). */
+  cancelOrderByQuery(params: {
+    symbol: string
+    orderId?: number
+    origClientOrderId?: string
+  }) {
+    return apiDelete<OrderView>('/api/v1/order', {
+      symbol: params.symbol,
+      ...(params.orderId != null ? { orderId: params.orderId } : {}),
+      ...(params.origClientOrderId ? { origClientOrderId: params.origClientOrderId } : {}),
+    })
+  },
   /** Binance Spot query order (symbol + orderId and/or origClientOrderId). */
   queryOrder(params: {
     symbol: string

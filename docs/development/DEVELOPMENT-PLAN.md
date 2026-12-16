@@ -60,9 +60,10 @@
 | M45 | GET /ticker 滚动窗 | windowSize 行情统计 | 见 M45-ACCEPTANCE |
 | M46 | POST /order/test | 下单校验不下单 | 见 M46-ACCEPTANCE |
 | M47 | GET /order + bookTicker 批量 | 查询委托；全市场/多标最优价 | 见 M47-ACCEPTANCE |
-| M48 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M49 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M50 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M48 | DELETE /order 查询撤单 | symbol + orderId/origClientOrderId | 见 M48-ACCEPTANCE |
+| M49 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M50 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M51 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
