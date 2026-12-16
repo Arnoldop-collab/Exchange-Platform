@@ -88,7 +88,8 @@
 | M62 | MAX_NUM_ICEBERG_ORDERS + 架构文档 | 完成验收 | 见 `docs/development/M62-ACCEPTANCE.md` |
 | M63 | Spot GTD goodTillDate | 完成验收 | 见 `docs/development/M63-ACCEPTANCE.md` |
 | M64 | Spot PUT order amend | 完成验收 | 见 `docs/development/M64-ACCEPTANCE.md` |
-| M65+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M65 | Spot myPreventedMatches | 完成验收 | 见 `docs/development/M65-ACCEPTANCE.md` |
+| M66+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

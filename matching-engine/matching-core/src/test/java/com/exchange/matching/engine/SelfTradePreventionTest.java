@@ -21,6 +21,9 @@ class SelfTradePreventionTest {
         assertTrue(buy.expired());
         assertEquals(0, buy.trades().size());
         assertTrue(buy.expiredMakerOrderIds().isEmpty());
+        assertEquals(1, buy.preventedMatches().size());
+        assertEquals("EXPIRE_TAKER", buy.preventedMatches().getFirst().selfTradePreventionMode());
+        assertEquals(1L, buy.preventedMatches().getFirst().makerOrderId());
         assertEquals(1, engine.matcher("BTCUSDT").snapshotBook().askLevels());
     }
 

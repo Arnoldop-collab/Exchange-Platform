@@ -396,7 +396,7 @@ public class OrderService {
             BigDecimal quantity) {}
 
     /**
-     * Binance Spotâstyle order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
+     * Binance SpotÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂstyle order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
      * open LIMIT/LIMIT_MAKER while keeping the same {@code orderId}. LOCAL re-places on the book
      * (time priority may change).
      */
@@ -506,6 +506,7 @@ public class OrderService {
                 stpMode,
                 null));
 
+        persistPreventedMatches(symbol, match);
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -1039,6 +1040,7 @@ public class OrderService {
                 quoteOrderQty,
                 stpMode,
                 icebergQty));
+        persistPreventedMatches(cmd.symbol().toUpperCase(), match);
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -1191,6 +1193,7 @@ public class OrderService {
                 null,
                 (String) row.get("self_trade_prevention_mode"),
                 asMarket ? null : (BigDecimal) row.get("iceberg_qty")));
+        persistPreventedMatches((String) row.get("symbol"), match);
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
@@ -1479,6 +1482,38 @@ public class OrderService {
                 continue;
             }
             cancelOneInternal(makerId, row, "STP expired maker", true);
+        }
+    }
+
+    /** Persist STP prevented-match audit rows (Binance myPreventedMatches). */
+    private void persistPreventedMatches(String symbol, MatchResultDto match) {
+        if (match == null || match.preventedMatches() == null || match.preventedMatches().isEmpty()) {
+            return;
+        }
+        String sym = symbol == null ? null : symbol.toUpperCase();
+        for (MatchingClient.PreventedMatchDto p : match.preventedMatches()) {
+            if (p == null) {
+                continue;
+            }
+            UUID accountId = p.takerAccountId() != null ? p.takerAccountId() : p.makerAccountId();
+            if (accountId == null) {
+                continue;
+            }
+            jdbc.update(
+                    """
+                    INSERT INTO prevented_matches (
+                      symbol, account_id, taker_order_id, maker_order_id, price,
+                      taker_prevented_qty, maker_prevented_qty, self_trade_prevention_mode
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    sym,
+                    accountId,
+                    p.takerOrderId(),
+                    p.makerOrderId(),
+                    p.price() == null ? BigDecimal.ZERO : p.price(),
+                    p.takerPreventedQuantity() == null ? BigDecimal.ZERO : p.takerPreventedQuantity(),
+                    p.makerPreventedQuantity() == null ? BigDecimal.ZERO : p.makerPreventedQuantity(),
+                    p.selfTradePreventionMode() == null ? "NONE" : p.selfTradePreventionMode());
         }
     }
 
@@ -2845,6 +2880,7 @@ public class OrderService {
                 null,
                 (String) row.get("self_trade_prevention_mode"),
                 (BigDecimal) row.get("iceberg_qty")));
+        persistPreventedMatches((String) row.get("symbol"), match);
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {

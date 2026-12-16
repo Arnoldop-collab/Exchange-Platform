@@ -110,20 +110,26 @@ public class SymbolMatcher {
                 orderId, accountId, side, price, qty, qty, icebergQty, sequence.incrementAndGet());
         List<Trade> trades = new ArrayList<>();
         List<Long> expiredMakers = new ArrayList<>();
+        List<PreventedMatch> prevented = new ArrayList<>();
 
         while (taker.leavesQty().signum() > 0) {
             BookOrder maker = book.bestOpposite(side);
             StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.EXPIRE_BOTH) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.CANCEL_MAKER) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 continue;
             }
@@ -136,14 +142,17 @@ public class SymbolMatcher {
         if (taker.leavesQty().signum() > 0) {
             if (timeInForce == TimeInForce.IOC || timeInForce == TimeInForce.FOK) {
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             book.add(taker);
             return MatchResult.of(orderId, taker.leavesQty(), true, false, List.copyOf(trades))
-                    .withExpiredMakers(expiredMakers);
+                    .withExpiredMakers(expiredMakers)
+                    .withPreventedMatches(prevented);
         }
         return MatchResult.of(orderId, BigDecimal.ZERO, false, false, List.copyOf(trades))
-                .withExpiredMakers(expiredMakers);
+                .withExpiredMakers(expiredMakers)
+                .withPreventedMatches(prevented);
     }
 
     public synchronized MatchResult placeMarket(long orderId, UUID accountId, Side side, BigDecimal qty) {
@@ -162,6 +171,7 @@ public class SymbolMatcher {
                 new BookOrder(orderId, accountId, side, BigDecimal.ZERO, qty, sequence.incrementAndGet());
         List<Trade> trades = new ArrayList<>();
         List<Long> expiredMakers = new ArrayList<>();
+        List<PreventedMatch> prevented = new ArrayList<>();
 
         while (taker.leavesQty().signum() > 0) {
             BookOrder maker = book.bestOpposite(side);
@@ -170,15 +180,20 @@ public class SymbolMatcher {
             }
             StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.EXPIRE_BOTH) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.CANCEL_MAKER) {
+                prevented.add(buildPrevented(taker, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 continue;
             }
@@ -187,10 +202,12 @@ public class SymbolMatcher {
 
         if (taker.leavesQty().signum() > 0) {
             return MatchResult.of(orderId, taker.leavesQty(), false, false, true, List.copyOf(trades))
-                    .withExpiredMakers(expiredMakers);
+                    .withExpiredMakers(expiredMakers)
+                    .withPreventedMatches(prevented);
         }
         return MatchResult.of(orderId, BigDecimal.ZERO, false, false, List.copyOf(trades))
-                .withExpiredMakers(expiredMakers);
+                .withExpiredMakers(expiredMakers)
+                .withPreventedMatches(prevented);
     }
 
     public synchronized MatchResult placeMarketByQuote(
@@ -227,6 +244,10 @@ public class SymbolMatcher {
         BigDecimal filledBase = BigDecimal.ZERO;
         List<Trade> trades = new ArrayList<>();
         List<Long> expiredMakers = new ArrayList<>();
+        List<PreventedMatch> prevented = new ArrayList<>();
+        // Synthetic taker for STP accounting (market-by-quote has no resting BookOrder).
+        BookOrder takerProbe =
+                new BookOrder(orderId, accountId, side, BigDecimal.ZERO, quoteBudget, sequence.incrementAndGet());
 
         while (quoteLeft.signum() > 0) {
             if (maxBaseQty != null && filledBase.compareTo(maxBaseQty) >= 0) {
@@ -238,15 +259,20 @@ public class SymbolMatcher {
             }
             StpHit stp = stpHit(maker, accountId, effective);
             if (stp == StpHit.EXPIRE_TAKER) {
+                prevented.add(buildPrevented(takerProbe, maker, effective));
                 return MatchResult.of(orderId, quoteLeft, false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.EXPIRE_BOTH) {
+                prevented.add(buildPrevented(takerProbe, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 return MatchResult.of(orderId, quoteLeft, false, false, true, List.copyOf(trades))
-                        .withExpiredMakers(expiredMakers);
+                        .withExpiredMakers(expiredMakers)
+                        .withPreventedMatches(prevented);
             }
             if (stp == StpHit.CANCEL_MAKER) {
+                prevented.add(buildPrevented(takerProbe, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
                 continue;
             }
@@ -302,7 +328,8 @@ public class SymbolMatcher {
                         false,
                         expired,
                         List.copyOf(trades))
-                .withExpiredMakers(expiredMakers);
+                .withExpiredMakers(expiredMakers)
+                .withPreventedMatches(prevented);
     }
 
     boolean canFullyFill(Side side, BigDecimal price, BigDecimal qty, UUID takerAccountId) {
@@ -413,6 +440,29 @@ public class SymbolMatcher {
         long id = maker.orderId();
         book.remove(id);
         return id;
+    }
+
+    private PreventedMatch buildPrevented(BookOrder taker, BookOrder maker, StpMode mode) {
+        BigDecimal price = maker.price();
+        BigDecimal makerAvail = maker.availableToMatch();
+        BigDecimal takerAvail = taker.availableToMatch();
+        // Market / quote probes use price=0; prevented size is the maker slice that would have matched.
+        BigDecimal preventedQty =
+                (taker.price() == null || taker.price().signum() <= 0)
+                        ? makerAvail
+                        : makerAvail.min(takerAvail);
+        if (preventedQty.signum() <= 0) {
+            preventedQty = BigDecimal.ZERO;
+        }
+        return new PreventedMatch(
+                taker.orderId(),
+                maker.orderId(),
+                taker.accountId(),
+                maker.accountId(),
+                price,
+                preventedQty,
+                preventedQty,
+                mode.name());
     }
 
     private StpMode resolveStp(StpMode orderStpMode) {

@@ -1,5 +1,8 @@
 package com.exchange.core.clearing.api;
 
+import com.exchange.core.clearing.PreventedMatchService;
+import com.exchange.core.clearing.PreventedMatchService.Query;
+import com.exchange.core.clearing.PreventedMatchView;
 import com.exchange.core.clearing.TradeQueryService;
 import com.exchange.core.clearing.TradeQueryService.MyTradesQuery;
 import com.exchange.core.clearing.TradeView;
@@ -26,10 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradeController {
 
     private final TradeQueryService tradeQueryService;
+    private final PreventedMatchService preventedMatchService;
     private final JdbcTemplate jdbc;
 
-    public TradeController(TradeQueryService tradeQueryService, JdbcTemplate jdbc) {
+    public TradeController(
+            TradeQueryService tradeQueryService,
+            PreventedMatchService preventedMatchService,
+            JdbcTemplate jdbc) {
         this.tradeQueryService = tradeQueryService;
+        this.preventedMatchService = preventedMatchService;
         this.jdbc = jdbc;
     }
 
@@ -46,6 +54,24 @@ public class TradeController {
         List<TradeView> trades = tradeQueryService.listMyTrades(
                 accountId, new MyTradesQuery(symbol, orderId, startTime, endTime, fromId, limit));
         return ApiResponse.ok(trades, UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /api/v3/myPreventedMatches}: STP self-trade prevention audit trail.
+     */
+    @GetMapping({"/myPreventedMatches", "/preventedMatches"})
+    public ApiResponse<List<PreventedMatchView>> myPreventedMatches(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) Long preventedMatchId,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Long fromId,
+            @RequestParam(defaultValue = "500") int limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        List<PreventedMatchView> rows = preventedMatchService.list(
+                accountId, new Query(symbol, preventedMatchId, startTime, endTime, fromId, limit));
+        return ApiResponse.ok(rows, UUID.randomUUID().toString());
     }
 
     @GetMapping("/orders/{orderId}/trades")

@@ -72,6 +72,16 @@ public class MatchingClient {
             String takerSide,
             long sequenceId) {}
 
+    public record PreventedMatchDto(
+            long takerOrderId,
+            long makerOrderId,
+            UUID takerAccountId,
+            UUID makerAccountId,
+            BigDecimal price,
+            BigDecimal takerPreventedQuantity,
+            BigDecimal makerPreventedQuantity,
+            String selfTradePreventionMode) {}
+
     public record MatchResultDto(
             long orderId,
             BigDecimal leavesQty,
@@ -79,7 +89,8 @@ public class MatchingClient {
             boolean canceled,
             boolean expired,
             List<TradeDto> trades,
-            List<Long> expiredMakerOrderIds) {}
+            List<Long> expiredMakerOrderIds,
+            List<PreventedMatchDto> preventedMatches) {}
 
     public MatchResultDto place(PlaceRequest request) {
         return restClient.post()
