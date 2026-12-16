@@ -72,6 +72,7 @@ public class OrderController {
             @JsonAlias("stopPrice") BigDecimal stopPrice,
             @JsonAlias("trailingDelta") Long trailingDelta,
             @JsonAlias("icebergQty") BigDecimal icebergQty,
+            @JsonAlias("goodTillDate") Long goodTillDate,
             @DecimalMin("0.00000001") BigDecimal quantity,
             @JsonAlias("quoteOrderQty") BigDecimal quoteOrderQty,
             @NotBlank @Size(max = 64) String clientOrderId,
@@ -100,6 +101,7 @@ public class OrderController {
                 request.selfTradePreventionMode(),
                 request.trailingDelta(),
                 request.icebergQty(),
+                request.goodTillDate(),
                 false));
         OrderCountLimitService.Counts counts = orderCountLimitService.snapshot(accountId);
         response.setHeader(OrderCountLimitService.HDR_10S, String.valueOf(counts.count10s()));
@@ -138,6 +140,7 @@ public class OrderController {
                         request.selfTradePreventionMode(),
                         request.trailingDelta(),
                         request.icebergQty(),
+                        request.goodTillDate(),
                         false)),
                 UUID.randomUUID().toString());
     }

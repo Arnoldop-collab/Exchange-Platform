@@ -19,6 +19,7 @@ import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
 import com.exchange.core.order.domain.TrailingStopRules;
+import com.exchange.core.order.domain.GtdRules;
 import com.exchange.core.order.domain.IcebergRules;
 import com.exchange.core.market.AvgPrice;
 import com.exchange.core.order.filter.OpenOrderLimits;
@@ -90,8 +91,9 @@ public class OrderService {
             String selfTradePreventionMode,
             Long trailingDelta,
             BigDecimal icebergQty,
+            Long goodTillDate,
             boolean deferredPlacement) {
-        /** Convenience: immediate placement, no trailing/iceberg. */
+        /** Convenience: immediate placement, no trailing/iceberg/GTD. */
         public PlaceOrderCommand(
                 UUID userId,
                 UUID accountId,
@@ -122,10 +124,11 @@ public class OrderService {
                     selfTradePreventionMode,
                     null,
                     null,
+                    null,
                     false);
         }
 
-        /** Convenience: deferred OTO/OTOCO pending without trailing/iceberg. */
+        /** Convenience: deferred OTO/OTOCO pending without trailing/iceberg/GTD. */
         public PlaceOrderCommand(
                 UUID userId,
                 UUID accountId,
@@ -157,10 +160,11 @@ public class OrderService {
                     selfTradePreventionMode,
                     null,
                     null,
+                    null,
                     deferredPlacement);
         }
 
-        /** Convenience: trailing without iceberg. */
+        /** Convenience: trailing without iceberg/GTD. */
         public PlaceOrderCommand(
                 UUID userId,
                 UUID accountId,
@@ -192,6 +196,45 @@ public class OrderService {
                     orderListId,
                     selfTradePreventionMode,
                     trailingDelta,
+                    null,
+                    null,
+                    deferredPlacement);
+        }
+
+        /** Convenience: trailing/iceberg without explicit GTD. */
+        public PlaceOrderCommand(
+                UUID userId,
+                UUID accountId,
+                String symbol,
+                String side,
+                String type,
+                String tif,
+                BigDecimal price,
+                BigDecimal stopPrice,
+                BigDecimal quantity,
+                BigDecimal quoteOrderQty,
+                String clientOrderId,
+                Long orderListId,
+                String selfTradePreventionMode,
+                Long trailingDelta,
+                BigDecimal icebergQty,
+                boolean deferredPlacement) {
+            this(
+                    userId,
+                    accountId,
+                    symbol,
+                    side,
+                    type,
+                    tif,
+                    price,
+                    stopPrice,
+                    quantity,
+                    quoteOrderQty,
+                    clientOrderId,
+                    orderListId,
+                    selfTradePreventionMode,
+                    trailingDelta,
+                    icebergQty,
                     null,
                     deferredPlacement);
         }
@@ -449,6 +492,7 @@ public class OrderService {
             BigDecimal stopPrice,
             Long trailingDelta,
             BigDecimal icebergQty,
+            Long goodTillDate,
             BigDecimal qty,
             BigDecimal quoteOrderQty,
             String reserveAsset,
@@ -502,9 +546,12 @@ public class OrderService {
                 && !"GTC".equals(tif)
                 && !"IOC".equals(tif)
                 && !"FOK".equals(tif)
-                && !"GTX".equals(tif)) {
+                && !"GTX".equals(tif)
+                && !"GTD".equals(tif)) {
             throw new BusinessException(
-                    "UNSUPPORTED_TIF", "Supported timeInForce: GTC, IOC, FOK, GTX", HttpStatus.BAD_REQUEST);
+                    "UNSUPPORTED_TIF",
+                    "Supported timeInForce: GTC, IOC, FOK, GTX, GTD",
+                    HttpStatus.BAD_REQUEST);
         }
 
         BigDecimal price;
@@ -654,6 +701,7 @@ public class OrderService {
         if (icebergQty != null) {
             assertIcebergOpenOrderLimit(cmd.accountId(), cmd.symbol().toUpperCase(), 1);
         }
+        Long goodTillDate = GtdRules.validateAndCanonical(type, tif, cmd.goodTillDate());
 
         return new PreparedPlace(
                 side,
@@ -666,6 +714,7 @@ public class OrderService {
                 stopPrice,
                 trailingDelta,
                 icebergQty,
+                goodTillDate,
                 qty,
                 quoteOrderQty,
                 reserveAsset,
@@ -704,6 +753,7 @@ public class OrderService {
         BigDecimal stopPrice = prepared.stopPrice();
         Long trailingDelta = prepared.trailingDelta();
         BigDecimal icebergQty = prepared.icebergQty();
+        Long goodTillDate = prepared.goodTillDate();
         BigDecimal qty = prepared.qty();
         BigDecimal quoteOrderQty = prepared.quoteOrderQty();
         String reserveAsset = prepared.reserveAsset();
@@ -732,8 +782,8 @@ public class OrderService {
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
                       price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered,
-                      order_list_id, self_trade_prevention_mode, trailing_delta, iceberg_qty
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?, ?)
+                      order_list_id, self_trade_prevention_mode, trailing_delta, iceberg_qty, good_till_date
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?, ?, ?)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -760,6 +810,12 @@ public class OrderService {
                 ps.setLong(15, trailingDelta);
             }
             ps.setBigDecimal(16, icebergQty);
+            if (goodTillDate == null) {
+                ps.setObject(17, null);
+            } else {
+                ps.setObject(17, java.time.OffsetDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(goodTillDate), java.time.ZoneOffset.UTC));
+            }
             return ps;
         }, keyHolder);
 
@@ -1271,6 +1327,7 @@ public class OrderService {
             case "IOC" -> "IOC unfilled remainder expired";
             case "FOK" -> "FOK could not fully fill";
             case "GTX" -> "GTX post-only would take liquidity";
+            case "GTD" -> "GTD goodTillDate reached";
             case "MARKET" -> "MARKET unfilled remainder expired";
             default -> "STP EXPIRE_TAKER";
         };
@@ -1279,6 +1336,71 @@ public class OrderService {
         userDataPublisher.publishExecutionReport(view, "EXPIRED", null, null);
         userDataPublisher.publishAccountPosition(view.accountId());
         publishTerminalIfListed(view, OrderStatus.EXPIRED.name());
+    }
+
+    /**
+     * Expire open GTD orders whose {@code good_till_date} has passed.
+     *
+     * @return number of orders expired in this sweep
+     */
+    @Transactional
+    public int expireDueGtdOrders() {
+        List<Long> due = jdbc.query(
+                """
+                SELECT id FROM orders
+                WHERE tif = 'GTD'
+                  AND good_till_date IS NOT NULL
+                  AND good_till_date <= NOW()
+                  AND status IN ('NEW', 'PARTIALLY_FILLED')
+                ORDER BY id
+                FOR UPDATE SKIP LOCKED
+                """,
+                (rs, i) -> rs.getLong(1));
+        int n = 0;
+        for (Long orderId : due) {
+            Map<String, Object> row = loadOrderForUpdate(orderId);
+            if (row == null) {
+                continue;
+            }
+            OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+            if (!current.isOpen()) {
+                continue;
+            }
+            expireGtdOne(orderId, row);
+            n++;
+        }
+        return n;
+    }
+
+    private void expireGtdOne(long orderId, Map<String, Object> row) {
+        OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+        if (current.isTerminal()) {
+            return;
+        }
+        boolean wasOnBook =
+                current != OrderStatus.PENDING_TRIGGER && current != OrderStatus.PENDING_NEW;
+        if (wasOnBook) {
+            matchingClient.cancel(new MatchingClient.CancelRequest((String) row.get("symbol"), orderId));
+        }
+        UUID reservationId = (UUID) row.get("reservation_id");
+        if (reservationId != null) {
+            jdbc.update(
+                    """
+                    UPDATE orders SET reservation_id = NULL, updated_at = NOW()
+                    WHERE reservation_id = ? AND id <> ? AND status IN ('PENDING_NEW','PENDING_TRIGGER','NEW','PARTIALLY_FILLED')
+                    """,
+                    reservationId,
+                    orderId);
+            ledgerService.release(reservationId, "order-expire:" + orderId);
+        }
+        transition(orderId, current, OrderStatus.EXPIRED, "GTD goodTillDate reached");
+        OrderView view = requireOrder(orderId);
+        userDataPublisher.publishExecutionReport(view, "EXPIRED", null, null);
+        userDataPublisher.publishAccountPosition(view.accountId());
+        publishTerminalIfListed(view, OrderStatus.EXPIRED.name());
+        if (wasOnBook) {
+            events.publishEvent(new BookChangedEvent(view.symbol()));
+        }
     }
 
     @Transactional
@@ -2994,6 +3116,15 @@ public class OrderService {
         } catch (SQLException ignored) {
             // pre-V24 projections
         }
+        Long goodTillDate = null;
+        try {
+            OffsetDateTime gtd = rs.getObject("good_till_date", OffsetDateTime.class);
+            if (gtd != null) {
+                goodTillDate = gtd.toInstant().toEpochMilli();
+            }
+        } catch (SQLException ignored) {
+            // pre-V25 projections
+        }
         return new OrderView(
                 rs.getLong("id"),
                 rs.getString("client_order_id"),
@@ -3006,6 +3137,7 @@ public class OrderService {
                 stop,
                 trailingDelta,
                 icebergQty,
+                goodTillDate,
                 rs.getBigDecimal("orig_qty"),
                 rs.getBigDecimal("executed_qty"),
                 rs.getBigDecimal("cum_quote"),

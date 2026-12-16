@@ -40,6 +40,10 @@ springdoc:
     path: /swagger-ui.html
 
 exchange:
+  gtd:
+    expiry-enabled: true
+    poll-ms: 1000
+
   matching:
     base-url: ${MATCHING_BASE_URL:http://localhost:18092}
   outbox:

@@ -86,7 +86,8 @@
 | M60 | Spot OPOCO | 完成验收 | 见 `docs/development/M60-ACCEPTANCE.md` |
 | M61 | Spot icebergQty | 完成验收 | 见 `docs/development/M61-ACCEPTANCE.md` |
 | M62 | MAX_NUM_ICEBERG_ORDERS + 架构文档 | 完成验收 | 见 `docs/development/M62-ACCEPTANCE.md` |
-| M63+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M63 | Spot GTD goodTillDate | 完成验收 | 见 `docs/development/M63-ACCEPTANCE.md` |
+| M64+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -111,7 +112,7 @@
 16. ~~cancelReplace（M20）~~ → **已关闭（LOCAL）**；缺价格/数量部分改单字段级 PATCH  
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
-19. ~~GTX/LIMIT_MAKER/iceberg（M23/M61/M62）~~ → **已关闭（LOCAL）**；缺 GTD  
+19. ~~GTX/LIMIT_MAKER/iceberg/GTD（M23/M61/M62/M63）~~ → **已关闭（LOCAL）**
 20. ~~PERCENT_PRICE（M24/M38）~~ → **已关闭（LOCAL，含 avgPriceMins VWAP 参考）**  
 21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
 22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；trailing 见 M58  

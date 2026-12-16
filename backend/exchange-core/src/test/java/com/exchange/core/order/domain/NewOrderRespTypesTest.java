@@ -79,6 +79,7 @@ class NewOrderRespTypesTest {
                 null,
                 null,
                 null,
+                null,
                 new BigDecimal("0.01"),
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,

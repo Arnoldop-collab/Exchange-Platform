@@ -230,6 +230,11 @@ public class ClearingService {
                     if (rawList instanceof Number n) {
                         listId = n.longValue();
                     }
+                    Long goodTillDate = null;
+                    OffsetDateTime gtd = rs.getObject("good_till_date", OffsetDateTime.class);
+                    if (gtd != null) {
+                        goodTillDate = gtd.toInstant().toEpochMilli();
+                    }
                     return new OrderView(
                             rs.getLong("id"),
                             rs.getString("client_order_id"),
@@ -242,6 +247,7 @@ public class ClearingService {
                             rs.getBigDecimal("stop_price"),
                             null,
                             rs.getBigDecimal("iceberg_qty"),
+                            goodTillDate,
                             rs.getBigDecimal("orig_qty"),
                             rs.getBigDecimal("executed_qty"),
                             rs.getBigDecimal("cum_quote"),

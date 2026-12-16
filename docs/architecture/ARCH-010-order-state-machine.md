@@ -3,8 +3,9 @@
 | 属性 | 值 |
 |------|-----|
 | 文档编号 | ARCH-010 |
-| 版本 | 1.0.0 |
+| 版本 | 1.1.0 |
 | 状态 | Draft · 待评审 |
+| 更新日期 | 2026-12-17 |
 | 对标 | Binance Spot 订单状态语义（公开文档） |
 
 ---
@@ -52,5 +53,16 @@ EXPIRED → ∅
 
 ## 5. 现状与差距
 
-- 已有：NEW / PARTIALLY_FILLED / FILLED / CANCELED 与单测  
-- 缺口：REJECTED/EXPIRED 完整路径、IOC/FOK、乱序 event 防护（sequence）  
+- 已有：NEW / PARTIALLY_FILLED / FILLED / CANCELED / EXPIRED（IOC/FOK/GTX/STP/GTD）  
+- GTD：`goodTillDate` + OMS 扫单到期（M63）  
+- 缺口：乱序 event 防护（sequence）、撮合内嵌 GTD 时钟  
+
+## 6. GTD 到期路径
+
+```text
+LIMIT + timeInForce=GTD + goodTillDate
+  → 入簿 NEW
+  → GtdExpiryScheduler（due）
+  → matching cancel + release + EXPIRED
+```
+
