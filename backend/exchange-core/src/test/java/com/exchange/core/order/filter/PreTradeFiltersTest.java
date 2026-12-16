@@ -25,7 +25,9 @@ class PreTradeFiltersTest {
             10,
             10,
             new BigDecimal("5"),
-            new BigDecimal("0.2"));
+            new BigDecimal("0.2"),
+            200,
+            5);
 
     @Test
     void acceptsValidLimit() {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,7 +73,9 @@ class OrderServiceFilterGuardTest {
             10,
             10,
             new BigDecimal("5"),
-            new BigDecimal("0.2"));
+            new BigDecimal("0.2"),
+            200,
+            5);
 
     @BeforeEach
     void setUp() {
@@ -165,5 +168,6 @@ class OrderServiceFilterGuardTest {
             // findByClientOrderId — no prior order
             return null;
         });
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(), any())).thenReturn(0);
     }
 }

@@ -39,9 +39,10 @@
 | M24 | PERCENT_PRICE | 相对参考价百分比带 | 见 M24-ACCEPTANCE |
 | M25 | MARKET SELL quoteOrderQty | 按收款目标市价卖 | 见 M25-ACCEPTANCE |
 | M26 | STOP_LOSS / TAKE_PROFIT | 市价条件单 | 见 M26-ACCEPTANCE |
-| M27 | 合约模拟 | 保证金强平 | 风险场景 |
-| M28 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M29 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M27 | MAX_NUM_ORDERS / ALGO | 挂单与条件单数量上限 | 见 M27-ACCEPTANCE |
+| M28 | 合约模拟 | 保证金强平 | 风险场景 |
+| M29 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M30 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

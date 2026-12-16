@@ -50,7 +50,8 @@
 | M24 | PERCENT_PRICE 过滤器 | 完成验收 | 见 `docs/development/M24-ACCEPTANCE.md` |
 | M25 | MARKET SELL quoteOrderQty | 完成验收 | 见 `docs/development/M25-ACCEPTANCE.md` |
 | M26 | STOP_LOSS / TAKE_PROFIT 市价条件单 | 完成验收 | 见 `docs/development/M26-ACCEPTANCE.md` |
-| M27+ | secret KMS、合约/K8s/压测 | 未开始 | — |
+| M27 | MAX_NUM_ORDERS / MAX_NUM_ALGO_ORDERS | 完成验收 | 见 `docs/development/M27-ACCEPTANCE.md` |
+| M28+ | 合约模拟、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -60,7 +61,7 @@
 2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
-5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE**；缺独立 risk / MAX_NUM_* 
+5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24/M27 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_***；缺独立 risk / ICEBERG 上限
 6. ~~API Key HMAC（ARCH-016）~~ → **M9 已关闭（LOCAL）**；缺 MFA、IP 白名单、secret KMS、管理审计  
 7. ~~交易前端接真接口（M7）~~ → **已关闭（LOCAL 切片）**  
 8. ~~quoteOrderQty + 多周期 K 线（M12/M25）~~ → **已关闭 BUY+SELL quoteOrderQty**；缺全量 kline interval 
@@ -78,8 +79,9 @@
 20. ~~PERCENT_PRICE（M24）~~ → **已关闭（LOCAL）**；缺 avgPriceMins 加权窗  
 21. ~~MARKET SELL quoteOrderQty（M25）~~ → **已关闭（LOCAL）**；缺手续费逆向精确目标  
 22. ~~STOP_LOSS/TAKE_PROFIT 市价（M26）~~ → **已关闭（LOCAL）**；缺 trailing  
-23. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
-24. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
+23. ~~MAX_NUM_ORDERS/ALGO（M27）~~ → **已关闭（LOCAL）**；缺 ICEBERG 上限  
+24. **P2** 压测基线（ARCH-019）与 HA 演练（ARCH-017）  
+25. **P2** 托管安全域（ARCH-014）— 真实资金前硬门槛  
 
 ---
 

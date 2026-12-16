@@ -17,4 +17,6 @@ public record SymbolRules(
         int makerFeeBps,
         int takerFeeBps,
         BigDecimal percentMultiplierUp,
-        BigDecimal percentMultiplierDown) {}
+        BigDecimal percentMultiplierDown,
+        int maxNumOrders,
+        int maxNumAlgoOrders) {}

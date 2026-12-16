@@ -14,6 +14,7 @@ import com.exchange.core.order.domain.OrderStatus;
 import com.exchange.core.order.domain.OrderTerminalEvent;
 import com.exchange.core.order.domain.OrderView;
 import com.exchange.core.order.domain.StopTriggerRules;
+import com.exchange.core.order.filter.OpenOrderLimits;
 import com.exchange.core.order.filter.PreTradeFilters;
 import com.exchange.core.order.filter.SymbolRules;
 import com.exchange.core.userdata.UserDataPublisher;
@@ -227,6 +228,10 @@ public class OrderService {
                     "Supported types: LIMIT, LIMIT_MAKER, MARKET, STOP_LOSS, TAKE_PROFIT, STOP_LOSS_LIMIT, TAKE_PROFIT_LIMIT",
                     HttpStatus.BAD_REQUEST);
         }
+        // MARKET that does not rest does not consume MAX_NUM_ORDERS; stops always do.
+        int additionalOpen = market && !stopOrder ? 0 : 1;
+        int additionalAlgo = stopOrder ? 1 : 0;
+        assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, additionalOpen, additionalAlgo);
 
         // Binance Spot: MARKET/stop-market→IOC; LIMIT_MAKER→GTX; stop-limits GTC until triggered.
         String tif;
@@ -609,6 +614,40 @@ public class OrderService {
     }
 
     @SuppressWarnings("unchecked")
+    private void assertOpenOrderLimits(
+            UUID accountId, String symbol, SymbolRules rules, int additionalOpen, int additionalAlgo) {
+        int open = countOpenOrders(accountId, symbol);
+        int algo = countOpenAlgoOrders(accountId, symbol);
+        OpenOrderLimits.assertWithinLimits(rules, open, algo, additionalOpen, additionalAlgo);
+    }
+
+    private int countOpenOrders(UUID accountId, String symbol) {
+        Integer n = jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM orders
+                WHERE account_id = ? AND symbol = ?
+                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                """,
+                Integer.class,
+                accountId,
+                symbol);
+        return n == null ? 0 : n;
+    }
+
+    private int countOpenAlgoOrders(UUID accountId, String symbol) {
+        Integer n = jdbc.queryForObject(
+                """
+                SELECT COUNT(*) FROM orders
+                WHERE account_id = ? AND symbol = ?
+                  AND status IN ('PENDING_TRIGGER', 'NEW', 'PARTIALLY_FILLED')
+                  AND ord_type IN ('STOP_LOSS', 'TAKE_PROFIT', 'STOP_LOSS_LIMIT', 'TAKE_PROFIT_LIMIT')
+                """,
+                Integer.class,
+                accountId,
+                symbol);
+        return n == null ? 0 : n;
+    }
+
     private BigDecimal referencePrice(String symbol, String side) {
         BigDecimal ref = optionalReferencePrice(symbol, side);
         if (ref != null) {
@@ -873,7 +912,9 @@ public class OrderService {
                     HttpStatus.BAD_REQUEST);
         }
 
-        symbolCatalog.requireTrading(cmd.symbol());
+        SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
+        // Pre-check both legs before any matching side-effect (LIMIT + stop-limit).
+        assertOpenOrderLimits(cmd.accountId(), cmd.symbol().toUpperCase(), rules, 2, 1);
 
         String limitClientOrderId = resolveLegClientId(cmd.limitClientOrderId(), listClientOrderId, "L");
         String stopClientOrderId = resolveLegClientId(cmd.stopClientOrderId(), listClientOrderId, "S");
