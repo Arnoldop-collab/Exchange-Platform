@@ -396,9 +396,9 @@ public class OrderService {
             BigDecimal quantity) {}
 
     /**
-     * Binance SpotÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ¢ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂstyle order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
-     * open LIMIT/LIMIT_MAKER while keeping the same {@code orderId}. LOCAL re-places on the book
-     * (time priority may change).
+     * Binance Spot-style order amend ({@code PUT /api/v3/order}): change price and/or quantity of an
+     * open LIMIT/LIMIT_MAKER while keeping the same {@code orderId}. Same-price quantity decrease
+     * uses matching keep-priority; other amends re-place (time priority may change).
      */
     @Transactional
     public OrderView amend(AmendOrderCommand cmd) {
@@ -446,9 +446,6 @@ public class OrderService {
         BigDecimal newPrice = plan.newPrice();
         BigDecimal newOrig = plan.newOrigQty();
 
-        // Pull off the book first (idempotent if already absent).
-        matchingClient.cancel(new MatchingClient.CancelRequest(symbol, orderId));
-
         if (oldReservation != null) {
             ledgerService.release(oldReservation, "order-amend-release:" + orderId + ":" + oldReservation);
         }
@@ -486,11 +483,43 @@ public class OrderService {
                 orderId);
         appendEvent(
                 orderId,
-                "AMENDED",
+                plan.keepPriority() ? "AMENDED_KEEP_PRIORITY" : "AMENDED",
                 OrderStatus.valueOf(status),
                 OrderStatus.valueOf(status),
-                "price=" + newPrice.toPlainString() + ",origQty=" + newOrig.toPlainString());
+                "price="
+                        + newPrice.toPlainString()
+                        + ",origQty="
+                        + newOrig.toPlainString()
+                        + ",keepPriority="
+                        + plan.keepPriority());
 
+        if (plan.keepPriority()) {
+            MatchResultDto reduced = matchingClient.amendReduce(
+                    new MatchingClient.AmendReduceRequest(symbol, orderId, leaves));
+            if (Boolean.TRUE.equals(reduced.canceled()) || !Boolean.TRUE.equals(reduced.resting())) {
+                // Order missing on book — fall through to re-place.
+                MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
+                        symbol,
+                        orderId,
+                        cmd.accountId(),
+                        side,
+                        newPrice,
+                        leaves,
+                        ("LIMIT_MAKER".equalsIgnoreCase(type) || "GTX".equalsIgnoreCase(tif)) ? "GTX" : tif,
+                        "LIMIT",
+                        null,
+                        stpMode,
+                        null));
+                return finishAmendAfterMatch(symbol, orderId, cmd.accountId(), reservation.reservationId(), tif, match);
+            }
+            OrderView view = requireOrder(orderId);
+            userDataPublisher.publishExecutionReport(view, "NEW", null, null);
+            userDataPublisher.publishAccountPosition(cmd.accountId());
+            events.publishEvent(new BookChangedEvent(symbol));
+            return view;
+        }
+
+        matchingClient.cancel(new MatchingClient.CancelRequest(symbol, orderId));
         String matchTif =
                 ("LIMIT_MAKER".equalsIgnoreCase(type) || "GTX".equalsIgnoreCase(tif)) ? "GTX" : tif;
         MatchResultDto match = matchingClient.place(new MatchingClient.PlaceRequest(
@@ -505,7 +534,16 @@ public class OrderService {
                 null,
                 stpMode,
                 null));
+        return finishAmendAfterMatch(symbol, orderId, cmd.accountId(), reservation.reservationId(), tif, match);
+    }
 
+    private OrderView finishAmendAfterMatch(
+            String symbol,
+            long orderId,
+            UUID accountId,
+            UUID reservationId,
+            String tif,
+            MatchResultDto match) {
         persistPreventedMatches(symbol, match);
         applyExpiredMakersFromStp(match);
         if (match.trades() != null) {
@@ -514,16 +552,16 @@ public class OrderService {
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, reservation.reservationId(), "GTX".equalsIgnoreCase(tif) ? "GTX" : tif);
+            expireRemaining(orderId, reservationId, "GTX".equalsIgnoreCase(tif) ? "GTX" : tif);
         }
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
         if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
-            userDataPublisher.publishAccountPosition(cmd.accountId());
+            userDataPublisher.publishAccountPosition(accountId);
             events.publishEvent(new BookChangedEvent(symbol));
         } else if (!hadTrades) {
-            userDataPublisher.publishAccountPosition(cmd.accountId());
+            userDataPublisher.publishAccountPosition(accountId);
         }
         return view;
     }

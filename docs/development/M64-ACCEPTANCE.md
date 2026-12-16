@@ -36,5 +36,5 @@
 ## 范围外
 
 - iceberg / 条件单 / orderList 腿改单  
-- 同价减量保持时间优先（keep priority）  
+- 同价减量保持时间优先（keep priority）→ 见 **M66**  
 - **不**标记 production-ready  

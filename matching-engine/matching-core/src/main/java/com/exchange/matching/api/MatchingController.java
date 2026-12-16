@@ -66,6 +66,8 @@ public class MatchingController {
 
     public record CancelRequest(String symbol, long orderId) {}
 
+    public record AmendReduceRequest(String symbol, long orderId, BigDecimal newLeavesQty) {}
+
     @PostMapping("/place")
     public MatchResult place(@RequestBody PlaceRequest request) {
         Side side = Side.valueOf(request.side().toUpperCase());
@@ -106,6 +108,12 @@ public class MatchingController {
     @PostMapping("/cancel")
     public MatchResult cancel(@RequestBody CancelRequest request) {
         return engine.cancel(request.symbol(), request.orderId());
+    }
+
+    /** Same-price qty decrease keeping time priority. */
+    @PostMapping("/amendReduce")
+    public MatchResult amendReduce(@RequestBody AmendReduceRequest request) {
+        return engine.amendReduceKeepPriority(request.symbol(), request.orderId(), request.newLeavesQty());
     }
 
     @GetMapping("/books/{symbol}")

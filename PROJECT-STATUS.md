@@ -89,7 +89,8 @@
 | M63 | Spot GTD goodTillDate | 完成验收 | 见 `docs/development/M63-ACCEPTANCE.md` |
 | M64 | Spot PUT order amend | 完成验收 | 见 `docs/development/M64-ACCEPTANCE.md` |
 | M65 | Spot myPreventedMatches | 完成验收 | 见 `docs/development/M65-ACCEPTANCE.md` |
-| M66+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M66 | Spot amend keep-priority | 完成验收 | 见 `docs/development/M66-ACCEPTANCE.md` |
+| M67+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
@@ -111,7 +112,7 @@
 13. ~~风控后台审计（M17）~~ → **已关闭（LOCAL bootstrap）**；缺完整审批流 / KMS  
 14. ~~条件单（M18/M26/M58）~~ → **已关闭 STOP/TP LIMIT + MARKET + trailingDelta**；缺 OCO 腿 trailing  
 15. ~~OCO/OTO/OTOCO/OPO/OPOCO（M19/M53/M54/M59/M60）~~ → **已关闭（LOCAL Spot 切片）**；缺 pegged / 多实例事件总线  
-16. ~~cancelReplace / amend（M20/M64）~~ → **已关闭（LOCAL）**；缺同价减量 keep-priority
+16. ~~cancelReplace / amend / keep-priority（M20/M64/M66）~~ → **已关闭（LOCAL）**；改价/加量仍 re-place
 17. ~~cancel openOrders（M21/M28/M35）~~ → **已关闭（LOCAL，含 side/type）**  
 18. ~~depthUpdate（M22）~~ → **已关闭（LOCAL 快照 diff）**；缺推送节流档 / journal 级差分  
 19. ~~GTX/LIMIT_MAKER/iceberg/GTD（M23/M61/M62/M63）~~ → **已关闭（LOCAL）**

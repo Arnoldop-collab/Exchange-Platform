@@ -363,6 +363,25 @@ public class SymbolMatcher {
         return MatchResult.of(orderId, removed.leavesQty(), false, true, List.of());
     }
 
+    /**
+     * Same-price quantity decrease that keeps time priority (seq / queue position unchanged).
+     *
+     * @param newLeavesQty remaining quantity after amend (must be &lt; current leaves)
+     */
+    public synchronized MatchResult amendReduceKeepPriority(long orderId, BigDecimal newLeavesQty) {
+        commandSeq.incrementAndGet();
+        BookOrder resting = book.get(orderId);
+        if (resting == null) {
+            return MatchResult.of(orderId, BigDecimal.ZERO, false, true, List.of());
+        }
+        resting.reduceLeavesKeepPriority(newLeavesQty);
+        if (resting.isFullyFilled()) {
+            book.remove(orderId);
+            return MatchResult.of(orderId, BigDecimal.ZERO, false, false, List.of());
+        }
+        return MatchResult.of(orderId, resting.leavesQty(), true, false, List.of());
+    }
+
     public synchronized OrderBook snapshotBook() {
         return book;
     }

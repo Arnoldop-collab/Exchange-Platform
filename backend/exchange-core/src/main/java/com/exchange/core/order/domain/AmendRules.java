@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
 
 /**
  * Binance Spot–style order amend validation (LOCAL): change price and/or quantity of an open
- * LIMIT / LIMIT_MAKER resting order. Same {@code orderId} is kept; time priority is not preserved
- * when the order is re-placed on the book.
+ * LIMIT / LIMIT_MAKER resting order. Same {@code orderId} is kept. Same-price quantity decrease
+ * uses matching keep-priority; other amends re-place (time priority may change).
  */
 public final class AmendRules {
 
@@ -20,7 +20,9 @@ public final class AmendRules {
             BigDecimal newOrigQty,
             BigDecimal leavesQty,
             boolean priceChanged,
-            boolean qtyChanged) {}
+            boolean qtyChanged,
+            /** Same price + quantity decrease only → matching keep-priority path. */
+            boolean keepPriority) {}
 
     public static AmendPlan plan(
             SymbolRules rules,
@@ -106,6 +108,11 @@ public final class AmendRules {
             throw new BusinessException(
                     "PARAM_EXCEPTION", "amend must change price and/or quantity", HttpStatus.BAD_REQUEST);
         }
-        return new AmendPlan(newPrice, newOrig, leaves, priceChanged, qtyChanged);
+        boolean keepPriority =
+                !priceChanged
+                        && qtyChanged
+                        && currentOrigQty != null
+                        && newOrig.compareTo(currentOrigQty) < 0;
+        return new AmendPlan(newPrice, newOrig, leaves, priceChanged, qtyChanged, keepPriority);
     }
 }

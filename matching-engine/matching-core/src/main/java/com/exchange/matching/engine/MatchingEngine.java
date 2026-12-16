@@ -180,6 +180,21 @@ public class MatchingEngine {
         }
     }
 
+    public MatchResult amendReduceKeepPriority(String symbol, long orderId, BigDecimal newLeavesQty) {
+        String sym = symbol.toUpperCase();
+        SymbolMatcher matcher = matcher(sym);
+        synchronized (matcher) {
+            if (durable) {
+                long nextCmd = matcher.commandSeq() + 1;
+                persistence.append(JournalEntry.amendReduce(sym, nextCmd, orderId, newLeavesQty));
+                persistence.flush();
+            }
+            MatchResult result = matcher.amendReduceKeepPriority(orderId, newLeavesQty);
+            maybeSnapshot(matcher);
+            return result;
+        }
+    }
+
     public SymbolMatcher matcher(String symbol) {
         String sym = symbol.toUpperCase();
         return matchers.computeIfAbsent(sym, s -> new SymbolMatcher(s, stpMode, engineEpoch));
@@ -262,6 +277,8 @@ public class MatchingEngine {
                     entry.orderId(), entry.accountId(), Side.valueOf(entry.side()), entry.quantity());
         } else if ("CANCEL".equals(entry.type())) {
             matcher.cancel(entry.orderId());
+        } else if ("AMEND_REDUCE".equals(entry.type())) {
+            matcher.amendReduceKeepPriority(entry.orderId(), entry.quantity());
         } else {
             throw new IllegalStateException("Unknown journal type: " + entry.type());
         }

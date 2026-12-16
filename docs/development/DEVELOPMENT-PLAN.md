@@ -78,9 +78,10 @@
 | M63 | Spot GTD goodTillDate | 限价单到期 EXPIRED | 见 M63-ACCEPTANCE |
 | M64 | Spot PUT order amend | 同 orderId 改价/改量 | 见 M64-ACCEPTANCE |
 | M65 | Spot myPreventedMatches | STP 防自成交审计查询 | 见 M65-ACCEPTANCE |
-| M66 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M67 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M68 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M66 | Spot amend keep-priority | 同价减量保持时间优先 | 见 M66-ACCEPTANCE |
+| M67 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M68 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M69 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

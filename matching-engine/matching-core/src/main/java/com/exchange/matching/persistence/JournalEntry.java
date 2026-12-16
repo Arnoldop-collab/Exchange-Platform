@@ -104,6 +104,12 @@ public record JournalEntry(
         return new JournalEntry(1, "CANCEL", symbol, commandSeq, orderId, null, null, null, null, null, null);
     }
 
+    /** quantity = new leaves after keep-priority reduce. */
+    public static JournalEntry amendReduce(String symbol, long commandSeq, long orderId, BigDecimal newLeavesQty) {
+        return new JournalEntry(
+                1, "AMEND_REDUCE", symbol, commandSeq, orderId, null, null, null, newLeavesQty, null, null);
+    }
+
     public String timeInForceOrGtc() {
         return tif == null || tif.isBlank() ? "GTC" : tif;
     }

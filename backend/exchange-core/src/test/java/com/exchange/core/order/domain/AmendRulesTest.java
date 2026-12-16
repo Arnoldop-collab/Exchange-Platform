@@ -1,6 +1,7 @@
 package com.exchange.core.order.domain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +48,47 @@ class AmendRulesTest {
                 new BigDecimal("50000"));
         assertEquals(0, plan.newPrice().compareTo(new BigDecimal("49900.00")));
         assertTrue(plan.priceChanged());
+        assertFalse(plan.keepPriority());
+    }
+
+    @Test
+    void samePriceQtyDecreaseIsKeepPriority() {
+        AmendRules.AmendPlan plan = AmendRules.plan(
+                BTCUSDT,
+                "LIMIT",
+                "GTC",
+                "NEW",
+                new BigDecimal("50000.00"),
+                new BigDecimal("0.010000"),
+                BigDecimal.ZERO,
+                null,
+                null,
+                null,
+                new BigDecimal("0.004000"),
+                new BigDecimal("50000"));
+        assertTrue(plan.keepPriority());
+        assertFalse(plan.priceChanged());
+        assertTrue(plan.qtyChanged());
+        assertEquals(0, plan.leavesQty().compareTo(new BigDecimal("0.004000")));
+    }
+
+    @Test
+    void samePriceQtyIncreaseIsNotKeepPriority() {
+        AmendRules.AmendPlan plan = AmendRules.plan(
+                BTCUSDT,
+                "LIMIT",
+                "GTC",
+                "NEW",
+                new BigDecimal("50000.00"),
+                new BigDecimal("0.010000"),
+                BigDecimal.ZERO,
+                null,
+                null,
+                null,
+                new BigDecimal("0.020000"),
+                new BigDecimal("50000"));
+        assertFalse(plan.keepPriority());
+        assertTrue(plan.qtyChanged());
     }
 
     @Test

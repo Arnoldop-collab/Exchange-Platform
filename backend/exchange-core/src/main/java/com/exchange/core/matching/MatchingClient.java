@@ -60,6 +60,8 @@ public class MatchingClient {
 
     public record CancelRequest(String symbol, long orderId) {}
 
+    public record AmendReduceRequest(String symbol, long orderId, BigDecimal newLeavesQty) {}
+
     public record TradeDto(
             String tradeId,
             String symbol,
@@ -104,6 +106,15 @@ public class MatchingClient {
     public MatchResultDto cancel(CancelRequest request) {
         return restClient.post()
                 .uri("/api/v1/matching/cancel")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(MatchResultDto.class);
+    }
+
+    public MatchResultDto amendReduce(AmendReduceRequest request) {
+        return restClient.post()
+                .uri("/api/v1/matching/amendReduce")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()

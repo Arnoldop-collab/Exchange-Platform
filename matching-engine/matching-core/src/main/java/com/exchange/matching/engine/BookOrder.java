@@ -9,7 +9,7 @@ public final class BookOrder {
     private final UUID accountId;
     private final Side side;
     private final BigDecimal price;
-    private final BigDecimal origQty;
+    private BigDecimal origQty;
     private BigDecimal leavesQty;
     /** Null when not an iceberg order. */
     private final BigDecimal icebergQty;
@@ -88,6 +88,26 @@ public final class BookOrder {
 
     public boolean isIceberg() {
         return icebergQty != null;
+    }
+
+    /**
+     * Binance-style keep-priority reduce: shrink leaves/orig in place without changing {@code seq}
+     * or queue position. Iceberg not supported.
+     */
+    public void reduceLeavesKeepPriority(BigDecimal newLeaves) {
+        if (isIceberg()) {
+            throw new IllegalArgumentException("keep-priority reduce not supported for iceberg");
+        }
+        if (newLeaves == null || newLeaves.signum() < 0) {
+            throw new IllegalArgumentException("newLeaves must be >= 0");
+        }
+        if (newLeaves.compareTo(leavesQty) >= 0) {
+            throw new IllegalArgumentException("newLeaves must be strictly less than current leaves");
+        }
+        BigDecimal delta = leavesQty.subtract(newLeaves);
+        leavesQty = newLeaves;
+        origQty = origQty.subtract(delta);
+        visibleQty = leavesQty;
     }
 
     /** Qty available to match right now (iceberg shows only the visible slice). */
