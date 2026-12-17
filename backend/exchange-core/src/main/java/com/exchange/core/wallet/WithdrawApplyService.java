@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Binance Spot {@code POST /sapi/v1/capital/withdraw/apply} (LOCAL).
- * Debits SPOT via ledger simulate withdraw; never signs or broadcasts on mainnet.
+ * Debits SPOT (walletType=0) or FUNDING (walletType=1); never signs or broadcasts on mainnet.
  */
 @Service
 public class WithdrawApplyService {
@@ -23,22 +23,29 @@ public class WithdrawApplyService {
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
     private final WithdrawAddressService withdrawAddressService;
+    private final AssetTransferService assetTransferService;
 
     public WithdrawApplyService(
-            JdbcTemplate jdbc, LedgerService ledgerService, WithdrawAddressService withdrawAddressService) {
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            WithdrawAddressService withdrawAddressService,
+            AssetTransferService assetTransferService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.withdrawAddressService = withdrawAddressService;
+        this.assetTransferService = assetTransferService;
     }
 
     /**
-     * Apply LOCAL withdraw. Requires whitelisted address; network must be LOCAL; walletType 0 (SPOT).
+     * Apply LOCAL withdraw.
+     * Whitelist is always bound to the user's SPOT account; debit wallet depends on {@code walletType}.
      *
      * @return Binance-shaped {@code {id}} where id is ledger tx UUID without dashes
      */
     @Transactional
     public Map<String, Object> apply(
-            UUID accountId,
+            UUID userId,
+            UUID spotAccountId,
             String coin,
             String address,
             BigDecimal amount,
@@ -66,20 +73,23 @@ public class WithdrawApplyService {
                     HttpStatus.BAD_REQUEST);
         }
         int wallet = walletType == null ? 0 : walletType;
-        if (wallet != 0) {
+        if (wallet != 0 && wallet != 1) {
             throw new BusinessException(
                     "WALLET_UNSUPPORTED",
-                    "Only walletType=0 (SPOT) is supported for LOCAL withdraw/apply",
+                    "walletType must be 0 (SPOT) or 1 (FUNDING)",
                     HttpStatus.BAD_REQUEST);
         }
-        if (!withdrawAddressService.hasWhitelist(accountId, asset)) {
+
+        UUID debitAccountId = wallet == 0 ? spotAccountId : assetTransferService.ensureFundingAccount(userId);
+
+        if (!withdrawAddressService.hasWhitelist(spotAccountId, asset)) {
             throw new BusinessException(
                     "WHITELIST_REQUIRED",
                     "Configure a LOCAL withdraw whitelist address before apply",
                     HttpStatus.BAD_REQUEST);
         }
         String tag = addressTag == null ? "" : addressTag.trim();
-        withdrawAddressService.assertWithdrawAllowed(accountId, asset, address, net, tag);
+        withdrawAddressService.assertWithdrawAllowed(spotAccountId, asset, address, net, tag);
 
         String orderId = (withdrawOrderId == null || withdrawOrderId.isBlank())
                 ? "wdapply:" + UUID.randomUUID()
@@ -88,7 +98,7 @@ public class WithdrawApplyService {
             throw new BusinessException("INVALID_ORDER_ID", "withdrawOrderId too long", HttpStatus.BAD_REQUEST);
         }
 
-        // Idempotent reuse by withdrawOrderId (per account)
+        // Idempotent reuse by withdrawOrderId (keyed by debit wallet account)
         Map<String, Object> existing = jdbc.query(
                 """
                 SELECT ledger_tx_id FROM capital_withdraw_applies
@@ -102,17 +112,18 @@ public class WithdrawApplyService {
                     m.put("ledgerTxId", (UUID) rs.getObject(1));
                     return m;
                 },
-                accountId,
+                debitAccountId,
                 orderId);
         if (existing != null) {
             UUID txId = (UUID) existing.get("ledgerTxId");
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("id", toBinanceId(txId));
             out.put("reused", true);
+            out.put("walletType", wallet);
             return out;
         }
 
-        LedgerTxResult tx = ledgerService.simulateWithdraw(accountId, asset, amount, orderId);
+        LedgerTxResult tx = ledgerService.simulateWithdraw(debitAccountId, asset, amount, orderId);
         try {
             jdbc.update(
                     """
@@ -122,7 +133,7 @@ public class WithdrawApplyService {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     tx.txId(),
-                    accountId,
+                    debitAccountId,
                     asset,
                     address.trim(),
                     tag,
@@ -143,12 +154,13 @@ public class WithdrawApplyService {
                         m.put("ledgerTxId", (UUID) rs.getObject(1));
                         return m;
                     },
-                    accountId,
+                    debitAccountId,
                     orderId);
             if (again != null) {
                 Map<String, Object> out = new LinkedHashMap<>();
                 out.put("id", toBinanceId((UUID) again.get("ledgerTxId")));
                 out.put("reused", true);
+                out.put("walletType", wallet);
                 return out;
             }
             throw ex;
@@ -157,6 +169,7 @@ public class WithdrawApplyService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", toBinanceId(tx.txId()));
         out.put("reused", tx.reused());
+        out.put("walletType", wallet);
         return out;
     }
 

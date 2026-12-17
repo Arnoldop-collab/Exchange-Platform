@@ -34,6 +34,7 @@
 ## 范围外
 
 - 主网提现 / Travel Rule  
-- Funding walletType=1  
+- Funding walletType=1 → **M84**  
+
 - 合约模拟  
 - **不**标记 production-ready  

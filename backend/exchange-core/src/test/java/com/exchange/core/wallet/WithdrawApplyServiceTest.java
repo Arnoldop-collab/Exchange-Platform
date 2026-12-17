@@ -28,12 +28,16 @@ class WithdrawApplyServiceTest {
     }
 
     @Test
-    void rejectsFundingWalletType() {
+    void rejectsInvalidWalletType() {
         WithdrawApplyService svc = new WithdrawApplyService(
-                mock(JdbcTemplate.class), mock(LedgerService.class), mock(WithdrawAddressService.class));
+                mock(JdbcTemplate.class),
+                mock(LedgerService.class),
+                mock(WithdrawAddressService.class),
+                mock(AssetTransferService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
+                        UUID.randomUUID(),
                         UUID.randomUUID(),
                         "USDT",
                         "LOCAL-USDT-x",
@@ -41,42 +45,59 @@ class WithdrawApplyServiceTest {
                         "LOCAL",
                         "",
                         "oid",
-                        1));
+                        2));
     }
 
     @Test
     void rejectsWhenWhitelistMissing() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        LedgerService ledger = mock(LedgerService.class);
         WithdrawAddressService whitelist = mock(WithdrawAddressService.class);
-        UUID accountId = UUID.randomUUID();
-        when(whitelist.hasWhitelist(accountId, "USDT")).thenReturn(false);
-        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist);
+        UUID spotId = UUID.randomUUID();
+        when(whitelist.hasWhitelist(spotId, "USDT")).thenReturn(false);
+        WithdrawApplyService svc = new WithdrawApplyService(
+                mock(JdbcTemplate.class),
+                mock(LedgerService.class),
+                whitelist,
+                mock(AssetTransferService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
-                        accountId, "USDT", "LOCAL-USDT-x", BigDecimal.ONE, "LOCAL", "", "oid", 0));
+                        UUID.randomUUID(),
+                        spotId,
+                        "USDT",
+                        "LOCAL-USDT-x",
+                        BigDecimal.ONE,
+                        "LOCAL",
+                        "",
+                        "oid",
+                        0));
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void applyReturnsBinanceId() {
+    void fundingWalletDebitsFundingAccount() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         LedgerService ledger = mock(LedgerService.class);
         WithdrawAddressService whitelist = mock(WithdrawAddressService.class);
-        UUID accountId = UUID.randomUUID();
+        AssetTransferService transfers = mock(AssetTransferService.class);
+        UUID userId = UUID.randomUUID();
+        UUID spotId = UUID.randomUUID();
+        UUID fundingId = UUID.randomUUID();
         UUID txId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        when(whitelist.hasWhitelist(accountId, "USDT")).thenReturn(true);
-        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(accountId), eq("wd-1")))
+
+        when(transfers.ensureFundingAccount(userId)).thenReturn(fundingId);
+        when(whitelist.hasWhitelist(spotId, "USDT")).thenReturn(true);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(fundingId), eq("wd-f1")))
                 .thenReturn(null);
-        when(ledger.simulateWithdraw(eq(accountId), eq("USDT"), eq(new BigDecimal("2")), eq("wd-1")))
-                .thenReturn(new LedgerTxResult(txId, "wd-1", false));
+        when(ledger.simulateWithdraw(eq(fundingId), eq("USDT"), eq(new BigDecimal("2")), eq("wd-f1")))
+                .thenReturn(new LedgerTxResult(txId, "wd-f1", false));
         when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(1);
 
-        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist);
-        Map<String, Object> out =
-                svc.apply(accountId, "USDT", "LOCAL-USDT-x", new BigDecimal("2"), "LOCAL", "", "wd-1", 0);
+        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist, transfers);
+        Map<String, Object> out = svc.apply(
+                userId, spotId, "USDT", "LOCAL-USDT-x", new BigDecimal("2"), "LOCAL", "", "wd-f1", 1);
         assertEquals("aaaaaaaabbbbccccddddeeeeeeeeeeee", out.get("id"));
-        verify(whitelist).assertWithdrawAllowed(accountId, "USDT", "LOCAL-USDT-x", "LOCAL", "");
+        assertEquals(1, out.get("walletType"));
+        verify(ledger).simulateWithdraw(fundingId, "USDT", new BigDecimal("2"), "wd-f1");
+        verify(whitelist).assertWithdrawAllowed(spotId, "USDT", "LOCAL-USDT-x", "LOCAL", "");
     }
 }

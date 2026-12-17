@@ -201,7 +201,8 @@ public class CapitalController {
             }
         }
         return ApiResponse.ok(
-                withdrawApplyService.apply(accountId, c, addr, amt, net, tag, orderId, wallet),
+                withdrawApplyService.apply(
+                        principal.userId(), accountId, c, addr, amt, net, tag, orderId, wallet),
                 UUID.randomUUID().toString());
     }
 

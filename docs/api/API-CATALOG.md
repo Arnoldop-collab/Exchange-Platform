@@ -135,5 +135,5 @@
 | GET | `/api/v1/capital/withdraw/address/list` | 提现地址白名单 | M82 |
 | POST | `/api/v1/ops/capital/withdraw/address` | LOCAL 添加提现白名单地址 | M82 |
 | DELETE | `/api/v1/ops/capital/withdraw/address` | LOCAL 删除提现白名单地址 | M82 |
-| POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（需白名单；无主网） | M83 |
+| POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（需白名单；walletType 0/1；无主网） | M83/M84 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

@@ -108,8 +108,13 @@ public class CapitalHistoryService {
                 JOIN ledger_accounts la ON la.id = le.ledger_account_id
                 LEFT JOIN capital_withdraw_applies wa ON wa.ledger_tx_id = lt.id
                 WHERE lt.biz_type = 'WITHDRAW_SIM'
-                  AND la.owner_account_id = ?
                   AND la.account_class = 'USER_AVAILABLE'
+                  AND la.owner_account_id IN (
+                      SELECT a2.id FROM accounts a2
+                      WHERE a2.user_id = (SELECT a1.user_id FROM accounts a1 WHERE a1.id = ?)
+                        AND a2.mode = 'LOCAL' AND a2.status = 'ACTIVE'
+                        AND a2.account_type IN ('SPOT', 'FUNDING')
+                  )
                   AND lt.created_at >= ? AND lt.created_at <= ?
                 """);
         List<Object> args = new ArrayList<>();

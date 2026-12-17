@@ -69,11 +69,12 @@ public class LedgerService {
     /**
      * LOCAL simulate withdraw (mainnet signing remains disabled). Reverse of simulate deposit:
      * Dr USER_AVAILABLE / Cr HOT_WALLET_SIM. Idempotent; rejects insufficient available.
+     * Allowed on LOCAL SPOT or FUNDING wallets (Binance walletType 0/1).
      */
     @Transactional
     public LedgerTxResult simulateWithdraw(
             UUID accountId, String assetCode, BigDecimal amount, String idempotencyKey) {
-        assertAccountLocalSpot(accountId);
+        assertAccountLocalSpotOrFunding(accountId);
         int scale = assetScale(assetCode);
         BigDecimal qty = positive(amount, scale);
 
@@ -748,6 +749,23 @@ public class LedgerService {
                 accountId);
         if (ok == null) {
             throw new BusinessException("ACCOUNT_INVALID", "Active LOCAL SPOT account required", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private void assertAccountLocalSpotOrFunding(UUID accountId) {
+        Integer ok = jdbc.query(
+                """
+                SELECT 1 FROM accounts
+                WHERE id=? AND mode='LOCAL' AND status='ACTIVE'
+                  AND account_type IN ('SPOT', 'FUNDING')
+                """,
+                rs -> rs.next() ? 1 : null,
+                accountId);
+        if (ok == null) {
+            throw new BusinessException(
+                    "ACCOUNT_INVALID",
+                    "Active LOCAL SPOT or FUNDING account required",
+                    HttpStatus.BAD_REQUEST);
         }
     }
 
