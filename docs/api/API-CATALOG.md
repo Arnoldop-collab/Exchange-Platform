@@ -110,5 +110,10 @@
 | GET | `/api/v1/admin/users` | 用户列表 | M17 |
 | GET | `/api/v1/admin/orders` | 全站订单只读 | M17 |
 | PUT | `/api/v1/admin/users/{id}/status` | 启用/禁用用户（ADMIN） | M17 |
-| POST | `/api/v1/admin/reconciliation/run` | 对账并写审计 | M5.1/M17 |
+| POST | `/api/v1/admin/reconciliation/run` | 对账并写审计 | M5.1/M17/M75 |
+| GET | `/api/v1/admin/reconciliation/latest` | 最近一次对账结果 | M75 |
+| POST | `/api/v1/ops/reconciliation/run` | LOCAL 对账并落库 | M5.1/M75 |
+| GET | `/api/v1/ops/reconciliation/latest` | LOCAL 最近对账 | M75 |
+| GET | `/api/v1/asset/tradeFee` | 交易对 maker/taker 费率 | M75 |
+| GET | `/api/v1/asset/assetDetail` | 资产充提能力详情 | M75 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

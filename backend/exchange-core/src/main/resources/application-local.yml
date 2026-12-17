@@ -12,3 +12,8 @@ exchange:
     port: ${REDIS_PORT:16379}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+  reconciliation:
+    scheduler-enabled: true
+    poll-ms: 60000
+    alert-on-gap: true
+

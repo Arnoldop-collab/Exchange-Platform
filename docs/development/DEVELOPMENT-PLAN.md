@@ -87,9 +87,10 @@
 | M72 | Spot apiTradingStatus / apiRestrictions | 账户交易锁与 API 权限投影 | 见 M72-ACCEPTANCE |
 | M73 | Spot system/status + capital 充提历史 | 钱包历史与系统状态 | 见 M73-ACCEPTANCE |
 | M74 | Spot capital config/address + accountSnapshot | 币种配置/充值地址/账户快照 | 见 M74-ACCEPTANCE |
-| M75 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M76 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M77 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M75 | 定时对账 + tradeFee/assetDetail | 对账调度落库与资产费率查询 | 见 M75-ACCEPTANCE |
+| M76 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M77 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M78 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

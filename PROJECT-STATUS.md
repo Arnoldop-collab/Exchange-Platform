@@ -24,7 +24,7 @@
 |------|------|----------|----------|
 | M0 | 架构/骨架/Compose | 完成 | 蓝图/ARCH-009～020 已落盘，待人工评审 |
 | M1 | 身份/JWT/账户 | 完成 | 缺 MFA/API Key |
-| M2 | 复式账本/冻结 | 完成 | 缺定时对账调度/冲正工具 |
+| M2 | 复式账本/冻结 | 完成 | 定时对账 M75；缺冲正工具 |
 | M3 | OMS LIMIT GTC | 完成 | 过滤器 M8；IOC/FOK **M10** |
 | M4 | 撮合+清算打通 | 完成 | journal/replay **已落地（M4.1）** |
 | M5 | 清算补强/myTrades | 完成 | 对账 API **已落地（M5.1）**；缺定时告警 |
@@ -98,14 +98,15 @@
 | M72 | Spot apiTradingStatus / apiRestrictions | 完成验收 | 见 `docs/development/M72-ACCEPTANCE.md` |
 | M73 | Spot system/status + capital 充提历史 | 完成验收 | 见 `docs/development/M73-ACCEPTANCE.md` |
 | M74 | Spot capital config/address + accountSnapshot | 完成验收 | 见 `docs/development/M74-ACCEPTANCE.md` |
-| M75+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M75 | 定时对账 + tradeFee/assetDetail | 完成验收 | 见 `docs/development/M75-ACCEPTANCE.md` |
+| M76+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
 ## 3. 生产级债务（优先序）
 
 1. ~~撮合 journal + snapshot + 重放~~ → **已关闭（文件级 LOCAL）**；缺 fsync/多活  
-2. ~~账务对账作业~~ → **手动/API 已有**；缺定时调度与告警  
+2. ~~账务对账作业~~ → **手动/API + 定时调度落库（M75）**；缺多实例分布式锁与外部告警通道  
 3. ~~Outbox + inbox 幂等~~ → **进程内 relay 已落地**；缺 Kafka 投递证明  
 4. ~~行情 REST 投影~~ → **M6 已验收**；WS 已实现待专项压测  
 5. ~~盘前过滤器核心集（ARCH-015）~~ → **M8/M24/M27/M61/M62 已关闭 PRICE/LOT/MIN_NOTIONAL/PERCENT_PRICE/MAX_NUM_*/ICEBERG_PARTS/MAX_NUM_ICEBERG**；缺独立 risk

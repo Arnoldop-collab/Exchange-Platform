@@ -1,7 +1,11 @@
 package com.exchange.core.clearing;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,14 +18,19 @@ import org.springframework.stereotype.Service;
 public class ReconciliationService {
 
     private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
 
-    public ReconciliationService(JdbcTemplate jdbc) {
+    public ReconciliationService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
     }
 
     public record Finding(String code, String severity, String message, Map<String, Object> details) {}
 
     public record Report(boolean balanced, int findingCount, List<Finding> findings) {}
+
+    public record StoredRun(
+            long id, boolean balanced, int findingCount, String triggerSource, OffsetDateTime createdAt) {}
 
     public Report run() {
         List<Finding> findings = new ArrayList<>();
@@ -31,6 +40,54 @@ public class ReconciliationService {
         findings.addAll(checkAccountBalanceNonNegative());
         boolean ok = findings.stream().noneMatch(f -> "ERROR".equals(f.severity()));
         return new Report(ok, findings.size(), List.copyOf(findings));
+    }
+
+    /** Run checks and append a row to {@code reconciliation_runs}. */
+    public Report runAndPersist(String triggerSource) {
+        Report report = run();
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(report.findings());
+        } catch (JsonProcessingException e) {
+            json = "[]";
+        }
+        String source = triggerSource == null || triggerSource.isBlank() ? "MANUAL" : triggerSource.trim();
+        jdbc.update(
+                """
+                INSERT INTO reconciliation_runs (balanced, finding_count, trigger_source, findings_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                report.balanced(),
+                report.findingCount(),
+                source,
+                json);
+        return report;
+    }
+
+    public Map<String, Object> latest() {
+        return jdbc.query(
+                """
+                SELECT id, balanced, finding_count, trigger_source, created_at
+                FROM reconciliation_runs
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        Map<String, Object> empty = new LinkedHashMap<>();
+                        empty.put("available", false);
+                        return empty;
+                    }
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("available", true);
+                    m.put("id", rs.getLong("id"));
+                    m.put("balanced", rs.getBoolean("balanced"));
+                    m.put("findingCount", rs.getInt("finding_count"));
+                    m.put("triggerSource", rs.getString("trigger_source"));
+                    OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    m.put("createdAt", created == null ? null : created.toInstant().toEpochMilli());
+                    return m;
+                });
     }
 
     private List<Finding> checkLedgerTxBalance() {

@@ -90,6 +90,10 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.contains("/system/status"))) {
             return 1;
         }
+        // Binance Spot GET /sapi/v1/asset/tradeFee|assetDetail weight = 1
+        if ("GET".equals(m) && (p.contains("/asset/tradeFee") || p.contains("/asset/assetDetail"))) {
+            return 1;
+        }
         // Binance Spot GET /sapi/v1/capital/config/getall weight = 10
         if ("GET".equals(m) && (p.contains("/capital/config/getall"))) {
             return Math.max(props.getDefaultWeight(), 10);
