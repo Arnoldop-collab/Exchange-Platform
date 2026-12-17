@@ -258,6 +258,63 @@ public class LedgerService {
     }
 
     /**
+     * LOCAL Spot Convert: debit {@code fromAsset} and credit {@code toAsset} on the same SPOT account.
+     * Per-asset balanced: Dr USER/Cr HOT (from); Dr HOT/Cr USER (to).
+     */
+    @Transactional
+    public LedgerTxResult convertSpot(
+            UUID accountId,
+            String fromAsset,
+            BigDecimal fromAmount,
+            String toAsset,
+            BigDecimal toAmount,
+            String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        String from = fromAsset.trim().toUpperCase();
+        String to = toAsset.trim().toUpperCase();
+        if (from.equals(to)) {
+            throw new BusinessException("INVALID_CONVERT", "fromAsset and toAsset must differ", HttpStatus.BAD_REQUEST);
+        }
+        int fromScale = assetScale(from);
+        int toScale = assetScale(to);
+        BigDecimal fromQty = positive(fromAmount, fromScale);
+        BigDecimal toQty = positive(toAmount, toScale);
+
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        BigDecimal available = currentAvailable(accountId, from);
+        if (available.compareTo(fromQty) < 0) {
+            throw new BusinessException(
+                    "INSUFFICIENT_BALANCE", "Insufficient available for convert", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID userFrom = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", from);
+        UUID hotFrom = systemLedgerAccount("HOT_WALLET_SIM", from);
+        UUID userTo = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", to);
+        UUID hotTo = systemLedgerAccount("HOT_WALLET_SIM", to);
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "CONVERT",
+                accountId + ":" + from + ":" + to,
+                idempotencyKey,
+                "LOCAL spot convert",
+                List.of(
+                        new EntryLine(userFrom, from, fromQty, BigDecimal.ZERO),
+                        new EntryLine(hotFrom, from, BigDecimal.ZERO, fromQty),
+                        new EntryLine(hotTo, to, toQty, BigDecimal.ZERO),
+                        new EntryLine(userTo, to, BigDecimal.ZERO, toQty))));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(accountId, from, fromQty.negate(), BigDecimal.ZERO);
+            upsertBalanceDelta(accountId, to, toQty, BigDecimal.ZERO);
+        }
+        return tx;
+    }
+
+    /**
      * LOCAL internal wallet transfer between two LOCAL accounts (same asset).
      * Double-entry: Dr from USER_AVAILABLE / Cr to USER_AVAILABLE.
      */

@@ -126,4 +126,7 @@
 | POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产 | M78 |
 | GET | `/api/v1/asset/assetDividend` | 资产分红记录 | M79 |
 | POST | `/api/v1/ops/asset/dividend` | LOCAL 分红发放/扣回 | M79 |
+| POST | `/api/v1/convert/getQuote` | Convert 报价 | M80 |
+| POST | `/api/v1/convert/acceptQuote` | 接受 Convert 报价 | M80 |
+| GET | `/api/v1/convert/orderStatus` | Convert 订单状态 | M80 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
