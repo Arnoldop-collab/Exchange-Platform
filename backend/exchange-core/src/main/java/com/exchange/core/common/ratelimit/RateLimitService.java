@@ -97,11 +97,19 @@ public class RateLimitService {
                         || p.contains("/asset/dribblet"))) {
             return 1;
         }
+        // Binance Spot POST /sapi/v3/asset/getUserAsset weight = 5
+        if ("POST".equals(m) && p.contains("/asset/getUserAsset")) {
+            return Math.max(props.getDefaultWeight(), 5);
+        }
         // Binance Spot POST /sapi/v1/asset/dust-btc weight = 1; dust weight = 10 (UID)
         if ("POST".equals(m) && p.contains("/asset/dust-btc")) {
             return 1;
         }
         if ("POST".equals(m) && (p.contains("/asset/dust") && !p.contains("/asset/dust-btc"))) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
+        // Binance Spot GET /sapi/v1/capital/deposit/address/list weight = 10
+        if ("GET".equals(m) && p.contains("/capital/deposit/address/list")) {
             return Math.max(props.getDefaultWeight(), 10);
         }
         // Binance Spot GET /sapi/v1/capital/config/getall weight = 10

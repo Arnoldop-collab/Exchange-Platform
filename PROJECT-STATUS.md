@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |------|-----|
-| 更新 | 2026-12-17 |
+| 更新 | 2026-12-18 |
 | 定位 | Production-Grade Digital Asset Exchange |
 | 总状态 | **功能垂直切片 + P0 部分关闭；未达生产准入** |
 
@@ -100,7 +100,8 @@
 | M74 | Spot capital config/address + accountSnapshot | 完成验收 | 见 `docs/development/M74-ACCEPTANCE.md` |
 | M75 | 定时对账 + tradeFee/assetDetail | 完成验收 | 见 `docs/development/M75-ACCEPTANCE.md` |
 | M76 | Spot dust/dribblet 小额兑换 | 完成验收 | 见 `docs/development/M76-ACCEPTANCE.md` |
-| M77+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M77 | Spot getUserAsset + address/list | 完成验收 | 见 `docs/development/M77-ACCEPTANCE.md` |
+| M78+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

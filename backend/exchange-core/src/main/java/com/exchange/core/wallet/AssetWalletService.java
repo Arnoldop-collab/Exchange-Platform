@@ -1,26 +1,35 @@
 package com.exchange.core.wallet;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.BalanceView;
+import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Binance Spot asset wallet queries: tradeFee + assetDetail (LOCAL).
+ * Binance Spot asset wallet queries: tradeFee + assetDetail + getUserAsset (LOCAL).
  */
 @Service
 public class AssetWalletService {
 
-    private final JdbcTemplate jdbc;
+    /** LOCAL simulated BNB→BTC rate for valuation (not live market). */
+    static final BigDecimal LOCAL_BNB_BTC_RATE = new BigDecimal("0.002");
 
-    public AssetWalletService(JdbcTemplate jdbc) {
+    private final JdbcTemplate jdbc;
+    private final LedgerService ledgerService;
+
+    public AssetWalletService(JdbcTemplate jdbc, LedgerService ledgerService) {
         this.jdbc = jdbc;
+        this.ledgerService = ledgerService;
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/tradeFee}. */
@@ -99,10 +108,92 @@ public class AssetWalletService {
         return out;
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v3/asset/getUserAsset}.
+     * Returns non-zero balances by default; optional {@code asset} filter; optional BTC valuation.
+     */
+    public List<Map<String, Object>> getUserAsset(UUID accountId, String asset, boolean needBtcValuation) {
+        String filter = asset == null || asset.isBlank() ? null : asset.trim().toUpperCase();
+        if (filter != null) {
+            Integer ok = jdbc.query(
+                    "SELECT 1 FROM assets WHERE code = ? AND status = 'ENABLED'",
+                    rs -> rs.next() ? 1 : null,
+                    filter);
+            if (ok == null) {
+                throw new BusinessException("ASSET_NOT_FOUND", "Unknown asset: " + filter, HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        Map<String, BigDecimal> btcRates = needBtcValuation ? loadBtcRates() : Map.of();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (BalanceView b : ledgerService.listBalances(accountId)) {
+            String code = b.assetCode();
+            if (filter != null && !filter.equals(code)) {
+                continue;
+            }
+            BigDecimal free = nz(b.available());
+            BigDecimal locked = nz(b.frozen());
+            if (filter == null && free.signum() == 0 && locked.signum() == 0) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("asset", code);
+            row.put("free", plain(free));
+            row.put("locked", plain(locked));
+            row.put("freeze", "0");
+            row.put("withdrawing", "0");
+            row.put("ipoable", "0");
+            if (needBtcValuation) {
+                BigDecimal rate = btcRates.getOrDefault(code, BigDecimal.ZERO);
+                BigDecimal valuation = free.add(locked).multiply(rate).setScale(8, RoundingMode.HALF_UP);
+                row.put("btcValuation", plain(valuation));
+            }
+            out.add(row);
+        }
+        // Explicit asset filter with zero balance still returns a zero row (Binance-compatible).
+        if (filter != null && out.isEmpty()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("asset", filter);
+            row.put("free", "0");
+            row.put("locked", "0");
+            row.put("freeze", "0");
+            row.put("withdrawing", "0");
+            row.put("ipoable", "0");
+            if (needBtcValuation) {
+                row.put("btcValuation", "0");
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
+    private Map<String, BigDecimal> loadBtcRates() {
+        Map<String, BigDecimal> rates = new HashMap<>();
+        rates.put("BTC", BigDecimal.ONE);
+        rates.put("BNB", LOCAL_BNB_BTC_RATE);
+        jdbc.query(
+                "SELECT asset_code, to_btc_rate FROM dust_asset_rates",
+                rs -> {
+                    while (rs.next()) {
+                        rates.put(rs.getString("asset_code"), rs.getBigDecimal("to_btc_rate"));
+                    }
+                    return null;
+                });
+        return rates;
+    }
+
     static String bpsToRate(int bps) {
         return BigDecimal.valueOf(bps)
                 .divide(BigDecimal.valueOf(10_000), 8, RoundingMode.HALF_UP)
                 .stripTrailingZeros()
                 .toPlainString();
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static String plain(BigDecimal v) {
+        return v.stripTrailingZeros().toPlainString();
     }
 }

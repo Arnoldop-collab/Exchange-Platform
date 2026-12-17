@@ -50,6 +50,36 @@ public class AssetWalletController {
         return ApiResponse.ok(assetWalletService.assetDetail(asset), UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v3/asset/getUserAsset}.
+     * Query params and/or JSON body: {@code asset}, {@code needBtcValuation}.
+     */
+    @PostMapping({
+        "/asset/getUserAsset",
+        "/sapi/asset/getUserAsset",
+        "/sapi/v3/asset/getUserAsset"
+    })
+    public ApiResponse<List<Map<String, Object>>> getUserAsset(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) Boolean needBtcValuation,
+            @RequestBody(required = false) GetUserAssetRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        String assetFilter = asset;
+        boolean valuation = Boolean.TRUE.equals(needBtcValuation);
+        if (body != null) {
+            if ((assetFilter == null || assetFilter.isBlank()) && body.asset() != null) {
+                assetFilter = body.asset();
+            }
+            if (needBtcValuation == null && body.needBtcValuation() != null) {
+                valuation = Boolean.TRUE.equals(body.needBtcValuation());
+            }
+        }
+        return ApiResponse.ok(
+                assetWalletService.getUserAsset(accountId, assetFilter, valuation),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code POST /sapi/v1/asset/dust-btc} — convertible dust preview. */
     @PostMapping({"/asset/dust-btc", "/sapi/asset/dust-btc"})
     public ApiResponse<Map<String, Object>> dustBtc(@AuthenticationPrincipal UserPrincipal principal) {
@@ -93,6 +123,8 @@ public class AssetWalletController {
     }
 
     public record DustRequest(List<String> asset, String idempotencyKey) {}
+
+    public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

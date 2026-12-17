@@ -89,9 +89,10 @@
 | M74 | Spot capital config/address + accountSnapshot | 币种配置/充值地址/账户快照 | 见 M74-ACCEPTANCE |
 | M75 | 定时对账 + tradeFee/assetDetail | 对账调度落库与资产费率查询 | 见 M75-ACCEPTANCE |
 | M76 | Spot dust/dribblet 小额兑换 | 小额资产→BNB 与兑换日志 | 见 M76-ACCEPTANCE |
-| M77 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M78 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M79 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M77 | Spot getUserAsset + address/list | 用户资产查询与充值地址列表 | 见 M77-ACCEPTANCE |
+| M78 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M79 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M80 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

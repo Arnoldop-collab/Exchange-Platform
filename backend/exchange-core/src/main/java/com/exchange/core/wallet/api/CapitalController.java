@@ -114,6 +114,22 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/capital/deposit/address/list}.
+     * LOCAL: {@code ensure=true} synthesizes missing LOCAL addresses for enabled assets.
+     */
+    @GetMapping({"/capital/deposit/address/list", "/sapi/capital/deposit/address/list"})
+    public ApiResponse<List<Map<String, Object>>> depositAddressList(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String coin,
+            @RequestParam(required = false) String network,
+            @RequestParam(defaultValue = "false") boolean ensure) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                capitalConfigService.depositAddressList(accountId, coin, network, ensure),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/accountSnapshot} (LOCAL: live SPOT balances). */
     @GetMapping({"/accountSnapshot", "/sapi/accountSnapshot"})
     public ApiResponse<Map<String, Object>> accountSnapshot(

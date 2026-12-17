@@ -153,6 +153,73 @@ public class CapitalConfigService {
         return out;
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/capital/deposit/address/list}.
+     * Lists persisted LOCAL deposit addresses; optional coin/network filter.
+     * When {@code ensure=true} (LOCAL convenience), synthesizes missing addresses for enabled assets.
+     */
+    @Transactional
+    public List<Map<String, Object>> depositAddressList(
+            UUID accountId, String coin, String network, boolean ensure) {
+        String assetFilter = coin == null || coin.isBlank() ? null : coin.trim().toUpperCase();
+        String net = (network == null || network.isBlank()) ? NETWORK_LOCAL : network.trim().toUpperCase();
+        if (!NETWORK_LOCAL.equals(net)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_NETWORK",
+                    "Only LOCAL network is available (mainnet deposit disabled)",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (ensure) {
+            List<String> coins;
+            if (assetFilter != null) {
+                Integer enabled = jdbc.query(
+                        "SELECT 1 FROM assets WHERE code = ? AND status = 'ENABLED'",
+                        rs -> rs.next() ? 1 : null,
+                        assetFilter);
+                if (enabled == null) {
+                    throw new BusinessException("ASSET_NOT_FOUND", "Unknown or disabled coin", HttpStatus.BAD_REQUEST);
+                }
+                coins = List.of(assetFilter);
+            } else {
+                coins = jdbc.query(
+                        "SELECT code FROM assets WHERE status = 'ENABLED' ORDER BY code",
+                        (rs, i) -> rs.getString("code"));
+            }
+            for (String c : coins) {
+                depositAddress(accountId, c, net);
+            }
+        }
+
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT asset_code, network, address, address_tag
+                FROM capital_deposit_addresses
+                WHERE account_id = ? AND network = ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(accountId);
+        args.add(net);
+        if (assetFilter != null) {
+            sql.append(" AND asset_code = ?");
+            args.add(assetFilter);
+        }
+        sql.append(" ORDER BY asset_code");
+        return jdbc.query(
+                sql.toString(),
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    String asset = rs.getString("asset_code");
+                    m.put("coin", asset);
+                    m.put("address", rs.getString("address"));
+                    m.put("tag", rs.getString("address_tag") == null ? "" : rs.getString("address_tag"));
+                    m.put("url", "");
+                    m.put("network", rs.getString("network"));
+                    m.put("isDefault", true);
+                    return m;
+                },
+                args.toArray());
+    }
+
     private static Map<String, Object> localNetwork(String coin) {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("network", NETWORK_LOCAL);

@@ -62,6 +62,7 @@
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（LOCAL 投影 WITHDRAW_SIM） | M73 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（LOCAL 网络） | M74 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
+| GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
 | GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |
 | GET | `/api/v1/system/status` | 系统状态（0 normal / 1 maintenance） | M73 |
 | POST | `/api/v1/system/status` | LOCAL 切换维护模式 | M73 |
@@ -119,4 +120,5 @@
 | POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览 | M76 |
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB | M76 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史 | M76 |
+| POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值） | M77 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
