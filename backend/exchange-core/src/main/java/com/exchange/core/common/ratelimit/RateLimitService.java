@@ -78,6 +78,16 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.equals("/api/v1/myFilters") || p.startsWith("/api/v1/myFilters?"))) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot POST /api/v3/sor/order weight = 1
+        if ("POST".equals(m) && (p.equals("/api/v1/sor/order") || p.equals("/api/v1/sor/orders")
+                || p.startsWith("/api/v1/sor/order?") || p.startsWith("/api/v1/sor/orders?"))) {
+            return 1;
+        }
+        // Binance Spot GET /api/v3/myAllocations weight = 20
+        if ("GET".equals(m) && (p.equals("/api/v1/myAllocations") || p.startsWith("/api/v1/myAllocations?")
+                || p.equals("/api/v1/allocations") || p.startsWith("/api/v1/allocations?"))) {
+            return Math.max(props.getDefaultWeight(), 20);
+        }
         // Binance Spot GET /api/v3/rateLimit/order weight = 40
         if ("GET".equals(m) && (p.equals("/api/v1/rateLimit/order") || p.startsWith("/api/v1/rateLimit/order?"))) {
             return Math.max(props.getDefaultWeight(), 40);

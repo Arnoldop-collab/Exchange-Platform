@@ -138,6 +138,6 @@ class CancelReplaceValidationTest {
                 "LOCAL",
                 7L,
                 OffsetDateTime.now(),
-                OffsetDateTime.now());
+                OffsetDateTime.now(), false, null);
     }
 }

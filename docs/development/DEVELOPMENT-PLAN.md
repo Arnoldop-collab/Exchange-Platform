@@ -83,9 +83,10 @@
 | M68 | Spot STP DECREMENT | 防自成交双方减量 | 见 M68-ACCEPTANCE |
 | M69 | Spot EXPIRED_IN_MATCH | STP 过期状态与 preventedQuantity | 见 M69-ACCEPTANCE |
 | M70 | Spot myFilters / MAX_ASSET | 账户过滤器查询与下单校验 | 见 M70-ACCEPTANCE |
-| M71 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M72 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M73 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M71 | Spot SOR / usedSor | exchangeInfo sors + POST /sor/order | 见 M71-ACCEPTANCE |
+| M72 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M73 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M74 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

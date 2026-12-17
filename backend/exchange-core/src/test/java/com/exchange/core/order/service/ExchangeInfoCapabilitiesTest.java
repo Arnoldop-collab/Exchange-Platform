@@ -66,6 +66,14 @@ class ExchangeInfoCapabilitiesTest {
     }
 
     @Test
+    void buildSorsGroupsByBaseAsset() {
+        List<Map<String, Object>> sors = SymbolCatalog.buildSors(List.of(BTCUSDT));
+        assertEquals(1, sors.size());
+        assertEquals("BTC", sors.get(0).get("baseAsset"));
+        assertEquals(List.of("BTCUSDT"), sors.get(0).get("symbols"));
+    }
+
+    @Test
     void parseSymbolsJson() {
         Set<String> set = SymbolCatalog.parseSymbolsJson("[\"BTCUSDT\",\"ethusdt\"]");
         assertEquals(Set.of("BTCUSDT", "ETHUSDT"), set);

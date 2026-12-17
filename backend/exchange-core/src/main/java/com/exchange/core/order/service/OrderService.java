@@ -1214,8 +1214,45 @@ public class OrderService {
         return Map.of();
     }
 
+    /**
+     * Binance Spot {@code POST /api/v3/sor/order}: LIMIT/MARKET only; LOCAL single-book sets
+     * {@code usedSor=true}, {@code workingFloor=EXCHANGE}.
+     */
+    @Transactional
+    public OrderView placeSor(PlaceOrderCommand cmd) {
+        String type = cmd.type() == null ? "" : cmd.type().trim().toUpperCase();
+        if (!"LIMIT".equals(type) && !"MARKET".equals(type)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TYPE",
+                    "SOR only supports LIMIT and MARKET",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.quoteOrderQty() != null) {
+            throw new BusinessException(
+                    "UNSUPPORTED_QUOTE_ORDER",
+                    "SOR does not support quoteOrderQty",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (cmd.stopPrice() != null
+                || cmd.trailingDelta() != null
+                || cmd.goodTillDate() != null
+                || cmd.deferredPlacement()) {
+            throw new BusinessException(
+                    "UNSUPPORTED_SOR_PARAMS",
+                    "SOR does not support stop/trailing/GTD/deferred placement",
+                    HttpStatus.BAD_REQUEST);
+        }
+        symbolCatalog.requireSorEligible(cmd.symbol());
+        return place(cmd, true);
+    }
+
     @Transactional
     public OrderView place(PlaceOrderCommand cmd) {
+        return place(cmd, false);
+    }
+
+    @Transactional
+    OrderView place(PlaceOrderCommand cmd, boolean usedSor) {
         String clientOrderId = cmd.clientOrderId().trim();
         OrderView existing = findByClientOrderId(cmd.accountId(), clientOrderId);
         if (existing != null) {
@@ -1264,8 +1301,9 @@ public class OrderService {
                     INSERT INTO orders (
                       client_order_id, user_id, account_id, symbol, side, ord_type, tif,
                       price, stop_price, orig_qty, executed_qty, cum_quote, status, reservation_id, mode, triggered,
-                      order_list_id, self_trade_prevention_mode, trailing_delta, iceberg_qty, good_till_date
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?, ?, ?)
+                      order_list_id, self_trade_prevention_mode, trailing_delta, iceberg_qty, good_till_date,
+                      used_sor, working_floor
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 'LOCAL', FALSE, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     new String[] {"id"});
             ps.setString(1, clientOrderId);
@@ -1298,6 +1336,8 @@ public class OrderService {
                 ps.setObject(17, java.time.OffsetDateTime.ofInstant(
                         java.time.Instant.ofEpochMilli(goodTillDate), java.time.ZoneOffset.UTC));
             }
+            ps.setBoolean(18, usedSor);
+            ps.setString(19, usedSor ? "EXCHANGE" : null);
             return ps;
         }, keyHolder);
 
@@ -3838,6 +3878,17 @@ public class OrderService {
         } catch (SQLException ignored) {
             // pre-V25 projections
         }
+        boolean usedSor = false;
+        String workingFloor = null;
+        try {
+            usedSor = rs.getBoolean("used_sor");
+            if (rs.wasNull()) {
+                usedSor = false;
+            }
+            workingFloor = rs.getString("working_floor");
+        } catch (SQLException ignored) {
+            // pre-V30 projections
+        }
         return new OrderView(
                 rs.getLong("id"),
                 rs.getString("client_order_id"),
@@ -3860,6 +3911,8 @@ public class OrderService {
                 rs.getString("mode"),
                 listId,
                 rs.getObject("created_at", OffsetDateTime.class),
-                rs.getObject("updated_at", OffsetDateTime.class));
+                rs.getObject("updated_at", OffsetDateTime.class),
+                usedSor,
+                workingFloor);
     }
 }

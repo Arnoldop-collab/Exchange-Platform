@@ -235,6 +235,17 @@ public class ClearingService {
                     if (gtd != null) {
                         goodTillDate = gtd.toInstant().toEpochMilli();
                     }
+                    boolean usedSor = false;
+                    String workingFloor = null;
+                    try {
+                        usedSor = rs.getBoolean("used_sor");
+                        if (rs.wasNull()) {
+                            usedSor = false;
+                        }
+                        workingFloor = rs.getString("working_floor");
+                    } catch (java.sql.SQLException ignored) {
+                        // pre-V30
+                    }
                     return new OrderView(
                             rs.getLong("id"),
                             rs.getString("client_order_id"),
@@ -257,7 +268,9 @@ public class ClearingService {
                             rs.getString("mode"),
                             listId,
                             rs.getObject("created_at", OffsetDateTime.class),
-                            rs.getObject("updated_at", OffsetDateTime.class));
+                            rs.getObject("updated_at", OffsetDateTime.class),
+                            usedSor,
+                            workingFloor);
                 },
                 orderId);
     }

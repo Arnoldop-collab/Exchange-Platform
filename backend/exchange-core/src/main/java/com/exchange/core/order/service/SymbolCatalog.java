@@ -145,7 +145,52 @@ public class SymbolCatalog {
                                 OrderCountLimitService.LIMIT_1D)));
         body.put("exchangeFilters", List.of());
         body.put("symbols", symbols);
+        List<Map<String, Object>> sors = buildSors(rules);
+        if (!sors.isEmpty()) {
+            body.put("sors", sors);
+        }
         return body;
+    }
+
+    /**
+     * Binance Spot SOR groups: same base asset + interchangeable quotes.
+     * LOCAL: declare single-symbol groups so {@code POST /sor/order} is discoverable.
+     */
+    static List<Map<String, Object>> buildSors(List<SymbolRules> rules) {
+        Map<String, List<String>> byBase = new LinkedHashMap<>();
+        for (SymbolRules r : rules) {
+            if (!"TRADING".equalsIgnoreCase(r.status())) {
+                continue;
+            }
+            byBase.computeIfAbsent(r.baseAsset(), k -> new ArrayList<>()).add(r.symbol());
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : byBase.entrySet()) {
+            List<String> syms = e.getValue().stream().sorted().toList();
+            if (syms.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> g = new LinkedHashMap<>();
+            g.put("baseAsset", e.getKey());
+            g.put("symbols", syms);
+            out.add(g);
+        }
+        return out;
+    }
+
+    /** Symbol must appear in a SOR group (LOCAL: any TRADING symbol with a base group). */
+    public void requireSorEligible(String symbol) {
+        SymbolRules r = requireTrading(symbol);
+        List<Map<String, Object>> sors = buildSors(listAll());
+        boolean ok = sors.stream().anyMatch(g -> {
+            @SuppressWarnings("unchecked")
+            List<String> syms = (List<String>) g.get("symbols");
+            return syms != null && syms.contains(r.symbol());
+        });
+        if (!ok) {
+            throw new BusinessException(
+                    "SOR_DISABLED", "SOR is not available for symbol " + r.symbol(), HttpStatus.BAD_REQUEST);
+        }
     }
 
     /** Package-visible for unit tests. */

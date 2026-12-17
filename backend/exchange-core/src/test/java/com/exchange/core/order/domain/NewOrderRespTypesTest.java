@@ -40,6 +40,41 @@ class NewOrderRespTypesTest {
     }
 
     @Test
+    void resultIncludesSorFieldsWhenUsed() {
+        OrderView sor = new OrderView(
+                1L,
+                "cli-sor",
+                UUID.randomUUID(),
+                "BTCUSDT",
+                "BUY",
+                "LIMIT",
+                "GTC",
+                new BigDecimal("50000"),
+                null,
+                null,
+                null,
+                null,
+                new BigDecimal("0.01"),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                "NEW",
+                null,
+                "LOCAL",
+                null,
+                OffsetDateTime.parse("2026-12-16T12:00:00Z"),
+                OffsetDateTime.parse("2026-12-16T12:00:00Z"),
+                true,
+                "EXCHANGE");
+        Map<String, Object> m = NewOrderRespTypes.project(sor, "RESULT", List.of());
+        assertEquals(true, m.get("usedSor"));
+        assertEquals("EXCHANGE", m.get("workingFloor"));
+        Map<String, Object> plain = NewOrderRespTypes.project(sample("LIMIT"), "RESULT", List.of());
+        assertFalse(plain.containsKey("usedSor"));
+        assertFalse(plain.containsKey("workingFloor"));
+    }
+
+    @Test
     void fullIncludesFills() {
         TradeView fill = new TradeView(
                 "BTCUSDT",
@@ -89,6 +124,6 @@ class NewOrderRespTypesTest {
                 "LOCAL",
                 null,
                 now,
-                now);
+                now, false, null);
     }
 }

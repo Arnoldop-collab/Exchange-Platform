@@ -75,6 +75,10 @@ public final class NewOrderRespTypes {
         Long working = order.updateTime() != null ? order.updateTime() : order.transactTime();
         out.put("workingTime", working);
         out.put("selfTradePreventionMode", "NONE");
+        if (Boolean.TRUE.equals(order.usedSor())) {
+            out.put("usedSor", true);
+            out.put("workingFloor", order.workingFloor() == null ? "EXCHANGE" : order.workingFloor());
+        }
         if ("RESULT".equals(type)) {
             return out;
         }

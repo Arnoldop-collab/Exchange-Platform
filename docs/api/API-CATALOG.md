@@ -26,6 +26,8 @@
 |--------|------|------|------|
 | GET | `/api/v1/markets` | 交易对列表 | M3 |
 | POST | `/api/v1/order` / `/api/v1/orders` | LIMIT/MARKET/… + STP（含 DECREMENT）；可选 `newOrderRespType` ACK/RESULT/FULL | M3/M5/M10/M11/M23/M39/M51/M68 |
+| POST | `/api/v1/sor/order` | SOR 下单（LOCAL 单簿：`usedSor` + `workingFloor=EXCHANGE`） | M71 |
+| GET | `/api/v1/myAllocations` | SOR 分配成交（LOCAL 暂空列表） | M71 |
 | POST | `/api/v1/order/test` | 与下单相同校验；成功返回空对象；不冻结/不成交 | M46 |
 | POST | `/api/v1/order/oco` | OCO 双腿下单 | M19 |
 | POST | `/api/v1/order/cancelReplace` | 撤旧挂新 | M20 |
@@ -65,7 +67,7 @@
 | GET | `/api/v1/ping` | 连通性探测（空对象） | M36 |
 | GET | `/api/v1/time` | 服务器时间 `serverTime` | M36 |
 | GET | `/api/v1/markets` | 交易对（含 priceTick/qtyStep） | M3/M8 |
-| GET | `/api/v1/exchangeInfo` | 币安风格 filters（含 PERCENT_PRICE.avgPriceMins） | M8/M24/M27/M38 |
+| GET | `/api/v1/exchangeInfo` | 币安风格 filters（含 PERCENT_PRICE.avgPriceMins）；可选 `sors` | M8/M24/M27/M38/M71 |
 | GET | `/api/v1/ticker` | 滚动窗行情（必填 symbol/symbols；windowSize/type） | M45 |
 | GET | `/api/v1/ticker/{symbol}` | Ticker（source 字段） | M6 |
 | GET | `/api/v1/ticker/24hr` | 24h Ticker（可选 symbol / symbols JSON 数组） | M6/M33 |

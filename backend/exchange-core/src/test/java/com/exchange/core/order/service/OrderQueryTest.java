@@ -127,6 +127,6 @@ class OrderQueryTest {
                 "LOCAL",
                 null,
                 OffsetDateTime.now(),
-                OffsetDateTime.now());
+                OffsetDateTime.now(), false, null);
     }
 }

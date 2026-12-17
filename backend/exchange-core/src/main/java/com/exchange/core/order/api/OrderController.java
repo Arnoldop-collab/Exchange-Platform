@@ -216,10 +216,46 @@ public class OrderController {
                 request.icebergQty(),
                 request.goodTillDate(),
                 false));
+        return respondNewOrder(accountId, order, request.newOrderRespType(), response);
+    }
+
+    /**
+     * Binance Spot {@code POST /api/v3/sor/order}: smart order routing (LOCAL: single book,
+     * {@code usedSor=true}, {@code workingFloor=EXCHANGE}).
+     */
+    @PostMapping({"/sor/order", "/sor/orders"})
+    public ApiResponse<Map<String, Object>> placeSor(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody PlaceOrderRequest request,
+            HttpServletResponse response) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        OrderView order = orderService.placeSor(new PlaceOrderCommand(
+                principal.userId(),
+                accountId,
+                request.symbol(),
+                request.side(),
+                request.type(),
+                request.tif(),
+                request.price(),
+                request.stopPrice(),
+                request.quantity(),
+                request.quoteOrderQty(),
+                request.clientOrderId(),
+                null,
+                request.selfTradePreventionMode(),
+                request.trailingDelta(),
+                request.icebergQty(),
+                request.goodTillDate(),
+                false));
+        return respondNewOrder(accountId, order, request.newOrderRespType(), response);
+    }
+
+    private ApiResponse<Map<String, Object>> respondNewOrder(
+            UUID accountId, OrderView order, String newOrderRespType, HttpServletResponse response) {
         OrderCountLimitService.Counts counts = orderCountLimitService.snapshot(accountId);
         response.setHeader(OrderCountLimitService.HDR_10S, String.valueOf(counts.count10s()));
         response.setHeader(OrderCountLimitService.HDR_1D, String.valueOf(counts.count1d()));
-        String respType = NewOrderRespTypes.resolve(request.newOrderRespType(), order.type());
+        String respType = NewOrderRespTypes.resolve(newOrderRespType, order.type());
         List<TradeView> fills = List.of();
         if ("FULL".equals(respType)) {
             fills = tradeQueryService.listForOrder(accountId, order.orderId());

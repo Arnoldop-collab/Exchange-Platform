@@ -59,6 +59,23 @@ public class TradeController {
     /**
      * Binance Spot {@code GET /api/v3/myPreventedMatches}: STP self-trade prevention audit trail.
      */
+    /**
+     * Binance Spot {@code GET /api/v3/myAllocations}: SOR allocation fills.
+     * LOCAL single-book SOR does not create cross-book allocations yet → empty list.
+     */
+    @GetMapping({"/myAllocations", "/allocations"})
+    public ApiResponse<List<Map<String, Object>>> myAllocations(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String symbol,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Long fromAllocationId,
+            @RequestParam(required = false) Long orderId,
+            @RequestParam(defaultValue = "500") int limit) {
+        requireSpotAccount(principal.userId());
+        return ApiResponse.ok(List.of(), UUID.randomUUID().toString());
+    }
+
     @GetMapping({"/myPreventedMatches", "/preventedMatches"})
     public ApiResponse<List<PreventedMatchView>> myPreventedMatches(
             @AuthenticationPrincipal UserPrincipal principal,

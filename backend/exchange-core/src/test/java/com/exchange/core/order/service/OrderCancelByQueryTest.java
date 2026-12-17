@@ -97,7 +97,7 @@ class OrderCancelByQueryTest {
                 "LOCAL",
                 null,
                 OffsetDateTime.now(),
-                OffsetDateTime.now());
+                OffsetDateTime.now(), false, null);
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), any(), any())).thenReturn(view);
 
         BusinessException ex = assertThrows(
