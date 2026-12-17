@@ -115,6 +115,10 @@ public class RateLimitService {
                 && (p.contains("/asset/get-funding-asset") || p.contains("/asset/getFundingAsset"))) {
             return 1;
         }
+        // Binance Spot GET /sapi/v1/asset/assetDividend weight = 10
+        if ("GET".equals(m) && p.contains("/asset/assetDividend")) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
         // Binance Spot POST /sapi/v1/asset/dust-btc weight = 1; dust weight = 10 (UID)
         if ("POST".equals(m) && p.contains("/asset/dust-btc")) {
             return 1;

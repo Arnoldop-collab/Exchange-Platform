@@ -3,6 +3,7 @@ package com.exchange.core.wallet.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.wallet.AssetDividendService;
 import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
 import com.exchange.core.wallet.DustService;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Binance Spot asset wallet endpoints (tradeFee / assetDetail / dust / transfer). */
+/** Binance Spot asset wallet endpoints (tradeFee / assetDetail / dust / transfer / dividend). */
 @RestController
 @RequestMapping("/api/v1")
 public class AssetWalletController {
@@ -28,16 +29,19 @@ public class AssetWalletController {
     private final AssetWalletService assetWalletService;
     private final DustService dustService;
     private final AssetTransferService assetTransferService;
+    private final AssetDividendService assetDividendService;
     private final JdbcTemplate jdbc;
 
     public AssetWalletController(
             AssetWalletService assetWalletService,
             DustService dustService,
             AssetTransferService assetTransferService,
+            AssetDividendService assetDividendService,
             JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
         this.dustService = dustService;
         this.assetTransferService = assetTransferService;
+        this.assetDividendService = assetDividendService;
         this.jdbc = jdbc;
     }
 
@@ -199,6 +203,44 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
+    /** Binance Spot {@code GET /sapi/v1/asset/assetDividend}. */
+    @GetMapping({"/asset/assetDividend", "/sapi/asset/assetDividend"})
+    public ApiResponse<Map<String, Object>> assetDividend(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Integer limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                assetDividendService.list(accountId, asset, startTime, endTime, limit),
+                UUID.randomUUID().toString());
+    }
+
+    /**
+     * LOCAL ops: credit/clawback asset dividend on caller's SPOT account.
+     * Not a mainnet airdrop custody path.
+     */
+    @PostMapping({"/ops/asset/dividend", "/ops/asset/assetDividend"})
+    public ApiResponse<Map<String, Object>> opsDividend(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody DividendRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        UUID accountId = requireSpotAccount(principal.userId());
+        int direction = body.direction() == null ? 1 : body.direction();
+        return ApiResponse.ok(
+                assetDividendService.apply(
+                        principal.userId(),
+                        accountId,
+                        body.asset(),
+                        body.amount(),
+                        direction,
+                        body.enInfo(),
+                        body.idempotencyKey()),
+                UUID.randomUUID().toString());
+    }
+
     public record DustRequest(List<String> asset, String idempotencyKey) {}
 
     public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
@@ -206,6 +248,9 @@ public class AssetWalletController {
     public record TransferRequest(String type, String asset, BigDecimal amount, String idempotencyKey) {}
 
     public record GetFundingAssetRequest(String asset) {}
+
+    public record DividendRequest(
+            String asset, BigDecimal amount, Integer direction, String enInfo, String idempotencyKey) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

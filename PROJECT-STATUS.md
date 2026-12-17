@@ -102,7 +102,8 @@
 | M76 | Spot dust/dribblet 小额兑换 | 完成验收 | 见 `docs/development/M76-ACCEPTANCE.md` |
 | M77 | Spot getUserAsset + address/list | 完成验收 | 见 `docs/development/M77-ACCEPTANCE.md` |
 | M78 | Spot Funding 钱包划转 | 完成验收 | 见 `docs/development/M78-ACCEPTANCE.md` |
-| M79+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M79 | Spot assetDividend 资产分红 | 完成验收 | 见 `docs/development/M79-ACCEPTANCE.md` |
+| M80+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

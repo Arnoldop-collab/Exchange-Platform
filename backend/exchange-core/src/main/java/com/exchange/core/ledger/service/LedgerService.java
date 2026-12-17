@@ -205,6 +205,59 @@ public class LedgerService {
             String fromAsset, BigDecimal amount, BigDecimal transferedBnb, BigDecimal serviceChargeBnb) {}
 
     /**
+     * LOCAL asset dividend credit (direction=+1) or clawback debit (direction=-1).
+     * Credit: Dr HOT_WALLET_SIM / Cr USER_AVAILABLE.
+     * Debit:  Dr USER_AVAILABLE / Cr HOT_WALLET_SIM.
+     */
+    @Transactional
+    public LedgerTxResult applyDividend(
+            UUID accountId, String assetCode, BigDecimal amount, int direction, String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        if (direction != 1 && direction != -1) {
+            throw new BusinessException("INVALID_DIRECTION", "direction must be 1 or -1", HttpStatus.BAD_REQUEST);
+        }
+        int scale = assetScale(assetCode);
+        BigDecimal qty = positive(amount, scale);
+
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        UUID userAvailable = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", assetCode);
+        UUID hotWallet = systemLedgerAccount("HOT_WALLET_SIM", assetCode);
+
+        List<EntryLine> lines;
+        if (direction == 1) {
+            lines = List.of(
+                    new EntryLine(hotWallet, assetCode, qty, BigDecimal.ZERO),
+                    new EntryLine(userAvailable, assetCode, BigDecimal.ZERO, qty));
+        } else {
+            BigDecimal available = currentAvailable(accountId, assetCode);
+            if (available.compareTo(qty) < 0) {
+                throw new BusinessException(
+                        "INSUFFICIENT_BALANCE", "Insufficient available for dividend clawback", HttpStatus.BAD_REQUEST);
+            }
+            lines = List.of(
+                    new EntryLine(userAvailable, assetCode, qty, BigDecimal.ZERO),
+                    new EntryLine(hotWallet, assetCode, BigDecimal.ZERO, qty));
+        }
+
+        LedgerTxResult tx = post(new PostingRequest(
+                direction == 1 ? "DIVIDEND_CREDIT" : "DIVIDEND_DEBIT",
+                accountId + ":" + assetCode,
+                idempotencyKey,
+                "LOCAL asset dividend",
+                lines));
+
+        if (!tx.reused()) {
+            BigDecimal delta = direction == 1 ? qty : qty.negate();
+            upsertBalanceDelta(accountId, assetCode, delta, BigDecimal.ZERO);
+        }
+        return tx;
+    }
+
+    /**
      * LOCAL internal wallet transfer between two LOCAL accounts (same asset).
      * Double-entry: Dr from USER_AVAILABLE / Cr to USER_AVAILABLE.
      */

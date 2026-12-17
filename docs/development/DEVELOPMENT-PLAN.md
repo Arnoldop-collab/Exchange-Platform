@@ -91,9 +91,10 @@
 | M76 | Spot dust/dribblet 小额兑换 | 小额资产→BNB 与兑换日志 | 见 M76-ACCEPTANCE |
 | M77 | Spot getUserAsset + address/list | 用户资产查询与充值地址列表 | 见 M77-ACCEPTANCE |
 | M78 | Spot Funding 钱包划转 | MAIN↔FUNDING 与划转历史 | 见 M78-ACCEPTANCE |
-| M79 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M80 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M81 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M79 | Spot assetDividend 资产分红 | 分红查询与 LOCAL 发放/扣回 | 见 M79-ACCEPTANCE |
+| M80 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M81 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M82 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
