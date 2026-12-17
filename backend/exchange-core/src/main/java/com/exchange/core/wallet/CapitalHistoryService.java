@@ -101,10 +101,12 @@ public class CapitalHistoryService {
         int off = Math.max(0, offset);
         StringBuilder sql = new StringBuilder(
                 """
-                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.debit AS amount
+                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.debit AS amount,
+                       wa.address AS apply_address, wa.network AS apply_network, wa.wallet_type AS apply_wallet
                 FROM ledger_transactions lt
                 JOIN ledger_entries le ON le.tx_id = lt.id AND le.debit > 0
                 JOIN ledger_accounts la ON la.id = le.ledger_account_id
+                LEFT JOIN capital_withdraw_applies wa ON wa.ledger_tx_id = lt.id
                 WHERE lt.biz_type = 'WITHDRAW_SIM'
                   AND la.owner_account_id = ?
                   AND la.account_class = 'USER_AVAILABLE'
@@ -137,20 +139,23 @@ public class CapitalHistoryService {
                     Instant inst = created.toInstant();
                     BigDecimal amount = rs.getBigDecimal("amount");
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("id", String.valueOf(stableId(txId)));
+                    String applyAddr = rs.getString("apply_address");
+                    String applyNet = rs.getString("apply_network");
+                    Object applyWallet = rs.getObject("apply_wallet");
+                    m.put("id", txId.toString().replace("-", ""));
                     m.put("amount", plain(amount));
                     m.put("transactionFee", "0");
                     m.put("coin", rs.getString("asset_code"));
                     m.put("status", 6);
-                    m.put("address", "LOCAL");
+                    m.put("address", applyAddr == null || applyAddr.isBlank() ? "LOCAL" : applyAddr);
                     m.put("txId", rs.getString("idempotency_key"));
                     m.put("applyTime", APPLY_FMT.format(inst));
-                    m.put("network", "LOCAL");
+                    m.put("network", applyNet == null || applyNet.isBlank() ? "LOCAL" : applyNet);
                     m.put("transferType", 0);
                     m.put("withdrawOrderId", rs.getString("idempotency_key"));
                     m.put("info", "LOCAL_SIM");
                     m.put("confirmNo", 1);
-                    m.put("walletType", 0);
+                    m.put("walletType", applyWallet == null ? 0 : ((Number) applyWallet).intValue());
                     m.put("txKey", "");
                     m.put("completeTime", APPLY_FMT.format(inst));
                     return m;

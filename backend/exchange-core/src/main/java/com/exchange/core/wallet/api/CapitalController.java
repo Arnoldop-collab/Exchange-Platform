@@ -8,6 +8,8 @@ import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.CapitalHistoryService;
 import com.exchange.core.wallet.SystemStatusService;
 import com.exchange.core.wallet.WithdrawAddressService;
+import com.exchange.core.wallet.WithdrawApplyService;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +36,7 @@ public class CapitalController {
     private final CapitalConfigService capitalConfigService;
     private final AccountSnapshotService accountSnapshotService;
     private final WithdrawAddressService withdrawAddressService;
+    private final WithdrawApplyService withdrawApplyService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
@@ -42,12 +45,14 @@ public class CapitalController {
             CapitalConfigService capitalConfigService,
             AccountSnapshotService accountSnapshotService,
             WithdrawAddressService withdrawAddressService,
+            WithdrawApplyService withdrawApplyService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
         this.capitalConfigService = capitalConfigService;
         this.accountSnapshotService = accountSnapshotService;
         this.withdrawAddressService = withdrawAddressService;
+        this.withdrawApplyService = withdrawApplyService;
         this.jdbc = jdbc;
     }
 
@@ -149,6 +154,57 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/capital/withdraw/apply} (LOCAL).
+     * Requires whitelist; LOCAL network only; never mainnet signing.
+     */
+    @PostMapping({"/capital/withdraw/apply", "/sapi/capital/withdraw/apply"})
+    public ApiResponse<Map<String, Object>> withdrawApply(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String coin,
+            @RequestParam(required = false) String address,
+            @RequestParam(required = false) BigDecimal amount,
+            @RequestParam(required = false) String network,
+            @RequestParam(required = false) String addressTag,
+            @RequestParam(required = false) String withdrawOrderId,
+            @RequestParam(required = false) Integer walletType,
+            @RequestBody(required = false) WithdrawApplyRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        String c = coin;
+        String addr = address;
+        BigDecimal amt = amount;
+        String net = network;
+        String tag = addressTag;
+        String orderId = withdrawOrderId;
+        Integer wallet = walletType;
+        if (body != null) {
+            if (c == null || c.isBlank()) {
+                c = body.coin();
+            }
+            if (addr == null || addr.isBlank()) {
+                addr = body.address();
+            }
+            if (amt == null) {
+                amt = body.amount();
+            }
+            if (net == null || net.isBlank()) {
+                net = body.network();
+            }
+            if (tag == null || tag.isBlank()) {
+                tag = body.addressTag();
+            }
+            if (orderId == null || orderId.isBlank()) {
+                orderId = body.withdrawOrderId();
+            }
+            if (wallet == null) {
+                wallet = body.walletType();
+            }
+        }
+        return ApiResponse.ok(
+                withdrawApplyService.apply(accountId, c, addr, amt, net, tag, orderId, wallet),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/capital/withdraw/address/list}. */
     @GetMapping({"/capital/withdraw/address/list", "/sapi/capital/withdraw/address/list"})
     public ApiResponse<List<Map<String, Object>>> withdrawAddressList(
@@ -200,6 +256,15 @@ public class CapitalController {
             String name,
             String origin,
             String originType) {}
+
+    public record WithdrawApplyRequest(
+            String coin,
+            String address,
+            BigDecimal amount,
+            String network,
+            String addressTag,
+            String withdrawOrderId,
+            Integer walletType) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

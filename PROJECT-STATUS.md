@@ -106,7 +106,8 @@
 | M80 | Spot Convert getQuote/acceptQuote | 完成验收 | 见 `docs/development/M80-ACCEPTANCE.md` |
 | M81 | Spot Convert exchangeInfo/tradeFlow | 完成验收 | 见 `docs/development/M81-ACCEPTANCE.md` |
 | M82 | Spot 提现地址白名单 | 完成验收 | 见 `docs/development/M82-ACCEPTANCE.md` |
-| M83+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M83 | Spot capital/withdraw/apply LOCAL | 完成验收 | 见 `docs/development/M83-ACCEPTANCE.md` |
+| M84+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

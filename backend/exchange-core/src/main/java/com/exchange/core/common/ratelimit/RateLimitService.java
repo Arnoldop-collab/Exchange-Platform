@@ -166,6 +166,10 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/capital/withdraw/address/list")) {
             return Math.max(props.getDefaultWeight(), 10);
         }
+        // Binance Spot POST /sapi/v1/capital/withdraw/apply weight(UID)=900 (LOCAL cap)
+        if ("POST".equals(m) && p.contains("/capital/withdraw/apply")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         if ("GET".equals(m) && (p.contains("/capital/withdraw/"))) {
             return 1;
         }

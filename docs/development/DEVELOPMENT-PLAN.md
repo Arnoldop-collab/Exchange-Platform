@@ -95,9 +95,10 @@
 | M80 | Spot Convert getQuote/acceptQuote | 闪兑报价成交与订单状态 | 见 M80-ACCEPTANCE |
 | M81 | Spot Convert exchangeInfo/tradeFlow | 兑换对信息与成交历史 | 见 M81-ACCEPTANCE |
 | M82 | Spot 提现地址白名单 | withdraw address list + LOCAL 闸门 | 见 M82-ACCEPTANCE |
-| M83 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M84 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M85 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M83 | Spot capital/withdraw/apply LOCAL | 币安形提现申请（无主网） | 见 M83-ACCEPTANCE |
+| M84 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M85 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M86 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

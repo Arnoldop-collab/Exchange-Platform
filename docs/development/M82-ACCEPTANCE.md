@@ -29,6 +29,7 @@
 
 ## 范围外
 
-- 主网提现 apply  
+- 主网提现；LOCAL apply → **M83**  
+
 - 合约模拟  
 - **不**标记 production-ready  
