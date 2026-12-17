@@ -78,6 +78,14 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.equals("/api/v1/myFilters") || p.startsWith("/api/v1/myFilters?"))) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot GET /sapi/v1/account/apiTradingStatus|apiRestrictions weight = 1
+        if ("GET".equals(m)
+                && (p.contains("/account/apiTradingStatus")
+                        || p.contains("/account/apiRestrictions")
+                        || p.contains("/sapi/account/apiTradingStatus")
+                        || p.contains("/sapi/account/apiRestrictions"))) {
+            return 1;
+        }
         // Binance Spot POST /api/v3/sor/order weight = 1
         if ("POST".equals(m) && (p.equals("/api/v1/sor/order") || p.equals("/api/v1/sor/orders")
                 || p.startsWith("/api/v1/sor/order?") || p.startsWith("/api/v1/sor/orders?"))) {

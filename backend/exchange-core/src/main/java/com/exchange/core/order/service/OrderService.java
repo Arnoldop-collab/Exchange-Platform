@@ -1,5 +1,6 @@
 package com.exchange.core.order.service;
 
+import com.exchange.core.account.ApiTradingStatusService;
 import com.exchange.core.clearing.ClearingService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.common.ratelimit.OrderCountLimitService;
@@ -59,6 +60,7 @@ public class OrderService {
     private final ApplicationEventPublisher events;
     private final OrderCountLimitService orderCountLimitService;
     private final MyFiltersService myFiltersService;
+    private final ApiTradingStatusService apiTradingStatusService;
 
     public OrderService(
             JdbcTemplate jdbc,
@@ -69,7 +71,8 @@ public class OrderService {
             UserDataPublisher userDataPublisher,
             ApplicationEventPublisher events,
             OrderCountLimitService orderCountLimitService,
-            MyFiltersService myFiltersService) {
+            MyFiltersService myFiltersService,
+            ApiTradingStatusService apiTradingStatusService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
@@ -79,6 +82,7 @@ public class OrderService {
         this.events = events;
         this.orderCountLimitService = orderCountLimitService;
         this.myFiltersService = myFiltersService;
+        this.apiTradingStatusService = apiTradingStatusService;
     }
 
     public record PlaceOrderCommand(
@@ -976,6 +980,7 @@ public class OrderService {
      */
     PreparedPlace prepareValidatedOrder(PlaceOrderCommand cmd) {
         assertAccountOwner(cmd.userId(), cmd.accountId());
+        apiTradingStatusService.assertTradingAllowed(cmd.accountId());
         SymbolRules rules = symbolCatalog.requireTrading(cmd.symbol());
         String stpMode = SelfTradePreventionMode.normalizeOptional(cmd.selfTradePreventionMode());
         String side = cmd.side().toUpperCase();

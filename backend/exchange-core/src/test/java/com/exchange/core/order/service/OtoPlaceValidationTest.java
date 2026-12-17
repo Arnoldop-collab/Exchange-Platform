@@ -65,7 +65,7 @@ class OtoPlaceValidationTest {
                 symbolCatalog,
                 userDataPublisher,
                 events,
-                new OrderCountLimitService(), mock(MyFiltersService.class));
+                new OrderCountLimitService(), mock(MyFiltersService.class), mock(com.exchange.core.account.ApiTradingStatusService.class));
     }
 
     @Test

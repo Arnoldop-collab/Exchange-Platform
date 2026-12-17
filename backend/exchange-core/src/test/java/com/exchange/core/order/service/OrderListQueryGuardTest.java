@@ -55,6 +55,6 @@ class OrderListQueryGuardTest {
                 mock(SymbolCatalog.class),
                 mock(UserDataPublisher.class),
                 mock(ApplicationEventPublisher.class),
-                new OrderCountLimitService(), mock(MyFiltersService.class));
+                new OrderCountLimitService(), mock(MyFiltersService.class), mock(com.exchange.core.account.ApiTradingStatusService.class));
     }
 }

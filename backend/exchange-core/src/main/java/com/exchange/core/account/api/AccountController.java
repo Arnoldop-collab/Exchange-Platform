@@ -1,12 +1,23 @@
 package com.exchange.core.account.api;
 
 import com.exchange.core.account.AccountInfoService;
+import com.exchange.core.account.ApiRestrictionsService;
+import com.exchange.core.account.ApiTradingStatusService;
 import com.exchange.core.common.api.ApiResponse;
+import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
 import com.exchange.core.identity.security.UserPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,9 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountController {
 
     private final AccountInfoService accountInfoService;
+    private final ApiTradingStatusService apiTradingStatusService;
+    private final ApiRestrictionsService apiRestrictionsService;
+    private final JdbcTemplate jdbc;
 
-    public AccountController(AccountInfoService accountInfoService) {
+    public AccountController(
+            AccountInfoService accountInfoService,
+            ApiTradingStatusService apiTradingStatusService,
+            ApiRestrictionsService apiRestrictionsService,
+            JdbcTemplate jdbc) {
         this.accountInfoService = accountInfoService;
+        this.apiTradingStatusService = apiTradingStatusService;
+        this.apiRestrictionsService = apiRestrictionsService;
+        this.jdbc = jdbc;
     }
 
     @GetMapping("/account")
@@ -38,5 +59,51 @@ public class AccountController {
         return ApiResponse.ok(
                 accountInfoService.commission(principal.userId(), symbol),
                 UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/account/apiTradingStatus}: API trading lock + risk indicators.
+     */
+    @GetMapping({"/account/apiTradingStatus", "/sapi/account/apiTradingStatus"})
+    public ApiResponse<Map<String, Object>> apiTradingStatus(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(apiTradingStatusService.status(accountId), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/account/apiRestrictions}: API key / session trading permissions.
+     */
+    @GetMapping({"/account/apiRestrictions", "/sapi/account/apiRestrictions"})
+    public ApiResponse<Map<String, Object>> apiRestrictions(
+            @AuthenticationPrincipal UserPrincipal principal, HttpServletRequest request) {
+        String apiKey = request.getHeader(ApiKeyAuthenticationFilter.HDR_API_KEY);
+        return ApiResponse.ok(
+                apiRestrictionsService.restrictions(principal.userId(), apiKey),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: lock/unlock API trading for smoke / risk experiments. */
+    @PostMapping("/account/apiTradingStatus")
+    public ApiResponse<Map<String, Object>> setApiTradingStatus(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody TradingLockRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                apiTradingStatusService.setLocked(accountId, request.isLocked(), request.plannedRecoverTime()),
+                UUID.randomUUID().toString());
+    }
+
+    public record TradingLockRequest(
+            @NotNull Boolean isLocked, Long plannedRecoverTime) {}
+
+    private UUID requireSpotAccount(UUID userId) {
+        UUID accountId = jdbc.query(
+                "SELECT id FROM accounts WHERE user_id=? AND account_type='SPOT' AND mode='LOCAL' AND status='ACTIVE'",
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                userId);
+        if (accountId == null) {
+            throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
+        }
+        return accountId;
     }
 }

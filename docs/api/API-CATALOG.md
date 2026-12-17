@@ -52,6 +52,9 @@
 |--------|------|------|------|
 | GET | `/api/v1/account` | 账户快照（余额/佣金/权限；可选 omitZeroBalances） | M41 |
 | GET | `/api/v1/account/commission` | 按 symbol 佣金费率（standard/special/tax/discount） | M44 |
+| GET | `/api/v1/account/apiTradingStatus` | API 交易锁与指标（类 sapi apiTradingStatus） | M72 |
+| POST | `/api/v1/account/apiTradingStatus` | LOCAL 设置交易锁（冒烟/风控） | M72 |
+| GET | `/api/v1/account/apiRestrictions` | API Key/会话交易权限投影 | M72 |
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
