@@ -7,12 +7,14 @@ import com.exchange.core.wallet.AccountSnapshotService;
 import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.CapitalHistoryService;
 import com.exchange.core.wallet.SystemStatusService;
+import com.exchange.core.wallet.WithdrawAddressService;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +33,7 @@ public class CapitalController {
     private final SystemStatusService systemStatusService;
     private final CapitalConfigService capitalConfigService;
     private final AccountSnapshotService accountSnapshotService;
+    private final WithdrawAddressService withdrawAddressService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
@@ -38,11 +41,13 @@ public class CapitalController {
             SystemStatusService systemStatusService,
             CapitalConfigService capitalConfigService,
             AccountSnapshotService accountSnapshotService,
+            WithdrawAddressService withdrawAddressService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
         this.capitalConfigService = capitalConfigService;
         this.accountSnapshotService = accountSnapshotService;
+        this.withdrawAddressService = withdrawAddressService;
         this.jdbc = jdbc;
     }
 
@@ -143,6 +148,58 @@ public class CapitalController {
                 accountSnapshotService.snapshot(accountId, type, startTime, endTime, limit),
                 UUID.randomUUID().toString());
     }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/withdraw/address/list}. */
+    @GetMapping({"/capital/withdraw/address/list", "/sapi/capital/withdraw/address/list"})
+    public ApiResponse<List<Map<String, Object>>> withdrawAddressList(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(withdrawAddressService.list(accountId), UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: add withdraw address to whitelist (LOCAL network only). */
+    @PostMapping({"/ops/capital/withdraw/address", "/capital/withdraw/address"})
+    public ApiResponse<Map<String, Object>> addWithdrawAddress(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody WithdrawAddressRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                withdrawAddressService.add(
+                        accountId,
+                        body.coin(),
+                        body.address(),
+                        body.network(),
+                        body.addressTag(),
+                        body.name(),
+                        body.origin(),
+                        body.originType()),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: remove withdraw address from whitelist. */
+    @DeleteMapping({"/ops/capital/withdraw/address", "/capital/withdraw/address"})
+    public ApiResponse<Map<String, Object>> removeWithdrawAddress(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String coin,
+            @RequestParam String address,
+            @RequestParam(required = false) String network,
+            @RequestParam(required = false) String addressTag) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                withdrawAddressService.remove(accountId, coin, address, network, addressTag),
+                UUID.randomUUID().toString());
+    }
+
+    public record WithdrawAddressRequest(
+            String coin,
+            String address,
+            String network,
+            String addressTag,
+            String name,
+            String origin,
+            String originType) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

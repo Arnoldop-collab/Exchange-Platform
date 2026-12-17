@@ -5,11 +5,13 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.wallet.WithdrawAddressService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -25,10 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class WalletController {
 
     private final LedgerService ledgerService;
+    private final WithdrawAddressService withdrawAddressService;
     private final JdbcTemplate jdbc;
 
-    public WalletController(LedgerService ledgerService, JdbcTemplate jdbc) {
+    public WalletController(
+            LedgerService ledgerService, WithdrawAddressService withdrawAddressService, JdbcTemplate jdbc) {
         this.ledgerService = ledgerService;
+        this.withdrawAddressService = withdrawAddressService;
         this.jdbc = jdbc;
     }
 
@@ -57,25 +62,34 @@ public class WalletController {
     public record SimulateWithdrawRequest(
             @NotBlank String assetCode,
             @NotNull @DecimalMin(value = "0.00000001") BigDecimal amount,
-            @NotBlank String idempotencyKey) {}
+            @NotBlank String idempotencyKey,
+            String address,
+            String network,
+            String addressTag) {}
 
     /** LOCAL simulate withdraw only (no mainnet signing / custody transfer). */
     @PostMapping("/withdrawals/simulate")
     public ApiResponse<Map<String, Object>> simulateWithdraw(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateWithdrawRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
-        LedgerTxResult tx = ledgerService.simulateWithdraw(
-                accountId, request.assetCode().toUpperCase(), request.amount(), request.idempotencyKey());
-        return ApiResponse.ok(
-                Map.of(
-                        "txId", tx.txId(),
-                        "reused", tx.reused(),
-                        "idempotencyKey", tx.idempotencyKey(),
-                        "accountId", accountId,
-                        "assetCode", request.assetCode().toUpperCase(),
-                        "amount", request.amount(),
-                        "mode", "LOCAL_SIM"),
-                UUID.randomUUID().toString());
+        String asset = request.assetCode().toUpperCase();
+        // When whitelist exists for the asset, address must match a whiteStatus entry.
+        withdrawAddressService.assertWithdrawAllowed(
+                accountId, asset, request.address(), request.network(), request.addressTag());
+        LedgerTxResult tx =
+                ledgerService.simulateWithdraw(accountId, asset, request.amount(), request.idempotencyKey());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("txId", tx.txId());
+        body.put("reused", tx.reused());
+        body.put("idempotencyKey", tx.idempotencyKey());
+        body.put("accountId", accountId);
+        body.put("assetCode", asset);
+        body.put("amount", request.amount());
+        body.put("mode", "LOCAL_SIM");
+        if (request.address() != null && !request.address().isBlank()) {
+            body.put("address", request.address().trim());
+        }
+        return ApiResponse.ok(body, UUID.randomUUID().toString());
     }
 
     private UUID requireSpotAccount(UUID userId) {

@@ -162,7 +162,10 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.contains("/capital/deposit/"))) {
             return p.contains("/address") ? Math.max(props.getDefaultWeight(), 10) : 1;
         }
-        // Binance Spot GET /sapi/v1/capital/withdraw/history weight (LOCAL: 1; prod UID weight differs)
+        // Binance Spot GET /sapi/v1/capital/withdraw/history|address/list weight (LOCAL)
+        if ("GET".equals(m) && p.contains("/capital/withdraw/address/list")) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
         if ("GET".equals(m) && (p.contains("/capital/withdraw/"))) {
             return 1;
         }

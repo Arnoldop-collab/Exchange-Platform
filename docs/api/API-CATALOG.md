@@ -132,4 +132,7 @@
 | GET | `/api/v1/convert/exchangeInfo` | Convert 可兑换币对与限额 | M81 |
 | GET | `/api/v1/convert/assetInfo` | Convert 资产精度 | M81 |
 | GET | `/api/v1/convert/tradeFlow` | Convert 成交历史 | M81 |
+| GET | `/api/v1/capital/withdraw/address/list` | 提现地址白名单 | M82 |
+| POST | `/api/v1/ops/capital/withdraw/address` | LOCAL 添加提现白名单地址 | M82 |
+| DELETE | `/api/v1/ops/capital/withdraw/address` | LOCAL 删除提现白名单地址 | M82 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
