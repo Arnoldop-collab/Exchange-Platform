@@ -86,6 +86,18 @@ public class RateLimitService {
                         || p.contains("/sapi/account/apiRestrictions"))) {
             return 1;
         }
+        // Binance Spot GET /sapi/v1/system/status weight = 1
+        if ("GET".equals(m) && (p.contains("/system/status"))) {
+            return 1;
+        }
+        // Binance Spot GET /sapi/v1/capital/deposit/hisrec weight = 1
+        if ("GET".equals(m) && (p.contains("/capital/deposit/"))) {
+            return 1;
+        }
+        // Binance Spot GET /sapi/v1/capital/withdraw/history weight (LOCAL: 1; prod UID weight differs)
+        if ("GET".equals(m) && (p.contains("/capital/withdraw/"))) {
+            return 1;
+        }
         // Binance Spot POST /api/v3/sor/order weight = 1
         if ("POST".equals(m) && (p.equals("/api/v1/sor/order") || p.equals("/api/v1/sor/orders")
                 || p.startsWith("/api/v1/sor/order?") || p.startsWith("/api/v1/sor/orders?"))) {

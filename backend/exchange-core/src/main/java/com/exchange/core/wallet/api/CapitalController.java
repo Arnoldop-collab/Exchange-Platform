@@ -1,0 +1,99 @@
+package com.exchange.core.wallet.api;
+
+import com.exchange.core.common.api.ApiResponse;
+import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.wallet.CapitalHistoryService;
+import com.exchange.core.wallet.SystemStatusService;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Binance Spot wallet capital + system status projections (LOCAL).
+ */
+@RestController
+@RequestMapping("/api/v1")
+public class CapitalController {
+
+    private final CapitalHistoryService capitalHistoryService;
+    private final SystemStatusService systemStatusService;
+    private final JdbcTemplate jdbc;
+
+    public CapitalController(
+            CapitalHistoryService capitalHistoryService,
+            SystemStatusService systemStatusService,
+            JdbcTemplate jdbc) {
+        this.capitalHistoryService = capitalHistoryService;
+        this.systemStatusService = systemStatusService;
+        this.jdbc = jdbc;
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/system/status}. */
+    @GetMapping({"/system/status", "/sapi/system/status"})
+    public ApiResponse<Map<String, Object>> systemStatus() {
+        return ApiResponse.ok(systemStatusService.current(), UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: toggle maintenance for drills. */
+    @PostMapping("/system/status")
+    public ApiResponse<Map<String, Object>> setSystemStatus(@RequestBody Map<String, Object> body) {
+        int status = body.get("status") instanceof Number n ? n.intValue() : 0;
+        String msg = body.get("msg") == null ? null : String.valueOf(body.get("msg"));
+        return ApiResponse.ok(systemStatusService.set(status, msg), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/deposit/hisrec}. */
+    @GetMapping({"/capital/deposit/hisrec", "/capital/deposit/history", "/sapi/capital/deposit/hisrec"})
+    public ApiResponse<List<Map<String, Object>>> depositHistory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String coin,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "500") int limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                capitalHistoryService.depositHistory(accountId, coin, status, startTime, endTime, offset, limit),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/withdraw/history}. */
+    @GetMapping({"/capital/withdraw/history", "/sapi/capital/withdraw/history"})
+    public ApiResponse<List<Map<String, Object>>> withdrawHistory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String coin,
+            @RequestParam(required = false) String withdrawOrderId,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "500") int limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                capitalHistoryService.withdrawHistory(
+                        accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit),
+                UUID.randomUUID().toString());
+    }
+
+    private UUID requireSpotAccount(UUID userId) {
+        UUID accountId = jdbc.query(
+                "SELECT id FROM accounts WHERE user_id=? AND account_type='SPOT' AND mode='LOCAL' AND status='ACTIVE'",
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                userId);
+        if (accountId == null) {
+            throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
+        }
+        return accountId;
+    }
+}

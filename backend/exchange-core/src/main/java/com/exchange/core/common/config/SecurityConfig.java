@@ -59,6 +59,8 @@ public class SecurityConfig {
                                 "/api/v1/time",
                                 "/api/v1/markets",
                                 "/api/v1/exchangeInfo",
+                                "/api/v1/system/status",
+                                "/api/v1/sapi/system/status",
                                 "/api/v1/meta/**")
                         .permitAll()
                         .requestMatchers(

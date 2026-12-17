@@ -85,9 +85,10 @@
 | M70 | Spot myFilters / MAX_ASSET | 账户过滤器查询与下单校验 | 见 M70-ACCEPTANCE |
 | M71 | Spot SOR / usedSor | exchangeInfo sors + POST /sor/order | 见 M71-ACCEPTANCE |
 | M72 | Spot apiTradingStatus / apiRestrictions | 账户交易锁与 API 权限投影 | 见 M72-ACCEPTANCE |
-| M73 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M74 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M75 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M73 | Spot system/status + capital 充提历史 | 钱包历史与系统状态 | 见 M73-ACCEPTANCE |
+| M74 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M75 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M76 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

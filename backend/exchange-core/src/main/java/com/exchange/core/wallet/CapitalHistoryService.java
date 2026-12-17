@@ -1,0 +1,193 @@
+package com.exchange.core.wallet;
+
+import com.exchange.core.common.api.BusinessException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+/**
+ * Binance Spot capital deposit/withdraw history projected from LOCAL ledger sims.
+ */
+@Service
+public class CapitalHistoryService {
+
+    private static final long MAX_RANGE_MS = 90L * 24 * 60 * 60 * 1000;
+    private static final DateTimeFormatter APPLY_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
+
+    private final JdbcTemplate jdbc;
+
+    public CapitalHistoryService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Map<String, Object>> depositHistory(
+            UUID accountId, String coin, Integer status, Long startTime, Long endTime, int offset, int limit) {
+        TimeWindow w = window(startTime, endTime);
+        int lim = clampLimit(limit);
+        int off = Math.max(0, offset);
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.credit AS amount
+                FROM ledger_transactions lt
+                JOIN ledger_entries le ON le.tx_id = lt.id AND le.credit > 0
+                JOIN ledger_accounts la ON la.id = le.ledger_account_id
+                WHERE lt.biz_type = 'DEPOSIT_SIM'
+                  AND la.owner_account_id = ?
+                  AND la.account_class = 'USER_AVAILABLE'
+                  AND lt.created_at >= ? AND lt.created_at <= ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(accountId);
+        args.add(w.start());
+        args.add(w.end());
+        if (coin != null && !coin.isBlank()) {
+            sql.append(" AND le.asset_code = ?");
+            args.add(coin.trim().toUpperCase());
+        }
+        // LOCAL sims are always success (Binance status 1)
+        if (status != null && status != 1) {
+            return List.of();
+        }
+        sql.append(" ORDER BY lt.created_at DESC, lt.id DESC LIMIT ? OFFSET ?");
+        args.add(lim);
+        args.add(off);
+        return jdbc.query(
+                sql.toString(),
+                (rs, i) -> {
+                    UUID txId = (UUID) rs.getObject("id");
+                    OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    BigDecimal amount = rs.getBigDecimal("amount");
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", stableId(txId));
+                    m.put("amount", plain(amount));
+                    m.put("coin", rs.getString("asset_code"));
+                    m.put("network", "LOCAL");
+                    m.put("status", 1);
+                    m.put("address", "");
+                    m.put("addressTag", "");
+                    m.put("txId", rs.getString("idempotency_key"));
+                    m.put("insertTime", created.toInstant().toEpochMilli());
+                    m.put("transferType", 0);
+                    m.put("confirmTimes", "1/1");
+                    m.put("unlockConfirm", 0);
+                    m.put("walletType", 0);
+                    return m;
+                },
+                args.toArray());
+    }
+
+    public List<Map<String, Object>> withdrawHistory(
+            UUID accountId,
+            String coin,
+            String withdrawOrderId,
+            Integer status,
+            Long startTime,
+            Long endTime,
+            int offset,
+            int limit) {
+        TimeWindow w = window(startTime, endTime);
+        int lim = clampLimit(limit);
+        int off = Math.max(0, offset);
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.debit AS amount
+                FROM ledger_transactions lt
+                JOIN ledger_entries le ON le.tx_id = lt.id AND le.debit > 0
+                JOIN ledger_accounts la ON la.id = le.ledger_account_id
+                WHERE lt.biz_type = 'WITHDRAW_SIM'
+                  AND la.owner_account_id = ?
+                  AND la.account_class = 'USER_AVAILABLE'
+                  AND lt.created_at >= ? AND lt.created_at <= ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(accountId);
+        args.add(w.start());
+        args.add(w.end());
+        if (coin != null && !coin.isBlank()) {
+            sql.append(" AND le.asset_code = ?");
+            args.add(coin.trim().toUpperCase());
+        }
+        if (withdrawOrderId != null && !withdrawOrderId.isBlank()) {
+            sql.append(" AND lt.idempotency_key = ?");
+            args.add(withdrawOrderId.trim());
+        }
+        // LOCAL sims map to Completed (6)
+        if (status != null && status != 6) {
+            return List.of();
+        }
+        sql.append(" ORDER BY lt.created_at DESC, lt.id DESC LIMIT ? OFFSET ?");
+        args.add(lim);
+        args.add(off);
+        return jdbc.query(
+                sql.toString(),
+                (rs, i) -> {
+                    UUID txId = (UUID) rs.getObject("id");
+                    OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    Instant inst = created.toInstant();
+                    BigDecimal amount = rs.getBigDecimal("amount");
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", String.valueOf(stableId(txId)));
+                    m.put("amount", plain(amount));
+                    m.put("transactionFee", "0");
+                    m.put("coin", rs.getString("asset_code"));
+                    m.put("status", 6);
+                    m.put("address", "LOCAL");
+                    m.put("txId", rs.getString("idempotency_key"));
+                    m.put("applyTime", APPLY_FMT.format(inst));
+                    m.put("network", "LOCAL");
+                    m.put("transferType", 0);
+                    m.put("withdrawOrderId", rs.getString("idempotency_key"));
+                    m.put("info", "LOCAL_SIM");
+                    m.put("confirmNo", 1);
+                    m.put("walletType", 0);
+                    m.put("txKey", "");
+                    m.put("completeTime", APPLY_FMT.format(inst));
+                    return m;
+                },
+                args.toArray());
+    }
+
+    private static TimeWindow window(Long startTime, Long endTime) {
+        long end = endTime == null ? System.currentTimeMillis() : endTime;
+        long start = startTime == null ? end - MAX_RANGE_MS : startTime;
+        if (start > end) {
+            throw new BusinessException("INVALID_TIME", "startTime must be <= endTime", HttpStatus.BAD_REQUEST);
+        }
+        if (end - start > MAX_RANGE_MS) {
+            throw new BusinessException(
+                    "INVALID_TIME_RANGE", "time range must be <= 90 days", HttpStatus.BAD_REQUEST);
+        }
+        return new TimeWindow(
+                OffsetDateTime.ofInstant(Instant.ofEpochMilli(start), ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(Instant.ofEpochMilli(end), ZoneOffset.UTC));
+    }
+
+    private static int clampLimit(int limit) {
+        if (limit <= 0) {
+            return 500;
+        }
+        return Math.min(limit, 1000);
+    }
+
+    private static long stableId(UUID id) {
+        long v = id.getMostSignificantBits() ^ id.getLeastSignificantBits();
+        return v == Long.MIN_VALUE ? 0L : Math.abs(v);
+    }
+
+    private static String plain(BigDecimal v) {
+        return v == null ? "0" : v.stripTrailingZeros().toPlainString();
+    }
+
+    private record TimeWindow(OffsetDateTime start, OffsetDateTime end) {}
+}

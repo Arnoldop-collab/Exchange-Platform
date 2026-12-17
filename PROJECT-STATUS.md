@@ -96,7 +96,8 @@
 | M70 | Spot myFilters / MAX_ASSET | 完成验收 | 见 `docs/development/M70-ACCEPTANCE.md` |
 | M71 | Spot SOR / usedSor | 完成验收 | 见 `docs/development/M71-ACCEPTANCE.md` |
 | M72 | Spot apiTradingStatus / apiRestrictions | 完成验收 | 见 `docs/development/M72-ACCEPTANCE.md` |
-| M73+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M73 | Spot system/status + capital 充提历史 | 完成验收 | 见 `docs/development/M73-ACCEPTANCE.md` |
+| M74+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

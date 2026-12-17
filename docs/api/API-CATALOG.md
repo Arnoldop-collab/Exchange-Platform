@@ -58,6 +58,10 @@
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
+| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（LOCAL 投影 DEPOSIT_SIM） | M73 |
+| GET | `/api/v1/capital/withdraw/history` | 提现历史（LOCAL 投影 WITHDRAW_SIM） | M73 |
+| GET | `/api/v1/system/status` | 系统状态（0 normal / 1 maintenance） | M73 |
+| POST | `/api/v1/system/status` | LOCAL 切换维护模式 | M73 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |
 | POST | `/api/v1/ledger/reservations/{id}/release` | 解冻 | M2 |
 | POST | `/api/v1/ledger/settle/buy` | 买单结算（验证借贷平衡） | M2 |
