@@ -133,6 +133,14 @@ public class SymbolMatcher {
                 expiredMakers.add(cancelMakerForStp(maker));
                 continue;
             }
+            if (stp == StpHit.DECREMENT) {
+                if (applyDecrement(taker, maker, side, effective, prevented, expiredMakers)) {
+                    return MatchResult.of(orderId, BigDecimal.ZERO, false, false, true, List.copyOf(trades))
+                            .withExpiredMakers(expiredMakers)
+                            .withPreventedMatches(prevented);
+                }
+                continue;
+            }
             if (!book.canMatch(side, price, maker)) {
                 break;
             }
@@ -195,6 +203,14 @@ public class SymbolMatcher {
             if (stp == StpHit.CANCEL_MAKER) {
                 prevented.add(buildPrevented(taker, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
+                continue;
+            }
+            if (stp == StpHit.DECREMENT) {
+                if (applyDecrement(taker, maker, side, effective, prevented, expiredMakers)) {
+                    return MatchResult.of(orderId, BigDecimal.ZERO, false, false, true, List.copyOf(trades))
+                            .withExpiredMakers(expiredMakers)
+                            .withPreventedMatches(prevented);
+                }
                 continue;
             }
             fillAgainstMaker(taker, maker, side, trades);
@@ -274,6 +290,15 @@ public class SymbolMatcher {
             if (stp == StpHit.CANCEL_MAKER) {
                 prevented.add(buildPrevented(takerProbe, maker, effective));
                 expiredMakers.add(cancelMakerForStp(maker));
+                continue;
+            }
+            if (stp == StpHit.DECREMENT) {
+                // Quote-market: treat prevented base as done for STP; expire taker when probe leaves hit 0.
+                if (applyDecrement(takerProbe, maker, side, effective, prevented, expiredMakers)) {
+                    return MatchResult.of(orderId, quoteLeft, false, false, true, List.copyOf(trades))
+                            .withExpiredMakers(expiredMakers)
+                            .withPreventedMatches(prevented);
+                }
                 continue;
             }
             BigDecimal tradePrice = maker.price();
@@ -461,6 +486,42 @@ public class SymbolMatcher {
         return id;
     }
 
+    /**
+     * Apply STP DECREMENT against the current best maker.
+     *
+     * @return true when the taker has no remaining quantity (caller should expire the taker)
+     */
+    private boolean applyDecrement(
+            BookOrder taker,
+            BookOrder maker,
+            Side takerSide,
+            StpMode mode,
+            List<PreventedMatch> prevented,
+            List<Long> expiredMakers) {
+        BigDecimal pq = maker.availableToMatch().min(taker.availableToMatch());
+        if (pq.signum() <= 0) {
+            return false;
+        }
+        prevented.add(new PreventedMatch(
+                taker.orderId(),
+                maker.orderId(),
+                taker.accountId(),
+                maker.accountId(),
+                maker.price(),
+                pq,
+                pq,
+                mode.name()));
+        taker.applyStpDecrement(pq);
+        maker.applyStpDecrement(pq);
+        book.consumeBestIfEmpty(takerSide);
+        if (maker.isFullyFilled()) {
+            expiredMakers.add(cancelMakerForStp(maker));
+        } else if (maker.refreshVisibleSlice()) {
+            book.requeueToBack(maker, sequence.incrementAndGet());
+        }
+        return taker.isFullyFilled();
+    }
+
     private PreventedMatch buildPrevented(BookOrder taker, BookOrder maker, StpMode mode) {
         BigDecimal price = maker.price();
         BigDecimal makerAvail = maker.availableToMatch();
@@ -502,6 +563,7 @@ public class SymbolMatcher {
             case EXPIRE_TAKER -> StpHit.EXPIRE_TAKER;
             case EXPIRE_MAKER -> StpHit.CANCEL_MAKER;
             case EXPIRE_BOTH -> StpHit.EXPIRE_BOTH;
+            case DECREMENT -> StpHit.DECREMENT;
             case NONE -> StpHit.NONE;
         };
     }
@@ -510,6 +572,7 @@ public class SymbolMatcher {
         NONE,
         EXPIRE_TAKER,
         CANCEL_MAKER,
-        EXPIRE_BOTH
+        EXPIRE_BOTH,
+        DECREMENT
     }
 }

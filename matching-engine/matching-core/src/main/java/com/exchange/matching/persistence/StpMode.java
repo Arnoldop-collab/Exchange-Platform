@@ -9,7 +9,12 @@ public enum StpMode {
     /** Cancel the resting maker(s) that would self-trade; taker continues. */
     EXPIRE_MAKER,
     /** Cancel the resting maker and expire the taker. */
-    EXPIRE_BOTH;
+    EXPIRE_BOTH,
+    /**
+     * Reduce available qty on both sides by the prevented match amount; the smaller order expires
+     * (or both if equal). Binance Spot {@code DECREMENT}.
+     */
+    DECREMENT;
 
     /** @return null when blank (caller should fall back to engine default). */
     public static StpMode parseOptional(String raw) {

@@ -59,6 +59,50 @@ class SelfTradePreventionTest {
     }
 
     @Test
+    void decrementReducesBothAndExpiresSmallerTaker() {
+        MatchingEngine engine = new MatchingEngine(null, StpMode.NONE, 10);
+        UUID account = UUID.randomUUID();
+        engine.placeLimit("BTCUSDT", 1L, account, Side.BUY, new BigDecimal("100"), new BigDecimal("6"));
+        MatchResult sell = engine.placeLimit(
+                "BTCUSDT",
+                2L,
+                account,
+                Side.SELL,
+                new BigDecimal("100"),
+                new BigDecimal("2"),
+                TimeInForce.GTC,
+                StpMode.DECREMENT);
+        assertTrue(sell.expired());
+        assertEquals(0, sell.trades().size());
+        assertEquals(1, sell.preventedMatches().size());
+        assertEquals("DECREMENT", sell.preventedMatches().getFirst().selfTradePreventionMode());
+        assertEquals(0, sell.preventedMatches().getFirst().takerPreventedQuantity().compareTo(new BigDecimal("2")));
+        BookOrder maker = engine.matcher("BTCUSDT").snapshotBook().get(1L);
+        assertEquals(0, maker.leavesQty().compareTo(new BigDecimal("4")));
+        assertTrue(sell.expiredMakerOrderIds().isEmpty());
+    }
+
+    @Test
+    void decrementExpiresBothWhenEqualQty() {
+        MatchingEngine engine = new MatchingEngine(null, StpMode.NONE, 10);
+        UUID account = UUID.randomUUID();
+        engine.placeLimit("ETHUSDT", 10L, account, Side.SELL, new BigDecimal("10"), new BigDecimal("1"));
+        MatchResult buy = engine.placeLimit(
+                "ETHUSDT",
+                11L,
+                account,
+                Side.BUY,
+                new BigDecimal("10"),
+                new BigDecimal("1"),
+                TimeInForce.GTC,
+                StpMode.DECREMENT);
+        assertTrue(buy.expired());
+        assertEquals(1, buy.expiredMakerOrderIds().size());
+        assertEquals(10L, buy.expiredMakerOrderIds().getFirst());
+        assertEquals(0, engine.matcher("ETHUSDT").snapshotBook().askLevels());
+    }
+
+    @Test
     void perOrderModeOverridesEngineDefault() {
         // Engine default EXPIRE_TAKER would expire the buy; order-level EXPIRE_MAKER cancels sell instead.
         MatchingEngine engine = new MatchingEngine(null, StpMode.EXPIRE_TAKER, 10);

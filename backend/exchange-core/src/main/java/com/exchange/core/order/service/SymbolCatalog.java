@@ -183,7 +183,7 @@ public class SymbolCatalog {
         s.put("defaultSelfTradePreventionMode", "EXPIRE_TAKER");
         s.put(
                 "allowedSelfTradePreventionModes",
-                List.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH"));
+                List.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH", "DECREMENT"));
         s.put("filters", List.of(
                 priceFilter(r),
                 percentPriceFilter(r),

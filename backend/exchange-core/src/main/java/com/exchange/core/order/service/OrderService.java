@@ -799,6 +799,7 @@ public class OrderService {
             MatchResultDto match) {
         persistPreventedMatches(symbol, match);
         applyExpiredMakersFromStp(match);
+        applyStpDecrementsToOpenMakers(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -1334,6 +1335,7 @@ public class OrderService {
                 icebergQty));
         persistPreventedMatches(cmd.symbol().toUpperCase(), match);
         applyExpiredMakersFromStp(match);
+        applyStpDecrementsToOpenMakers(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -1487,6 +1489,7 @@ public class OrderService {
                 asMarket ? null : (BigDecimal) row.get("iceberg_qty")));
         persistPreventedMatches((String) row.get("symbol"), match);
         applyExpiredMakersFromStp(match);
+        applyStpDecrementsToOpenMakers(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -1756,6 +1759,118 @@ public class OrderService {
         return quote.setScale(priceScale, RoundingMode.HALF_UP);
     }
 
+
+    /**
+     * STP DECREMENT may leave the maker resting with reduced available qty. Sync OMS
+     * {@code prevented_qty} + reservation without canceling the order.
+     */
+    private void applyStpDecrementsToOpenMakers(MatchResultDto match) {
+        if (match == null || match.preventedMatches() == null || match.preventedMatches().isEmpty()) {
+            return;
+        }
+        java.util.HashSet<Long> fullyExpired = new java.util.HashSet<>();
+        if (match.expiredMakerOrderIds() != null) {
+            fullyExpired.addAll(match.expiredMakerOrderIds());
+        }
+        for (MatchingClient.PreventedMatchDto p : match.preventedMatches()) {
+            if (p == null || p.selfTradePreventionMode() == null) {
+                continue;
+            }
+            if (!"DECREMENT".equalsIgnoreCase(p.selfTradePreventionMode())) {
+                continue;
+            }
+            long makerId = p.makerOrderId();
+            if (fullyExpired.contains(makerId)) {
+                continue;
+            }
+            BigDecimal delta = p.makerPreventedQuantity();
+            if (delta == null || delta.signum() <= 0) {
+                continue;
+            }
+            reduceOpenMakerForStpDecrement(makerId, delta);
+        }
+    }
+
+    private void reduceOpenMakerForStpDecrement(long orderId, BigDecimal preventedDelta) {
+        Map<String, Object> row = loadOrderForUpdate(orderId);
+        if (row == null) {
+            return;
+        }
+        OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+        if (!current.isOpen()) {
+            return;
+        }
+        BigDecimal orig = (BigDecimal) row.get("orig_qty");
+        BigDecimal executed = (BigDecimal) row.get("executed_qty");
+        BigDecimal prevPrevented = row.get("prevented_qty") instanceof BigDecimal pq ? pq : BigDecimal.ZERO;
+        BigDecimal newPrevented = prevPrevented.add(preventedDelta);
+        BigDecimal remaining = orig.subtract(executed == null ? BigDecimal.ZERO : executed).subtract(newPrevented);
+        if (remaining.signum() < 0) {
+            throw new BusinessException(
+                    "STP_DECREMENT_OVERFLOW",
+                    "prevented qty exceeds remaining for order " + orderId,
+                    HttpStatus.CONFLICT);
+        }
+        UUID oldReservation = (UUID) row.get("reservation_id");
+        if (oldReservation != null) {
+            ledgerService.release(oldReservation, "order-stp-decrement-release:" + orderId + ":" + oldReservation);
+        }
+        if (remaining.signum() == 0) {
+            jdbc.update(
+                    """
+                    UPDATE orders
+                    SET prevented_qty = ?, reservation_id = NULL, updated_at = NOW()
+                    WHERE id = ?
+                    """,
+                    newPrevented,
+                    orderId);
+            expireRemaining(orderId, null, "STP");
+            return;
+        }
+
+        String symbol = ((String) row.get("symbol")).toUpperCase();
+        String side = (String) row.get("side");
+        BigDecimal price = (BigDecimal) row.get("price");
+        SymbolRules rules = symbolCatalog.requireTrading(symbol);
+        int priceScale = rules.priceScale();
+        BigDecimal reserveAmount;
+        String reserveAsset = "BUY".equals(side) ? rules.quoteAsset() : rules.baseAsset();
+        if ("BUY".equals(side)) {
+            BigDecimal notional = price.multiply(remaining).setScale(priceScale, RoundingMode.HALF_UP);
+            BigDecimal feeBuffer = notional
+                    .multiply(BigDecimal.valueOf(rules.takerFeeBps()))
+                    .divide(BigDecimal.valueOf(10000), priceScale, RoundingMode.HALF_UP);
+            reserveAmount = notional.add(feeBuffer);
+        } else {
+            reserveAmount = remaining;
+        }
+        ReservationResult reservation = ledgerService.reserve(
+                (UUID) row.get("account_id"),
+                reserveAsset,
+                reserveAmount,
+                "ORDER",
+                String.valueOf(orderId),
+                "order-stp-decrement-reserve:" + orderId + ":" + UUID.randomUUID());
+        jdbc.update(
+                """
+                UPDATE orders
+                SET prevented_qty = ?, reservation_id = ?, updated_at = NOW()
+                WHERE id = ?
+                """,
+                newPrevented,
+                reservation.reservationId(),
+                orderId);
+        appendEvent(
+                orderId,
+                "STP_DECREMENT",
+                current,
+                current,
+                "preventedDelta=" + preventedDelta.toPlainString() + ",preventedQty=" + newPrevented.toPlainString());
+        userDataPublisher.publishExecutionReport(requireOrder(orderId), "TRADE_PREVENTION", null, null);
+        userDataPublisher.publishAccountPosition((UUID) row.get("account_id"));
+    }
+
+
     /** Cancel resting makers removed by STP EXPIRE_MAKER / EXPIRE_BOTH. */
     private void applyExpiredMakersFromStp(MatchResultDto match) {
         if (match == null || match.expiredMakerOrderIds() == null || match.expiredMakerOrderIds().isEmpty()) {
@@ -1830,6 +1945,7 @@ public class OrderService {
             case "GTX" -> "GTX post-only would take liquidity";
             case "GTD" -> "GTD goodTillDate reached";
             case "MARKET" -> "MARKET unfilled remainder expired";
+            case "STP" -> "STP DECREMENT exhausted remaining qty";
             default -> "STP EXPIRE_TAKER";
         };
         transition(orderId, current, OrderStatus.EXPIRED, reason);
@@ -3174,6 +3290,7 @@ public class OrderService {
                 (BigDecimal) row.get("iceberg_qty")));
         persistPreventedMatches((String) row.get("symbol"), match);
         applyExpiredMakersFromStp(match);
+        applyStpDecrementsToOpenMakers(match);
         if (match.trades() != null) {
             for (TradeDto trade : match.trades()) {
                 clearingService.applyTrade(trade);
@@ -3297,7 +3414,8 @@ public class OrderService {
     private Map<String, Object> loadOrderForUpdate(long orderId) {
         return jdbc.query(
                 """
-                SELECT id, status, reservation_id, account_id, symbol, order_list_id
+                SELECT id, status, reservation_id, account_id, symbol, side, price, orig_qty, executed_qty,
+                       prevented_qty, order_list_id
                 FROM orders WHERE id = ? FOR UPDATE
                 """,
                 rs -> {
@@ -3310,6 +3428,11 @@ public class OrderService {
                     m.put("reservation_id", rs.getObject("reservation_id"));
                     m.put("account_id", rs.getObject("account_id"));
                     m.put("symbol", rs.getString("symbol"));
+                    m.put("side", rs.getString("side"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("orig_qty", rs.getBigDecimal("orig_qty"));
+                    m.put("executed_qty", rs.getBigDecimal("executed_qty"));
+                    m.put("prevented_qty", rs.getBigDecimal("prevented_qty"));
                     m.put("order_list_id", rs.getObject("order_list_id"));
                     return m;
                 },

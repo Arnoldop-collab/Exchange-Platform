@@ -48,6 +48,7 @@ class ExchangeInfoCapabilitiesTest {
         @SuppressWarnings("unchecked")
         List<String> modes = (List<String>) s.get("allowedSelfTradePreventionModes");
         assertTrue(modes.contains("EXPIRE_BOTH"));
+        assertTrue(modes.contains("DECREMENT"));
         @SuppressWarnings("unchecked")
         List<String> types = (List<String>) s.get("orderTypes");
         assertTrue(types.contains("LIMIT_MAKER"));

@@ -18,6 +18,7 @@ class SelfTradePreventionModeTest {
     @Test
     void normalizes() {
         assertEquals("EXPIRE_MAKER", SelfTradePreventionMode.normalizeOptional("expire_maker"));
+        assertEquals("DECREMENT", SelfTradePreventionMode.normalizeOptional("decrement"));
     }
 
     @Test

@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
 public final class SelfTradePreventionMode {
 
     private static final Set<String> SUPPORTED =
-            Set.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH");
+            Set.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH", "DECREMENT");
 
     private SelfTradePreventionMode() {}
 

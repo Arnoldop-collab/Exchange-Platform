@@ -139,6 +139,28 @@ public final class BookOrder {
     }
 
     /**
+     * STP {@code DECREMENT}: shrink available leaves by the prevented match size without a trade.
+     * Does not change {@code origQty} or time priority.
+     */
+    public void applyStpDecrement(BigDecimal qty) {
+        if (qty == null || qty.signum() <= 0) {
+            throw new IllegalArgumentException("stp decrement qty must be positive");
+        }
+        if (qty.compareTo(leavesQty) > 0) {
+            throw new IllegalArgumentException("stp decrement exceeds leaves");
+        }
+        if (isIceberg() && qty.compareTo(visibleQty) > 0) {
+            throw new IllegalArgumentException("stp decrement exceeds visible iceberg qty");
+        }
+        leavesQty = leavesQty.subtract(qty);
+        if (isIceberg()) {
+            visibleQty = visibleQty.subtract(qty);
+        } else {
+            visibleQty = leavesQty;
+        }
+    }
+
+    /**
      * After the visible slice is exhausted, show the next slice (min(icebergQty, leaves)).
      *
      * @return true if a refresh happened (caller should requeue for time priority)
