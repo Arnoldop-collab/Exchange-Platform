@@ -90,6 +90,16 @@ public class AuthService {
         account.setCreatedAt(now);
         accountMapper.insert(account);
 
+        // LOCAL Funding wallet (Binance MAIN↔FUNDING); futures wallets remain deferred.
+        AccountEntity funding = new AccountEntity();
+        funding.setId(UUID.randomUUID());
+        funding.setUserId(userId);
+        funding.setAccountType("FUNDING");
+        funding.setMode("LOCAL");
+        funding.setStatus("ACTIVE");
+        funding.setCreatedAt(now);
+        accountMapper.insert(funding);
+
         jdbcTemplate.update(
                 "INSERT INTO audit_logs(actor_id, action, resource, result, detail) VALUES (?,?,?,?,?)",
                 userId,

@@ -31,6 +31,7 @@
 
 ## 范围外
 
-- 万能划转（MAIN↔UMFUTURE 等）/ Funding 钱包  
+- 万能划转（MAIN↔UMFUTURE 等）→ Funding 见 **M78**；合约仍延后  
+
 - 实时 BTC 行情估值  
 - **不**标记 production-ready  

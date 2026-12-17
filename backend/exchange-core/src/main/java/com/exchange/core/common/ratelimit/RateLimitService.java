@@ -101,6 +101,20 @@ public class RateLimitService {
         if ("POST".equals(m) && p.contains("/asset/getUserAsset")) {
             return Math.max(props.getDefaultWeight(), 5);
         }
+        // Binance Spot POST /sapi/v1/asset/transfer weight(UID)=900 (LOCAL cap 40)
+        if ("POST".equals(m) && (p.equals("/api/v1/asset/transfer") || p.equals("/api/v1/sapi/asset/transfer")
+                || p.startsWith("/api/v1/asset/transfer?") || p.contains("/sapi/asset/transfer"))) {
+            // distinguish GET vs POST by method; GET history weight = 1 handled below only for GET
+            return Math.max(props.getDefaultWeight(), 40);
+        }
+        if ("GET".equals(m) && (p.contains("/asset/transfer"))) {
+            return 1;
+        }
+        // Binance Spot POST get-funding-asset weight = 1
+        if ("POST".equals(m)
+                && (p.contains("/asset/get-funding-asset") || p.contains("/asset/getFundingAsset"))) {
+            return 1;
+        }
         // Binance Spot POST /sapi/v1/asset/dust-btc weight = 1; dust weight = 10 (UID)
         if ("POST".equals(m) && p.contains("/asset/dust-btc")) {
             return 1;

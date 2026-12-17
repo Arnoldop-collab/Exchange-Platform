@@ -121,4 +121,7 @@
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB | M76 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史 | M76 |
 | POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值） | M77 |
+| POST | `/api/v1/asset/transfer` | Spot↔Funding 划转（MAIN_FUNDING/FUNDING_MAIN） | M78 |
+| GET | `/api/v1/asset/transfer` | 划转历史 | M78 |
+| POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产 | M78 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

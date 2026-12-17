@@ -101,7 +101,8 @@
 | M75 | 定时对账 + tradeFee/assetDetail | 完成验收 | 见 `docs/development/M75-ACCEPTANCE.md` |
 | M76 | Spot dust/dribblet 小额兑换 | 完成验收 | 见 `docs/development/M76-ACCEPTANCE.md` |
 | M77 | Spot getUserAsset + address/list | 完成验收 | 见 `docs/development/M77-ACCEPTANCE.md` |
-| M78+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M78 | Spot Funding 钱包划转 | 完成验收 | 见 `docs/development/M78-ACCEPTANCE.md` |
+| M79+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

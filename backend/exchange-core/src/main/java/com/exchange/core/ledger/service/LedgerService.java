@@ -204,6 +204,57 @@ public class LedgerService {
     public record DustLeg(
             String fromAsset, BigDecimal amount, BigDecimal transferedBnb, BigDecimal serviceChargeBnb) {}
 
+    /**
+     * LOCAL internal wallet transfer between two LOCAL accounts (same asset).
+     * Double-entry: Dr from USER_AVAILABLE / Cr to USER_AVAILABLE.
+     */
+    @Transactional
+    public LedgerTxResult walletTransfer(
+            UUID fromAccountId,
+            UUID toAccountId,
+            String assetCode,
+            BigDecimal amount,
+            String bizType,
+            String bizId,
+            String idempotencyKey) {
+        if (fromAccountId.equals(toAccountId)) {
+            throw new BusinessException("INVALID_TRANSFER", "from and to accounts must differ", HttpStatus.BAD_REQUEST);
+        }
+        assertAccountLocalActive(fromAccountId);
+        assertAccountLocalActive(toAccountId);
+        int scale = assetScale(assetCode);
+        BigDecimal qty = positive(amount, scale);
+
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        BigDecimal available = currentAvailable(fromAccountId, assetCode);
+        if (available.compareTo(qty) < 0) {
+            throw new BusinessException(
+                    "INSUFFICIENT_BALANCE", "Insufficient available balance", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID fromAvailable = ensureUserLedgerAccount(fromAccountId, "USER_AVAILABLE", assetCode);
+        UUID toAvailable = ensureUserLedgerAccount(toAccountId, "USER_AVAILABLE", assetCode);
+
+        LedgerTxResult tx = post(new PostingRequest(
+                bizType,
+                bizId,
+                idempotencyKey,
+                "wallet transfer " + assetCode,
+                List.of(
+                        new EntryLine(fromAvailable, assetCode, qty, BigDecimal.ZERO),
+                        new EntryLine(toAvailable, assetCode, BigDecimal.ZERO, qty))));
+
+        if (!tx.reused()) {
+            upsertBalanceDelta(fromAccountId, assetCode, qty.negate(), BigDecimal.ZERO);
+            upsertBalanceDelta(toAccountId, assetCode, qty, BigDecimal.ZERO);
+        }
+        return tx;
+    }
+
     @Transactional
     public ReservationResult reserve(
             UUID accountId, String assetCode, BigDecimal amount, String bizType, String bizId, String idempotencyKey) {
@@ -587,6 +638,17 @@ public class LedgerService {
                 accountId);
         if (ok == null) {
             throw new BusinessException("ACCOUNT_INVALID", "Active LOCAL SPOT account required", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private void assertAccountLocalActive(UUID accountId) {
+        Integer ok = jdbc.query(
+                "SELECT 1 FROM accounts WHERE id=? AND mode='LOCAL' AND status='ACTIVE'",
+                rs -> rs.next() ? 1 : null,
+                accountId);
+        if (ok == null) {
+            throw new BusinessException(
+                    "ACCOUNT_INVALID", "Active LOCAL account required", HttpStatus.BAD_REQUEST);
         }
     }
 

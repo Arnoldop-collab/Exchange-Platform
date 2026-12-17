@@ -3,8 +3,10 @@ package com.exchange.core.wallet.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
 import com.exchange.core.wallet.DustService;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,19 +20,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Binance Spot asset wallet endpoints (tradeFee / assetDetail / dust). */
+/** Binance Spot asset wallet endpoints (tradeFee / assetDetail / dust / transfer). */
 @RestController
 @RequestMapping("/api/v1")
 public class AssetWalletController {
 
     private final AssetWalletService assetWalletService;
     private final DustService dustService;
+    private final AssetTransferService assetTransferService;
     private final JdbcTemplate jdbc;
 
     public AssetWalletController(
-            AssetWalletService assetWalletService, DustService dustService, JdbcTemplate jdbc) {
+            AssetWalletService assetWalletService,
+            DustService dustService,
+            AssetTransferService assetTransferService,
+            JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
         this.dustService = dustService;
+        this.assetTransferService = assetTransferService;
         this.jdbc = jdbc;
     }
 
@@ -122,9 +129,83 @@ public class AssetWalletController {
                 dustService.dribblet(accountId, startTime, endTime), UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/transfer}.
+     * LOCAL supports {@code MAIN_FUNDING} / {@code FUNDING_MAIN} only.
+     */
+    @PostMapping({"/asset/transfer", "/sapi/asset/transfer"})
+    public ApiResponse<Map<String, Object>> transfer(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) BigDecimal amount,
+            @RequestParam(required = false) String idempotencyKey,
+            @RequestBody(required = false) TransferRequest body) {
+        String t = type;
+        String a = asset;
+        BigDecimal amt = amount;
+        String key = idempotencyKey;
+        if (body != null) {
+            if (t == null || t.isBlank()) {
+                t = body.type();
+            }
+            if (a == null || a.isBlank()) {
+                a = body.asset();
+            }
+            if (amt == null) {
+                amt = body.amount();
+            }
+            if (key == null || key.isBlank()) {
+                key = body.idempotencyKey();
+            }
+        }
+        return ApiResponse.ok(
+                assetTransferService.transfer(principal.userId(), t, a, amt, key),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/asset/transfer}. */
+    @GetMapping({"/asset/transfer", "/sapi/asset/transfer"})
+    public ApiResponse<Map<String, Object>> transferHistory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String type,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Integer current,
+            @RequestParam(required = false) Integer size) {
+        return ApiResponse.ok(
+                assetTransferService.transferHistory(
+                        principal.userId(), type, startTime, endTime, current, size),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code POST /sapi/v1/asset/get-funding-asset}. */
+    @PostMapping({
+        "/asset/get-funding-asset",
+        "/sapi/asset/get-funding-asset",
+        "/asset/getFundingAsset",
+        "/sapi/asset/getFundingAsset"
+    })
+    public ApiResponse<List<Map<String, Object>>> getFundingAsset(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String asset,
+            @RequestBody(required = false) GetFundingAssetRequest body) {
+        String filter = asset;
+        if ((filter == null || filter.isBlank()) && body != null && body.asset() != null) {
+            filter = body.asset();
+        }
+        return ApiResponse.ok(
+                assetTransferService.getFundingAsset(principal.userId(), filter),
+                UUID.randomUUID().toString());
+    }
+
     public record DustRequest(List<String> asset, String idempotencyKey) {}
 
     public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
+
+    public record TransferRequest(String type, String asset, BigDecimal amount, String idempotencyKey) {}
+
+    public record GetFundingAssetRequest(String asset) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(
