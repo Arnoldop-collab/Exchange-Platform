@@ -35,5 +35,6 @@
 ## 范围外
 
 - 多实例调度锁 / Prometheus 告警  
-- dust 兑换  
+- dust 兑换 → **M76**  
+
 - **不**标记 production-ready  

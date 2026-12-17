@@ -99,7 +99,8 @@
 | M73 | Spot system/status + capital 充提历史 | 完成验收 | 见 `docs/development/M73-ACCEPTANCE.md` |
 | M74 | Spot capital config/address + accountSnapshot | 完成验收 | 见 `docs/development/M74-ACCEPTANCE.md` |
 | M75 | 定时对账 + tradeFee/assetDetail | 完成验收 | 见 `docs/development/M75-ACCEPTANCE.md` |
-| M76+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M76 | Spot dust/dribblet 小额兑换 | 完成验收 | 见 `docs/development/M76-ACCEPTANCE.md` |
+| M77+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

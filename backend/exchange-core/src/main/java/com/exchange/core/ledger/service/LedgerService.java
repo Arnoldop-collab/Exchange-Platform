@@ -106,6 +106,104 @@ public class LedgerService {
         return tx;
     }
 
+    /**
+     * LOCAL dust→BNB conversion. Each from-asset leg and the BNB/fee legs must balance
+     * independently (double-entry). Idempotent via {@code idempotencyKey}.
+     *
+     * @param legs non-empty list of (fromAsset, amount, transferedBnb, feeBnb)
+     */
+    @Transactional
+    public LedgerTxResult dustConvert(
+            UUID accountId,
+            String targetAsset,
+            List<DustLeg> legs,
+            String idempotencyKey) {
+        assertAccountLocalSpot(accountId);
+        if (legs == null || legs.isEmpty()) {
+            throw new BusinessException("INVALID_DUST", "No convertible assets", HttpStatus.BAD_REQUEST);
+        }
+        String target = targetAsset == null ? "BNB" : targetAsset.trim().toUpperCase();
+        if (!"BNB".equals(target)) {
+            throw new BusinessException("INVALID_DUST_TARGET", "Dust target must be BNB", HttpStatus.BAD_REQUEST);
+        }
+
+        UUID existing = findTxIdByIdempotency(idempotencyKey);
+        if (existing != null) {
+            return new LedgerTxResult(existing, idempotencyKey, true);
+        }
+
+        int bnbScale = assetScale(target);
+        BigDecimal totalTransfered = BigDecimal.ZERO.setScale(bnbScale);
+        BigDecimal totalFee = BigDecimal.ZERO.setScale(bnbScale);
+        java.util.ArrayList<EntryLine> lines = new java.util.ArrayList<>();
+
+        for (DustLeg leg : legs) {
+            String from = leg.fromAsset().trim().toUpperCase();
+            if (from.equals(target)) {
+                throw new BusinessException("INVALID_DUST", "Cannot dust target asset", HttpStatus.BAD_REQUEST);
+            }
+            int fromScale = assetScale(from);
+            BigDecimal amount = positive(leg.amount(), fromScale);
+            BigDecimal transfered = Money.normalize(leg.transferedBnb(), bnbScale);
+            BigDecimal fee = Money.normalize(leg.serviceChargeBnb(), bnbScale);
+            if (transfered.signum() < 0 || fee.signum() < 0) {
+                throw new BusinessException("INVALID_DUST", "Negative dust proceeds", HttpStatus.BAD_REQUEST);
+            }
+            if (transfered.add(fee).signum() <= 0) {
+                throw new BusinessException("INVALID_DUST", "Dust proceeds must be positive", HttpStatus.BAD_REQUEST);
+            }
+
+            BigDecimal available = currentAvailable(accountId, from);
+            if (available.compareTo(amount) < 0) {
+                throw new BusinessException(
+                        "INSUFFICIENT_BALANCE", "Insufficient available for " + from, HttpStatus.BAD_REQUEST);
+            }
+
+            UUID userFrom = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", from);
+            UUID hotFrom = systemLedgerAccount("HOT_WALLET_SIM", from);
+            lines.add(new EntryLine(userFrom, from, amount, BigDecimal.ZERO));
+            lines.add(new EntryLine(hotFrom, from, BigDecimal.ZERO, amount));
+
+            totalTransfered = totalTransfered.add(transfered);
+            totalFee = totalFee.add(fee);
+        }
+
+        BigDecimal grossBnb = totalTransfered.add(totalFee);
+        UUID userBnb = ensureUserLedgerAccount(accountId, "USER_AVAILABLE", target);
+        UUID hotBnb = systemLedgerAccount("HOT_WALLET_SIM", target);
+        UUID feeBnb = systemLedgerAccount("FEE_REVENUE", target);
+        lines.add(new EntryLine(hotBnb, target, grossBnb, BigDecimal.ZERO));
+        if (totalTransfered.signum() > 0) {
+            lines.add(new EntryLine(userBnb, target, BigDecimal.ZERO, totalTransfered));
+        }
+        if (totalFee.signum() > 0) {
+            lines.add(new EntryLine(feeBnb, target, BigDecimal.ZERO, totalFee));
+        }
+
+        LedgerTxResult tx = post(new PostingRequest(
+                "DUST_CONVERT",
+                accountId.toString(),
+                idempotencyKey,
+                "LOCAL dust convert to " + target,
+                lines));
+
+        if (!tx.reused()) {
+            for (DustLeg leg : legs) {
+                String from = leg.fromAsset().trim().toUpperCase();
+                BigDecimal amount = Money.normalize(leg.amount(), assetScale(from));
+                upsertBalanceDelta(accountId, from, amount.negate(), BigDecimal.ZERO);
+            }
+            if (totalTransfered.signum() > 0) {
+                upsertBalanceDelta(accountId, target, totalTransfered, BigDecimal.ZERO);
+            }
+        }
+        return tx;
+    }
+
+    /** One dust conversion leg (from-asset → BNB proceeds + fee). */
+    public record DustLeg(
+            String fromAsset, BigDecimal amount, BigDecimal transferedBnb, BigDecimal serviceChargeBnb) {}
+
     @Transactional
     public ReservationResult reserve(
             UUID accountId, String assetCode, BigDecimal amount, String bizType, String bizId, String idempotencyKey) {

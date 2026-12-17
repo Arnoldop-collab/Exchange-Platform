@@ -116,4 +116,7 @@
 | GET | `/api/v1/ops/reconciliation/latest` | LOCAL 最近对账 | M75 |
 | GET | `/api/v1/asset/tradeFee` | 交易对 maker/taker 费率 | M75 |
 | GET | `/api/v1/asset/assetDetail` | 资产充提能力详情 | M75 |
+| POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览 | M76 |
+| POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB | M76 |
+| GET | `/api/v1/asset/dribblet` | 小额兑换历史 | M76 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
