@@ -60,6 +60,9 @@
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
 | GET | `/api/v1/capital/deposit/hisrec` | 充值历史（LOCAL 投影 DEPOSIT_SIM） | M73 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（LOCAL 投影 WITHDRAW_SIM） | M73 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（LOCAL 网络） | M74 |
+| GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
+| GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |
 | GET | `/api/v1/system/status` | 系统状态（0 normal / 1 maintenance） | M73 |
 | POST | `/api/v1/system/status` | LOCAL 切换维护模式 | M73 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |

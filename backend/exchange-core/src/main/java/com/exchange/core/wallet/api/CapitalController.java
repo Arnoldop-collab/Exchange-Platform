@@ -3,6 +3,8 @@ package com.exchange.core.wallet.api;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
+import com.exchange.core.wallet.AccountSnapshotService;
+import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.CapitalHistoryService;
 import com.exchange.core.wallet.SystemStatusService;
 import java.util.List;
@@ -27,14 +29,20 @@ public class CapitalController {
 
     private final CapitalHistoryService capitalHistoryService;
     private final SystemStatusService systemStatusService;
+    private final CapitalConfigService capitalConfigService;
+    private final AccountSnapshotService accountSnapshotService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
             CapitalHistoryService capitalHistoryService,
             SystemStatusService systemStatusService,
+            CapitalConfigService capitalConfigService,
+            AccountSnapshotService accountSnapshotService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
+        this.capitalConfigService = capitalConfigService;
+        this.accountSnapshotService = accountSnapshotService;
         this.jdbc = jdbc;
     }
 
@@ -83,6 +91,40 @@ public class CapitalController {
         return ApiResponse.ok(
                 capitalHistoryService.withdrawHistory(
                         accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/config/getall}. */
+    @GetMapping({"/capital/config/getall", "/sapi/capital/config/getall"})
+    public ApiResponse<List<Map<String, Object>>> capitalConfig(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(capitalConfigService.configGetAll(accountId), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/deposit/address}. */
+    @GetMapping({"/capital/deposit/address", "/sapi/capital/deposit/address"})
+    public ApiResponse<Map<String, Object>> depositAddress(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String coin,
+            @RequestParam(required = false) String network) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                capitalConfigService.depositAddress(accountId, coin, network),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/accountSnapshot} (LOCAL: live SPOT balances). */
+    @GetMapping({"/accountSnapshot", "/sapi/accountSnapshot"})
+    public ApiResponse<Map<String, Object>> accountSnapshot(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String type,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Integer limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                accountSnapshotService.snapshot(accountId, type, startTime, endTime, limit),
                 UUID.randomUUID().toString());
     }
 
