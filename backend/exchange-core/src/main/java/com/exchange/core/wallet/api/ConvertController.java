@@ -5,6 +5,7 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.wallet.ConvertService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -97,6 +98,35 @@ public class ConvertController {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
                 convertService.orderStatus(accountId, orderId), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/convert/exchangeInfo} — public pair limits. */
+    @GetMapping({"/convert/exchangeInfo", "/sapi/convert/exchangeInfo"})
+    public ApiResponse<List<Map<String, Object>>> exchangeInfo(
+            @RequestParam(required = false) String fromAsset,
+            @RequestParam(required = false) String toAsset) {
+        return ApiResponse.ok(
+                convertService.exchangeInfo(fromAsset, toAsset), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/convert/assetInfo}. */
+    @GetMapping({"/convert/assetInfo", "/sapi/convert/assetInfo"})
+    public ApiResponse<List<Map<String, Object>>> assetInfo(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(convertService.assetInfo(), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/convert/tradeFlow}. */
+    @GetMapping({"/convert/tradeFlow", "/sapi/convert/tradeFlow"})
+    public ApiResponse<Map<String, Object>> tradeFlow(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam Long startTime,
+            @RequestParam Long endTime,
+            @RequestParam(required = false) Integer limit) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                convertService.tradeFlow(accountId, startTime, endTime, limit),
+                UUID.randomUUID().toString());
     }
 
     public record GetQuoteRequest(

@@ -129,4 +129,7 @@
 | POST | `/api/v1/convert/getQuote` | Convert 报价 | M80 |
 | POST | `/api/v1/convert/acceptQuote` | 接受 Convert 报价 | M80 |
 | GET | `/api/v1/convert/orderStatus` | Convert 订单状态 | M80 |
+| GET | `/api/v1/convert/exchangeInfo` | Convert 可兑换币对与限额 | M81 |
+| GET | `/api/v1/convert/assetInfo` | Convert 资产精度 | M81 |
+| GET | `/api/v1/convert/tradeFlow` | Convert 成交历史 | M81 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

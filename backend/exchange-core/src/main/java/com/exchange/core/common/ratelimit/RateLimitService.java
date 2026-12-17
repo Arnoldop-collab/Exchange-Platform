@@ -129,6 +129,16 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/convert/orderStatus")) {
             return Math.max(props.getDefaultWeight(), 5);
         }
+        // Binance convert exchangeInfo IP 3000 / assetInfo 100 / tradeFlow UID 3000 (LOCAL cap)
+        if ("GET".equals(m) && p.contains("/convert/exchangeInfo")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
+        if ("GET".equals(m) && p.contains("/convert/assetInfo")) {
+            return Math.max(props.getDefaultWeight(), 20);
+        }
+        if ("GET".equals(m) && p.contains("/convert/tradeFlow")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         // Binance Spot POST /sapi/v1/asset/dust-btc weight = 1; dust weight = 10 (UID)
         if ("POST".equals(m) && p.contains("/asset/dust-btc")) {
             return 1;

@@ -33,5 +33,6 @@
 
 - FUNDING/EARN 钱包兑换  
 - 实时做市报价  
+- exchangeInfo / tradeFlow → **M81**  
 - 合约模拟  
 - **不**标记 production-ready  

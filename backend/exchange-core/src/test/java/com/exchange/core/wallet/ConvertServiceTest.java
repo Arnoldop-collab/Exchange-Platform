@@ -2,12 +2,23 @@ package com.exchange.core.wallet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.jdbc.core.RowMapper;
 
 class ConvertServiceTest {
 
@@ -31,13 +42,46 @@ class ConvertServiceTest {
         assertThrows(
                 BusinessException.class,
                 () -> svc.getQuote(
-                        java.util.UUID.randomUUID(),
-                        java.util.UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
                         null,
                         "USDT",
-                        java.math.BigDecimal.ONE,
+                        BigDecimal.ONE,
                         null,
                         null,
                         null));
+    }
+
+    @Test
+    void minMaxAmounts() {
+        assertEquals(new BigDecimal("1"), ConvertService.minAmount("USDT"));
+        assertEquals(new BigDecimal("50"), ConvertService.maxAmount("BTC"));
+    }
+
+    @Test
+    void tradeFlowRejectsWindowOver30Days() {
+        ConvertService svc = new ConvertService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        long start = 1L;
+        long end = start + 31L * 24 * 60 * 60 * 1000;
+        assertThrows(
+                BusinessException.class,
+                () -> svc.tradeFlow(UUID.randomUUID(), start, end, 100));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exchangeInfoBuildsPairs() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(RowMapper.class))).thenReturn(List.of("USDT", "ETH"));
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("BTC"))).thenReturn(8);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("BNB"))).thenReturn(8);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT"))).thenReturn(8);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("ETH"))).thenReturn(8);
+        ConvertService svc = new ConvertService(jdbc, mock(LedgerService.class));
+        List<Map<String, Object>> pairs = svc.exchangeInfo("USDT", "BNB");
+        assertEquals(1, pairs.size());
+        assertEquals("USDT", pairs.get(0).get("fromAsset"));
+        assertEquals("BNB", pairs.get(0).get("toAsset"));
+        assertTrue(pairs.get(0).containsKey("fromAssetMinAmount"));
     }
 }
