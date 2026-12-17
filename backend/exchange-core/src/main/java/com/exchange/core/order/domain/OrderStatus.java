@@ -16,17 +16,20 @@ public enum OrderStatus {
     FILLED,
     CANCELED,
     REJECTED,
-    EXPIRED;
+    EXPIRED,
+    /** Binance Spot STP expiry (LOCAL maps STP EXPIRE_* and DECREMENT here). */
+    EXPIRED_IN_MATCH;
 
     private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
-            PENDING_NEW, EnumSet.of(PENDING_TRIGGER, NEW, CANCELED, EXPIRED, REJECTED),
-            PENDING_TRIGGER, EnumSet.of(NEW, CANCELED, EXPIRED, REJECTED),
-            NEW, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
-            PARTIALLY_FILLED, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED),
+            PENDING_NEW, EnumSet.of(PENDING_TRIGGER, NEW, CANCELED, EXPIRED, EXPIRED_IN_MATCH, REJECTED),
+            PENDING_TRIGGER, EnumSet.of(NEW, CANCELED, EXPIRED, EXPIRED_IN_MATCH, REJECTED),
+            NEW, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED, EXPIRED_IN_MATCH),
+            PARTIALLY_FILLED, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELED, EXPIRED, EXPIRED_IN_MATCH),
             FILLED, EnumSet.noneOf(OrderStatus.class),
             CANCELED, EnumSet.noneOf(OrderStatus.class),
             REJECTED, EnumSet.noneOf(OrderStatus.class),
-            EXPIRED, EnumSet.noneOf(OrderStatus.class));
+            EXPIRED, EnumSet.noneOf(OrderStatus.class),
+            EXPIRED_IN_MATCH, EnumSet.noneOf(OrderStatus.class));
 
     public boolean canTransitionTo(OrderStatus target) {
         return TRANSITIONS.getOrDefault(this, Set.of()).contains(target);

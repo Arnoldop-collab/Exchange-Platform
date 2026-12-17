@@ -69,6 +69,9 @@ public final class NewOrderRespTypes {
         if (order.goodTillDate() != null) {
             out.put("goodTillDate", order.goodTillDate());
         }
+        if (order.preventedQty() != null && order.preventedQty().signum() > 0) {
+            out.put("preventedQuantity", plain(order.preventedQty()));
+        }
         Long working = order.updateTime() != null ? order.updateTime() : order.transactTime();
         out.put("workingTime", working);
         out.put("selfTradePreventionMode", "NONE");

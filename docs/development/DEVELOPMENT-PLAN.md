@@ -81,9 +81,10 @@
 | M66 | Spot amend keep-priority | 同价减量保持时间优先 | 见 M66-ACCEPTANCE |
 | M67 | Spot amend/keepPriority API | 专用减量接口 + amendments 查询 | 见 M67-ACCEPTANCE |
 | M68 | Spot STP DECREMENT | 防自成交双方减量 | 见 M68-ACCEPTANCE |
-| M69 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M70 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M71 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M69 | Spot EXPIRED_IN_MATCH | STP 过期状态与 preventedQuantity | 见 M69-ACCEPTANCE |
+| M70 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M71 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M72 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

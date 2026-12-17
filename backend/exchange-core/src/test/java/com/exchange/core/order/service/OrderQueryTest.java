@@ -120,6 +120,7 @@ class OrderQueryTest {
                 new BigDecimal("0.01"),
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 "NEW",
                 null,
                 "LOCAL",

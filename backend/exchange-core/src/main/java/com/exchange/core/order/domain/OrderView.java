@@ -26,6 +26,7 @@ public record OrderView(
         @JsonProperty("goodTillDate") Long goodTillDate,
         BigDecimal origQty,
         BigDecimal executedQty,
+        @JsonProperty("preventedQuantity") BigDecimal preventedQty,
         @JsonIgnore BigDecimal cumQuote,
         String status,
         @JsonIgnore UUID reservationId,

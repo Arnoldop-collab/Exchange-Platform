@@ -23,4 +23,12 @@ class OrderStatusTest {
         assertTrue(OrderStatus.FILLED.isTerminal());
         assertTrue(OrderStatus.NEW.isOpen());
     }
+
+    @Test
+    void stpCanExpireInMatch() {
+        assertTrue(OrderStatus.NEW.canTransitionTo(OrderStatus.EXPIRED_IN_MATCH));
+        assertTrue(OrderStatus.PARTIALLY_FILLED.canTransitionTo(OrderStatus.EXPIRED_IN_MATCH));
+        assertTrue(OrderStatus.EXPIRED_IN_MATCH.isTerminal());
+        assertFalse(OrderStatus.EXPIRED_IN_MATCH.isOpen());
+    }
 }

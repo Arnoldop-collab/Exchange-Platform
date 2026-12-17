@@ -92,7 +92,8 @@
 | M66 | Spot amend keep-priority | 完成验收 | 见 `docs/development/M66-ACCEPTANCE.md` |
 | M67 | Spot amend/keepPriority API | 完成验收 | 见 `docs/development/M67-ACCEPTANCE.md` |
 | M68 | Spot STP DECREMENT | 完成验收 | 见 `docs/development/M68-ACCEPTANCE.md` |
-| M69+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M69 | Spot EXPIRED_IN_MATCH | 完成验收 | 见 `docs/development/M69-ACCEPTANCE.md` |
+| M70+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -285,7 +285,7 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 | 4 | 撮合确定性 | 单写者 + journal 可重放 | file journal/snapshot | fsync/多活 fencing |
 | 5 | 重启 tradeId 碰撞 | epoch 嵌入 tradeId | `engineEpoch` | 集群唯一分配 |
 | 6 | 行情与资金解耦 | Outbox；行情挂了不清空成交 | M6 outbox | Kafka + 多消费者 |
-| 7 | 自成交 | STP 策略 | 下单级 EXPIRE_* + DECREMENT（M31/M39/M68） | TRANSFER/tradeGroupId；多实例证明 |
+| 7 | 自成交 | STP 策略 | EXPIRE_* + DECREMENT + EXPIRED_IN_MATCH（M31/M39/M68/M69） | TRANSFER/tradeGroupId；多实例证明 |
 | 8 | 对账 | 分录平衡 vs 余额投影 | `ReconciliationService` | 定时告警 |
 | 9 | 安全边界 | 托管独立域；默认禁用主网 | 模拟充值/提现；MFA+HMAC | secret KMS / HSM |
 | 10 | 性能叙事 | 无压测不谈 QPS | ARCH-019 方法论 | 未跑基线 |

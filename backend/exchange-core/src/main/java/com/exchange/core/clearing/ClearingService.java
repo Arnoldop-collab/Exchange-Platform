@@ -250,6 +250,7 @@ public class ClearingService {
                             goodTillDate,
                             rs.getBigDecimal("orig_qty"),
                             rs.getBigDecimal("executed_qty"),
+                            BigDecimal.ZERO,
                             rs.getBigDecimal("cum_quote"),
                             rs.getString("status"),
                             (UUID) rs.getObject("reservation_id"),

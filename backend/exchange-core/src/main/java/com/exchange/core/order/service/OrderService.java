@@ -806,11 +806,11 @@ public class OrderService {
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, reservationId, "GTX".equalsIgnoreCase(tif) ? "GTX" : tif);
+            expireRemaining(orderId, reservationId, expireReasonForMatch(match, tif));
         }
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
-        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"EXPIRED_IN_MATCH".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             userDataPublisher.publishAccountPosition(accountId);
             events.publishEvent(new BookChangedEvent(symbol));
@@ -1342,7 +1342,7 @@ public class OrderService {
             }
         }
         if (Boolean.TRUE.equals(match.expired())) {
-            expireRemaining(orderId, reservation.reservationId(), market ? "MARKET" : tif);
+            expireRemaining(orderId, reservation.reservationId(), market ? "MARKET" : expireReasonForMatch(match, tif));
         } else if (market) {
             // Release unused quote reservation remainder after market fill.
             ledgerService.release(reservation.reservationId(), "order-market-release:" + orderId);
@@ -1350,7 +1350,7 @@ public class OrderService {
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
         // Fills already emitted from ClearingService; publish NEW for resting / no-fill accepts.
-        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"EXPIRED_IN_MATCH".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             userDataPublisher.publishAccountPosition(cmd.accountId());
             // Resting accept changes the book; trades already emit depth via market outbox.
@@ -1505,7 +1505,7 @@ public class OrderService {
         }
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
-        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"EXPIRED_IN_MATCH".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, lastPrice);
             events.publishEvent(new BookChangedEvent((String) row.get("symbol")));
         }
@@ -1888,7 +1888,7 @@ public class OrderService {
             if (!current.isOpen()) {
                 continue;
             }
-            cancelOneInternal(makerId, row, "STP expired maker", true);
+            expireOneDueToStp(makerId, row);
         }
     }
 
@@ -1924,6 +1924,58 @@ public class OrderService {
         }
     }
 
+    private static String expireReasonForMatch(MatchResultDto match, String tif) {
+        if (match != null
+                && match.preventedMatches() != null
+                && !match.preventedMatches().isEmpty()) {
+            return "STP";
+        }
+        return tif;
+    }
+
+    /** STP removed maker from book; mark EXPIRED_IN_MATCH and release reservation. */
+    private void expireOneDueToStp(long orderId, Map<String, Object> row) {
+        OrderStatus current = OrderStatus.valueOf((String) row.get("status"));
+        if (!current.isOpen()) {
+            return;
+        }
+        if (!current.canTransitionTo(OrderStatus.EXPIRED_IN_MATCH)) {
+            return;
+        }
+        UUID reservationId = (UUID) row.get("reservation_id");
+        if (reservationId != null) {
+            jdbc.update(
+                    """
+                    UPDATE orders SET reservation_id = NULL, updated_at = NOW()
+                    WHERE reservation_id = ? AND id <> ? AND status IN ('PENDING_NEW','PENDING_TRIGGER','NEW','PARTIALLY_FILLED')
+                    """,
+                    reservationId,
+                    orderId);
+            ledgerService.release(reservationId, "order-stp-expire:" + orderId);
+        }
+        BigDecimal orig = row.get("orig_qty") instanceof BigDecimal o ? o : null;
+        BigDecimal executed = row.get("executed_qty") instanceof BigDecimal e ? e : BigDecimal.ZERO;
+        BigDecimal prev = row.get("prevented_qty") instanceof BigDecimal pq ? pq : BigDecimal.ZERO;
+        if (orig != null) {
+            BigDecimal remaining = orig.subtract(executed == null ? BigDecimal.ZERO : executed).subtract(prev);
+            if (remaining.signum() > 0) {
+                jdbc.update(
+                        """
+                        UPDATE orders SET prevented_qty = ?, updated_at = NOW() WHERE id = ?
+                        """,
+                        prev.add(remaining),
+                        orderId);
+            }
+        }
+        transition(orderId, current, OrderStatus.EXPIRED_IN_MATCH, "STP expired maker");
+        OrderView view = requireOrder(orderId);
+        userDataPublisher.publishExecutionReport(view, "EXPIRED_IN_MATCH", null, null);
+        userDataPublisher.publishAccountPosition(view.accountId());
+        publishTerminalIfListed(view, OrderStatus.EXPIRED_IN_MATCH.name());
+        events.publishEvent(new BookChangedEvent(view.symbol()));
+    }
+
+
     private void expireRemaining(long orderId, UUID reservationId, String tif) {
         Map<String, Object> row = jdbc.query(
                 "SELECT status FROM orders WHERE id = ? FOR UPDATE",
@@ -1939,20 +1991,32 @@ public class OrderService {
         if (reservationId != null) {
             ledgerService.release(reservationId, "order-expire:" + orderId);
         }
+        boolean stp = "STP".equals(tif);
         String reason = switch (tif) {
             case "IOC" -> "IOC unfilled remainder expired";
             case "FOK" -> "FOK could not fully fill";
             case "GTX" -> "GTX post-only would take liquidity";
             case "GTD" -> "GTD goodTillDate reached";
             case "MARKET" -> "MARKET unfilled remainder expired";
-            case "STP" -> "STP DECREMENT exhausted remaining qty";
-            default -> "STP EXPIRE_TAKER";
+            case "STP" -> "STP prevented match exhausted remaining qty";
+            default -> "order expired";
         };
-        transition(orderId, current, OrderStatus.EXPIRED, reason);
+        OrderStatus terminal = stp ? OrderStatus.EXPIRED_IN_MATCH : OrderStatus.EXPIRED;
+        if (stp) {
+            jdbc.update(
+                    """
+                    UPDATE orders
+                    SET prevented_qty = GREATEST(prevented_qty, orig_qty - executed_qty),
+                        updated_at = NOW()
+                    WHERE id = ?
+                    """,
+                    orderId);
+        }
+        transition(orderId, current, terminal, reason);
         OrderView view = requireOrder(orderId);
-        userDataPublisher.publishExecutionReport(view, "EXPIRED", null, null);
+        userDataPublisher.publishExecutionReport(view, terminal.name(), null, null);
         userDataPublisher.publishAccountPosition(view.accountId());
-        publishTerminalIfListed(view, OrderStatus.EXPIRED.name());
+        publishTerminalIfListed(view, terminal.name());
     }
 
     /**
@@ -2124,7 +2188,7 @@ public class OrderService {
             return;
         }
         String st = event.status();
-        if (!"FILLED".equals(st) && !"CANCELED".equals(st) && !"EXPIRED".equals(st)) {
+        if (!"FILLED".equals(st) && !"CANCELED".equals(st) && !"EXPIRED".equals(st) && !"EXPIRED_IN_MATCH".equals(st)) {
             return;
         }
         String contingency = contingencyType(event.orderListId());
@@ -3301,7 +3365,7 @@ public class OrderService {
         }
         OrderView view = requireOrder(orderId);
         boolean hadTrades = match.trades() != null && !match.trades().isEmpty();
-        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"CANCELED".equals(view.status())) {
+        if (!hadTrades && !"EXPIRED".equals(view.status()) && !"EXPIRED_IN_MATCH".equals(view.status()) && !"CANCELED".equals(view.status())) {
             userDataPublisher.publishExecutionReport(view, "NEW", null, null);
             events.publishEvent(new BookChangedEvent((String) row.get("symbol")));
         }
@@ -3710,6 +3774,16 @@ public class OrderService {
         }
     }
 
+
+    private static BigDecimal readPreventedQty(ResultSet rs) {
+        try {
+            BigDecimal v = rs.getBigDecimal("prevented_qty");
+            return v == null ? BigDecimal.ZERO : v;
+        } catch (SQLException ignored) {
+            return BigDecimal.ZERO;
+        }
+    }
+
     private OrderView mapOrder(ResultSet rs, int rowNum) throws SQLException {
         BigDecimal stop = null;
         try {
@@ -3765,6 +3839,7 @@ public class OrderService {
                 goodTillDate,
                 rs.getBigDecimal("orig_qty"),
                 rs.getBigDecimal("executed_qty"),
+                readPreventedQty(rs),
                 rs.getBigDecimal("cum_quote"),
                 rs.getString("status"),
                 (UUID) rs.getObject("reservation_id"),
