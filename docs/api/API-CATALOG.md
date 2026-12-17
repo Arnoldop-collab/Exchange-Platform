@@ -43,12 +43,14 @@
 | GET | `/api/v1/myTrades` | 账户成交（symbol/orderId/startTime/endTime/fromId） | M5/M37 |
 | GET | `/api/v1/trades` | 同 myTrades 别名 | M5 |
 | GET | `/api/v1/orders/{id}/trades` | 订单成交明细 | M5 |
+| GET | `/api/v1/myFilters` | 账户相关过滤器（含 MAX_ASSET；必填 symbol） | M70 |
 
 ## Assets / Wallet / Ledger
 | Method | Path | 说明 | 状态 |
 |--------|------|------|------|
 | GET | `/api/v1/account` | 账户快照（余额/佣金/权限；可选 omitZeroBalances） | M41 |
 | GET | `/api/v1/account/commission` | 按 symbol 佣金费率（standard/special/tax/discount） | M44 |
+| POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |

@@ -5,12 +5,15 @@ import com.exchange.core.clearing.TradeView;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.common.ratelimit.OrderCountLimitService;
+import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
+import com.exchange.core.identity.apikey.ClientIp;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.order.domain.CancelReplaceView;
 import com.exchange.core.order.domain.NewOrderRespTypes;
 import com.exchange.core.order.domain.OcoOrderListView;
 import com.exchange.core.order.domain.OrderAmendmentView;
 import com.exchange.core.order.domain.OrderView;
+import com.exchange.core.order.service.MyFiltersService;
 import com.exchange.core.order.service.OrderService;
 import com.exchange.core.order.service.OrderService.AmendKeepPriorityCommand;
 import com.exchange.core.order.service.OrderService.AmendKeepPriorityResult;
@@ -27,6 +30,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.util.List;
@@ -54,18 +58,21 @@ public class OrderController {
     private final TradeQueryService tradeQueryService;
     private final JdbcTemplate jdbc;
     private final OrderCountLimitService orderCountLimitService;
+    private final MyFiltersService myFiltersService;
 
     public OrderController(
             OrderService orderService,
             SymbolCatalog symbolCatalog,
             TradeQueryService tradeQueryService,
             JdbcTemplate jdbc,
-            OrderCountLimitService orderCountLimitService) {
+            OrderCountLimitService orderCountLimitService,
+            MyFiltersService myFiltersService) {
         this.orderService = orderService;
         this.symbolCatalog = symbolCatalog;
         this.tradeQueryService = tradeQueryService;
         this.jdbc = jdbc;
         this.orderCountLimitService = orderCountLimitService;
+        this.myFiltersService = myFiltersService;
     }
 
     public record PlaceOrderRequest(
@@ -699,6 +706,40 @@ public class OrderController {
             @RequestParam(required = false) String symbols) {
         return ApiResponse.ok(symbolCatalog.exchangeInfo(symbol, symbols), UUID.randomUUID().toString());
     }
+
+    /**
+     * Binance Spot {@code GET /api/v3/myFilters}: account-relevant filters for a symbol
+     * (includes account {@code MAX_ASSET} not shown on exchangeInfo).
+     */
+    @GetMapping("/myFilters")
+    public ApiResponse<Map<String, Object>> myFilters(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String symbol,
+            HttpServletRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        String apiKey = request.getHeader(ApiKeyAuthenticationFilter.HDR_API_KEY);
+        String bucket = (apiKey != null && !apiKey.isBlank())
+                ? "ak:" + apiKey.trim()
+                : "ip:" + ClientIp.from(request);
+        return ApiResponse.ok(
+                myFiltersService.myFilters(accountId, symbol, bucket), UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: upsert account MAX_ASSET for smoke / risk experiments. */
+    @PostMapping("/account/maxAsset")
+    public ApiResponse<Map<String, Object>> upsertMaxAsset(
+            @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody MaxAssetRequest request) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        myFiltersService.upsertMaxAsset(accountId, request.asset(), request.limit());
+        return ApiResponse.ok(
+                Map.of(
+                        "asset", request.asset().trim().toUpperCase(),
+                        "limit", request.limit().stripTrailingZeros().toPlainString()),
+                UUID.randomUUID().toString());
+    }
+
+    public record MaxAssetRequest(
+            @NotBlank String asset, @NotNull @DecimalMin("0.00000001") BigDecimal limit) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

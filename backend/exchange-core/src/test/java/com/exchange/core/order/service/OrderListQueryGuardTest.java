@@ -55,6 +55,6 @@ class OrderListQueryGuardTest {
                 mock(SymbolCatalog.class),
                 mock(UserDataPublisher.class),
                 mock(ApplicationEventPublisher.class),
-                new OrderCountLimitService());
+                new OrderCountLimitService(), mock(MyFiltersService.class));
     }
 }

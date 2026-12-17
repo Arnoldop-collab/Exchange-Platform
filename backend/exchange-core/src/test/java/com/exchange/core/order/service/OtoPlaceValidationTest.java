@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.exchange.core.clearing.ClearingService;
@@ -64,7 +65,7 @@ class OtoPlaceValidationTest {
                 symbolCatalog,
                 userDataPublisher,
                 events,
-                new OrderCountLimitService());
+                new OrderCountLimitService(), mock(MyFiltersService.class));
     }
 
     @Test

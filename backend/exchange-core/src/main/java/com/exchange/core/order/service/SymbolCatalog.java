@@ -184,7 +184,13 @@ public class SymbolCatalog {
         s.put(
                 "allowedSelfTradePreventionModes",
                 List.of("NONE", "EXPIRE_TAKER", "EXPIRE_MAKER", "EXPIRE_BOTH", "DECREMENT"));
-        s.put("filters", List.of(
+        s.put("filters", symbolFilters(r));
+        return s;
+    }
+
+    /** Symbol filters shared by exchangeInfo and myFilters. */
+    public static List<Map<String, Object>> symbolFilters(SymbolRules r) {
+        return List.of(
                 priceFilter(r),
                 percentPriceFilter(r),
                 lotSizeFilter(r),
@@ -193,8 +199,7 @@ public class SymbolCatalog {
                 maxNumAlgoOrdersFilter(r),
                 trailingDeltaFilter(),
                 icebergPartsFilter(),
-                maxNumIcebergOrdersFilter()));
-        return s;
+                maxNumIcebergOrdersFilter());
     }
 
     /** Parse Binance-style {@code symbols=["BTCUSDT","ETHUSDT"]} query value. */

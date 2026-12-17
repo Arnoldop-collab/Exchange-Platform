@@ -48,6 +48,6 @@ class AllOrdersQueryGuardTest {
                 mock(SymbolCatalog.class),
                 mock(UserDataPublisher.class),
                 mock(ApplicationEventPublisher.class),
-                new com.exchange.core.common.ratelimit.OrderCountLimitService());
+                new com.exchange.core.common.ratelimit.OrderCountLimitService(), mock(MyFiltersService.class));
     }
 }

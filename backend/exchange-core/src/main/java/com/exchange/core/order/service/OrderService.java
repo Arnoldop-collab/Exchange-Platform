@@ -23,6 +23,7 @@ import com.exchange.core.order.domain.TrailingStopRules;
 import com.exchange.core.order.domain.AmendRules;
 import com.exchange.core.order.domain.GtdRules;
 import com.exchange.core.order.domain.IcebergRules;
+import com.exchange.core.order.domain.MaxAssetRules;
 import com.exchange.core.market.AvgPrice;
 import com.exchange.core.order.filter.OpenOrderLimits;
 import com.exchange.core.order.filter.PercentPriceReference;
@@ -57,6 +58,7 @@ public class OrderService {
     private final UserDataPublisher userDataPublisher;
     private final ApplicationEventPublisher events;
     private final OrderCountLimitService orderCountLimitService;
+    private final MyFiltersService myFiltersService;
 
     public OrderService(
             JdbcTemplate jdbc,
@@ -66,7 +68,8 @@ public class OrderService {
             SymbolCatalog symbolCatalog,
             UserDataPublisher userDataPublisher,
             ApplicationEventPublisher events,
-            OrderCountLimitService orderCountLimitService) {
+            OrderCountLimitService orderCountLimitService,
+            MyFiltersService myFiltersService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.matchingClient = matchingClient;
@@ -75,6 +78,7 @@ public class OrderService {
         this.userDataPublisher = userDataPublisher;
         this.events = events;
         this.orderCountLimitService = orderCountLimitService;
+        this.myFiltersService = myFiltersService;
     }
 
     public record PlaceOrderCommand(
@@ -1170,6 +1174,16 @@ public class OrderService {
             assertIcebergOpenOrderLimit(cmd.accountId(), cmd.symbol().toUpperCase(), 1);
         }
         Long goodTillDate = GtdRules.validateAndCanonical(type, tif, cmd.goodTillDate());
+
+        BigDecimal maxAssetPrice = price;
+        if (maxAssetPrice == null) {
+            maxAssetPrice = referencePrice(cmd.symbol().toUpperCase(), side);
+        }
+        Map<String, BigDecimal> maxAssetLimits =
+                myFiltersService == null
+                        ? Map.of()
+                        : myFiltersService.loadMaxAssetLimits(cmd.accountId());
+        MaxAssetRules.validate(rules, side, maxAssetPrice, qty, quoteOrderQty, maxAssetLimits);
 
         return new PreparedPlace(
                 side,

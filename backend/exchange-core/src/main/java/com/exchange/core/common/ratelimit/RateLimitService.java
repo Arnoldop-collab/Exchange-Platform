@@ -48,9 +48,36 @@ public class RateLimitService {
         }
     }
 
+    /** Current used weight in the sliding window (does not acquire). */
+    public int currentUsedWeight(String bucketKey) {
+        if (!props.isEnabled() || bucketKey == null) {
+            return 0;
+        }
+        long now = System.currentTimeMillis();
+        long windowMs = 60_000L;
+        Deque<long[]> q = windows.get(bucketKey);
+        if (q == null) {
+            return 0;
+        }
+        synchronized (q) {
+            while (!q.isEmpty() && q.peekFirst()[0] <= now - windowMs) {
+                q.removeFirst();
+            }
+            int used = 0;
+            for (long[] e : q) {
+                used += (int) e[1];
+            }
+            return used;
+        }
+    }
+
     public int weightFor(String method, String path) {
         String m = method == null ? "GET" : method.toUpperCase();
         String p = path == null ? "" : path;
+        // Binance Spot GET /api/v3/myFilters weight = 40
+        if ("GET".equals(m) && (p.equals("/api/v1/myFilters") || p.startsWith("/api/v1/myFilters?"))) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         // Binance Spot GET /api/v3/rateLimit/order weight = 40
         if ("GET".equals(m) && (p.equals("/api/v1/rateLimit/order") || p.startsWith("/api/v1/rateLimit/order?"))) {
             return Math.max(props.getDefaultWeight(), 40);
