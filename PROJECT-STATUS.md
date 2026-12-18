@@ -116,7 +116,8 @@
 | M90 | Spot 账户状态 + 提现取消 | 完成验收 | 见 `docs/development/M90-ACCEPTANCE.md` |
 | M91 | Spot VIP 提现额度 + pending 完成 | 完成验收 | 见 `docs/development/M91-ACCEPTANCE.md` |
 | M92 | Spot Fast Withdraw Switch | 完成验收 | 见 `docs/development/M92-ACCEPTANCE.md` |
-| M93+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M93 | Spot Convert limit 订单 | 完成验收 | 见 `docs/development/M93-ACCEPTANCE.md` |
+| M94+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Binance Spot Convert (LOCAL): getQuote / acceptQuote / orderStatus / exchangeInfo / tradeFlow.
+ * Binance Spot Convert (LOCAL): getQuote / acceptQuote / orderStatus / exchangeInfo / tradeFlow /
+ * limit placeOrder / cancelOrder / queryOpenOrders.
  * Ratios use simulated BTC-pivot rates — not live market prices.
  */
 @Service
@@ -27,6 +28,7 @@ public class ConvertService {
     static final BigDecimal BNB_BTC = new BigDecimal("0.002");
     private static final long DEFAULT_VALID_MS = 10_000L;
     private static final long TRADE_FLOW_MAX_WINDOW_MS = 30L * 24 * 60 * 60 * 1000;
+    private static final long DAY_MS = 24L * 60 * 60 * 1000;
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
@@ -364,6 +366,381 @@ public class ConvertService {
         out.put("limit", lim);
         out.put("moreData", more);
         return out;
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/convert/limit/placeOrder}.
+     * Reserves {@code fromAsset}; status {@code PROCESS} until filled/canceled/expired.
+     */
+    @Transactional
+    public Map<String, Object> placeLimitOrder(
+            UUID userId,
+            UUID accountId,
+            String baseAsset,
+            String quoteAsset,
+            BigDecimal limitPrice,
+            String side,
+            String expiredType,
+            BigDecimal baseAmount,
+            BigDecimal quoteAmount,
+            String walletType) {
+        if (baseAsset == null || baseAsset.isBlank() || quoteAsset == null || quoteAsset.isBlank()) {
+            throw new BusinessException(
+                    "ASSET_REQUIRED", "baseAsset and quoteAsset are required", HttpStatus.BAD_REQUEST);
+        }
+        if (limitPrice == null || limitPrice.signum() <= 0) {
+            throw new BusinessException("LIMIT_REQUIRED", "limitPrice must be positive", HttpStatus.BAD_REQUEST);
+        }
+        if (side == null || side.isBlank()) {
+            throw new BusinessException("SIDE_REQUIRED", "side is required", HttpStatus.BAD_REQUEST);
+        }
+        String base = baseAsset.trim().toUpperCase();
+        String quote = quoteAsset.trim().toUpperCase();
+        String sd = side.trim().toUpperCase();
+        if (!"BUY".equals(sd) && !"SELL".equals(sd)) {
+            throw new BusinessException("INVALID_SIDE", "side must be BUY or SELL", HttpStatus.BAD_REQUEST);
+        }
+        String wallet = (walletType == null || walletType.isBlank()) ? "SPOT" : walletType.trim().toUpperCase();
+        if (!"SPOT".equals(wallet)) {
+            throw new BusinessException(
+                    "WALLET_UNSUPPORTED", "Only SPOT walletType is supported in LOCAL", HttpStatus.BAD_REQUEST);
+        }
+        long expireMs = parseExpiredTypeMs(expiredType);
+        if (base.equals(quote)) {
+            throw new BusinessException("INVALID_CONVERT", "baseAsset and quoteAsset must differ", HttpStatus.BAD_REQUEST);
+        }
+
+        boolean hasBase = baseAmount != null && baseAmount.signum() > 0;
+        boolean hasQuote = quoteAmount != null && quoteAmount.signum() > 0;
+        if (hasBase == hasQuote) {
+            throw new BusinessException(
+                    "AMOUNT_REQUIRED",
+                    "Specify exactly one of baseAmount or quoteAmount",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        int baseScale = scaleOf(base);
+        int quoteScale = scaleOf(quote);
+        BigDecimal price = Money.normalize(limitPrice, Math.max(baseScale, quoteScale) + 8);
+        BigDecimal baseQty;
+        BigDecimal quoteQty;
+        if (hasBase) {
+            baseQty = Money.normalize(baseAmount, baseScale);
+            quoteQty = baseQty.multiply(price).setScale(quoteScale, RoundingMode.HALF_UP);
+        } else {
+            quoteQty = Money.normalize(quoteAmount, quoteScale);
+            baseQty = quoteQty.divide(price, baseScale, RoundingMode.HALF_UP);
+        }
+        if (baseQty.signum() <= 0 || quoteQty.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "Converted amounts must be positive", HttpStatus.BAD_REQUEST);
+        }
+
+        String from;
+        String to;
+        BigDecimal fromQty;
+        BigDecimal toQty;
+        if ("BUY".equals(sd)) {
+            // Pay quote to receive base
+            from = quote;
+            to = base;
+            fromQty = quoteQty;
+            toQty = baseQty;
+        } else {
+            from = base;
+            to = quote;
+            fromQty = baseQty;
+            toQty = quoteQty;
+        }
+        assertWithinLimits(from, fromQty, to, toQty);
+
+        BigDecimal ratio = toQty.divide(fromQty, 18, RoundingMode.HALF_UP);
+        BigDecimal inverse = fromQty.divide(toQty, 18, RoundingMode.HALF_UP);
+        long now = System.currentTimeMillis();
+        long expiredAt = now + expireMs;
+
+        String bizId = "cvtlim:" + accountId + ":" + now;
+        var reservation = ledgerService.reserve(
+                accountId, from, fromQty, "CONVERT_LIMIT", bizId, "cvtlim-rsv:" + bizId);
+
+        Long orderId = jdbc.query(
+                """
+                INSERT INTO convert_limit_orders (
+                    account_id, user_id, base_asset, quote_asset, side, limit_price,
+                    from_asset, to_asset, from_amount, to_amount, ratio, inverse_ratio,
+                    expired_type, expired_timestamp_ms, status, reservation_id, create_time_ms)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PROCESS', ?, ?)
+                RETURNING order_id
+                """,
+                rs -> rs.next() ? rs.getLong(1) : null,
+                accountId,
+                userId,
+                base,
+                quote,
+                sd,
+                price,
+                from,
+                to,
+                fromQty,
+                toQty,
+                ratio,
+                inverse,
+                normalizeExpiredType(expiredType),
+                expiredAt,
+                reservation.reservationId(),
+                now);
+        if (orderId == null) {
+            throw new IllegalStateException("Failed to persist convert limit order");
+        }
+
+        // Auto-fill when simulated market already crosses the limit.
+        if (limitSatisfied(base, quote, sd, price)) {
+            return fillLimitOrder(accountId, orderId, true);
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("orderId", orderId);
+        out.put("status", "PROCESS");
+        return out;
+    }
+
+    /** Binance Spot {@code POST /sapi/v1/convert/limit/cancelOrder}. */
+    @Transactional
+    public Map<String, Object> cancelLimitOrder(UUID accountId, Long orderId) {
+        if (orderId == null) {
+            throw new BusinessException("ORDER_REQUIRED", "orderId is required", HttpStatus.BAD_REQUEST);
+        }
+        Map<String, Object> row = lockLimitOrder(accountId, orderId);
+        String status = (String) row.get("status");
+        if ("CANCELED".equals(status)) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("orderId", orderId);
+            out.put("status", "CANCELED");
+            return out;
+        }
+        if (!"PROCESS".equals(status)) {
+            throw new BusinessException(
+                    "ORDER_NOT_CANCELABLE",
+                    "Only PROCESS convert limit orders can be canceled",
+                    HttpStatus.BAD_REQUEST);
+        }
+        UUID reservationId = (UUID) row.get("reservationId");
+        if (reservationId != null) {
+            ledgerService.release(reservationId, "cvtlim-rel:" + orderId);
+        }
+        jdbc.update(
+                "UPDATE convert_limit_orders SET status = 'CANCELED' WHERE order_id = ? AND status = 'PROCESS'",
+                orderId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("orderId", orderId);
+        out.put("status", "CANCELED");
+        return out;
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/convert/limit/queryOpenOrders}. */
+    @Transactional
+    public Map<String, Object> queryOpenLimitOrders(UUID accountId) {
+        expireOpenLimitOrders(accountId);
+        List<Map<String, Object>> list = jdbc.query(
+                """
+                SELECT order_id, from_asset, from_amount, to_asset, to_amount,
+                       ratio, inverse_ratio, create_time_ms, expired_timestamp_ms, status
+                FROM convert_limit_orders
+                WHERE account_id = ? AND status = 'PROCESS'
+                ORDER BY create_time_ms DESC, order_id DESC
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("quoteId", "");
+                    m.put("orderId", rs.getLong("order_id"));
+                    m.put("orderStatus", rs.getString("status"));
+                    m.put("fromAsset", rs.getString("from_asset"));
+                    m.put("fromAmount", plain(rs.getBigDecimal("from_amount")));
+                    m.put("toAsset", rs.getString("to_asset"));
+                    m.put("toAmount", plain(rs.getBigDecimal("to_amount")));
+                    m.put("ratio", plain(rs.getBigDecimal("ratio")));
+                    m.put("inverseRatio", plain(rs.getBigDecimal("inverse_ratio")));
+                    m.put("createTime", rs.getLong("create_time_ms"));
+                    m.put("expiredTimestamp", rs.getLong("expired_timestamp_ms"));
+                    return m;
+                },
+                accountId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("list", list);
+        return out;
+    }
+
+    /**
+     * LOCAL ops: fill a PROCESS limit order when simulated market crosses limitPrice
+     * (or {@code force} for smoke).
+     */
+    @Transactional
+    public Map<String, Object> fillLimitOrder(UUID accountId, Long orderId, boolean force) {
+        Map<String, Object> row = lockLimitOrder(accountId, orderId);
+        String status = (String) row.get("status");
+        if ("SUCCESS".equals(status)) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("orderId", orderId);
+            out.put("status", "SUCCESS");
+            out.put("reused", true);
+            return out;
+        }
+        if (!"PROCESS".equals(status)) {
+            throw new BusinessException(
+                    "ORDER_NOT_FILLABLE",
+                    "Only PROCESS convert limit orders can be filled",
+                    HttpStatus.BAD_REQUEST);
+        }
+        long now = System.currentTimeMillis();
+        if (now > (Long) row.get("expiredTimestamp")) {
+            UUID reservationId = (UUID) row.get("reservationId");
+            if (reservationId != null) {
+                ledgerService.release(reservationId, "cvtlim-exp:" + orderId);
+            }
+            jdbc.update(
+                    "UPDATE convert_limit_orders SET status = 'EXPIRED' WHERE order_id = ? AND status = 'PROCESS'",
+                    orderId);
+            throw new BusinessException("ORDER_EXPIRED", "Convert limit order expired", HttpStatus.BAD_REQUEST);
+        }
+        String base = (String) row.get("baseAsset");
+        String quote = (String) row.get("quoteAsset");
+        String side = (String) row.get("side");
+        BigDecimal price = (BigDecimal) row.get("limitPrice");
+        if (!force && !limitSatisfied(base, quote, side, price)) {
+            throw new BusinessException(
+                    "LIMIT_NOT_REACHED",
+                    "Simulated market has not crossed limitPrice",
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        UUID reservationId = (UUID) row.get("reservationId");
+        if (reservationId != null) {
+            ledgerService.release(reservationId, "cvtlim-fill-rel:" + orderId);
+        }
+        String from = (String) row.get("fromAsset");
+        String to = (String) row.get("toAsset");
+        BigDecimal fromAmt = (BigDecimal) row.get("fromAmount");
+        BigDecimal toAmt = (BigDecimal) row.get("toAmount");
+        LedgerTxResult tx = ledgerService.convertSpot(
+                accountId, from, fromAmt, to, toAmt, "cvtlim-fill:" + orderId);
+        jdbc.update(
+                """
+                UPDATE convert_limit_orders
+                SET status = 'SUCCESS', ledger_tx_id = ?, reservation_id = NULL
+                WHERE order_id = ? AND status = 'PROCESS'
+                """,
+                tx.txId(),
+                orderId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("orderId", orderId);
+        out.put("status", "SUCCESS");
+        out.put("ledgerTxId", tx.txId().toString());
+        return out;
+    }
+
+    static long parseExpiredTypeMs(String expiredType) {
+        String t = normalizeExpiredType(expiredType);
+        return switch (t) {
+            case "1_D" -> 1 * DAY_MS;
+            case "3_D" -> 3 * DAY_MS;
+            case "7_D" -> 7 * DAY_MS;
+            case "30_D" -> 30 * DAY_MS;
+            default -> throw new BusinessException(
+                    "INVALID_EXPIRED_TYPE", "expiredType must be 1_D|3_D|7_D|30_D", HttpStatus.BAD_REQUEST);
+        };
+    }
+
+    static String normalizeExpiredType(String expiredType) {
+        if (expiredType == null || expiredType.isBlank()) {
+            return "1_D";
+        }
+        String t = expiredType.trim().toUpperCase();
+        if ("1_D".equals(t) || "3_D".equals(t) || "7_D".equals(t) || "30_D".equals(t)) {
+            return t;
+        }
+        throw new BusinessException(
+                "INVALID_EXPIRED_TYPE", "expiredType must be 1_D|3_D|7_D|30_D", HttpStatus.BAD_REQUEST);
+    }
+
+    /** Quote-per-base market from simulated BTC pivot. */
+    boolean limitSatisfied(String base, String quote, String side, BigDecimal limitPrice) {
+        BigDecimal market = marketQuotePerBase(base, quote);
+        if ("BUY".equals(side)) {
+            return market.compareTo(limitPrice) <= 0;
+        }
+        return market.compareTo(limitPrice) >= 0;
+    }
+
+    BigDecimal marketQuotePerBase(String base, String quote) {
+        BigDecimal baseBtc = btcRate(base);
+        BigDecimal quoteBtc = btcRate(quote);
+        return baseBtc.divide(quoteBtc, 18, RoundingMode.HALF_UP);
+    }
+
+    private void expireOpenLimitOrders(UUID accountId) {
+        long now = System.currentTimeMillis();
+        List<Map<String, Object>> expired = jdbc.query(
+                """
+                SELECT order_id, reservation_id
+                FROM convert_limit_orders
+                WHERE account_id = ? AND status = 'PROCESS' AND expired_timestamp_ms < ?
+                FOR UPDATE
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("orderId", rs.getLong("order_id"));
+                    m.put("reservationId", (UUID) rs.getObject("reservation_id"));
+                    return m;
+                },
+                accountId,
+                now);
+        for (Map<String, Object> row : expired) {
+            Long oid = (Long) row.get("orderId");
+            UUID rid = (UUID) row.get("reservationId");
+            if (rid != null) {
+                ledgerService.release(rid, "cvtlim-exp:" + oid);
+            }
+            jdbc.update(
+                    "UPDATE convert_limit_orders SET status = 'EXPIRED', reservation_id = NULL WHERE order_id = ?",
+                    oid);
+        }
+    }
+
+    private Map<String, Object> lockLimitOrder(UUID accountId, Long orderId) {
+        Map<String, Object> row = jdbc.query(
+                """
+                SELECT order_id, account_id, base_asset, quote_asset, side, limit_price,
+                       from_asset, to_asset, from_amount, to_amount, status,
+                       reservation_id, expired_timestamp_ms
+                FROM convert_limit_orders
+                WHERE order_id = ? AND account_id = ?
+                FOR UPDATE
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("orderId", rs.getLong("order_id"));
+                    m.put("accountId", (UUID) rs.getObject("account_id"));
+                    m.put("baseAsset", rs.getString("base_asset"));
+                    m.put("quoteAsset", rs.getString("quote_asset"));
+                    m.put("side", rs.getString("side"));
+                    m.put("limitPrice", rs.getBigDecimal("limit_price"));
+                    m.put("fromAsset", rs.getString("from_asset"));
+                    m.put("toAsset", rs.getString("to_asset"));
+                    m.put("fromAmount", rs.getBigDecimal("from_amount"));
+                    m.put("toAmount", rs.getBigDecimal("to_amount"));
+                    m.put("status", rs.getString("status"));
+                    m.put("reservationId", (UUID) rs.getObject("reservation_id"));
+                    m.put("expiredTimestamp", rs.getLong("expired_timestamp_ms"));
+                    return m;
+                },
+                orderId,
+                accountId);
+        if (row == null) {
+            throw new BusinessException("ORDER_NOT_FOUND", "Unknown convert limit order", HttpStatus.BAD_REQUEST);
+        }
+        return row;
     }
 
     private List<String> convertibleAssets() {

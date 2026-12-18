@@ -37,6 +37,32 @@ class ConvertServiceTest {
     }
 
     @Test
+    void parseExpiredTypeDays() {
+        assertEquals(24L * 60 * 60 * 1000, ConvertService.parseExpiredTypeMs("1_D"));
+        assertEquals(3L * 24 * 60 * 60 * 1000, ConvertService.parseExpiredTypeMs("3_D"));
+        assertEquals(24L * 60 * 60 * 1000, ConvertService.parseExpiredTypeMs(null));
+        assertThrows(BusinessException.class, () -> ConvertService.parseExpiredTypeMs("2_D"));
+    }
+
+    @Test
+    void placeLimitOrderRejectsInvalidSide() {
+        ConvertService svc = new ConvertService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        assertThrows(
+                BusinessException.class,
+                () -> svc.placeLimitOrder(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "BTC",
+                        "USDT",
+                        new BigDecimal("65000"),
+                        "HOLD",
+                        "1_D",
+                        new BigDecimal("0.01"),
+                        null,
+                        "SPOT"));
+    }
+
+    @Test
     void getQuoteRequiresAssets() {
         ConvertService svc = new ConvertService(mock(JdbcTemplate.class), mock(LedgerService.class));
         assertThrows(

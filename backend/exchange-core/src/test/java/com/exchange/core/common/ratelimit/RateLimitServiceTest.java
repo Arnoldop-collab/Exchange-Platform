@@ -39,6 +39,9 @@ class RateLimitServiceTest {
         assertEquals(1, svc.weightFor("GET", "/api/v1/account/info"));
         assertEquals(1, svc.weightFor("POST", "/api/v1/account/enableFastWithdrawSwitch"));
         assertEquals(1, svc.weightFor("POST", "/api/v1/account/disableFastWithdrawSwitch"));
+        assertEquals(40, svc.weightFor("POST", "/api/v1/convert/limit/placeOrder"));
+        assertEquals(40, svc.weightFor("POST", "/api/v1/convert/limit/cancelOrder"));
+        assertEquals(40, svc.weightFor("GET", "/api/v1/convert/limit/queryOpenOrders"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/asset/wallet/balance"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/spot/delist-schedule"));
     }

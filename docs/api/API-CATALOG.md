@@ -146,6 +146,10 @@
 | GET | `/api/v1/convert/exchangeInfo` | Convert 可兑换币对与限额 | M81 |
 | GET | `/api/v1/convert/assetInfo` | Convert 资产精度 | M81 |
 | GET | `/api/v1/convert/tradeFlow` | Convert 成交历史 | M81 |
+| POST | `/api/v1/convert/limit/placeOrder` | Convert 限价单下单（冻结） | M93 |
+| POST | `/api/v1/convert/limit/cancelOrder` | Convert 限价单取消（解冻） | M93 |
+| GET | `/api/v1/convert/limit/queryOpenOrders` | Convert 限价未成交单 | M93 |
+| POST | `/api/v1/ops/convert/limit/fill` | LOCAL 限价单成交（可 force） | M93 |
 | GET | `/api/v1/capital/withdraw/address/list` | 提现地址白名单 | M82 |
 | POST | `/api/v1/ops/capital/withdraw/address` | LOCAL 添加提现白名单地址 | M82 |
 | DELETE | `/api/v1/ops/capital/withdraw/address` | LOCAL 删除提现白名单地址 | M82 |

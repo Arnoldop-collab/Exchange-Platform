@@ -129,6 +129,109 @@ public class ConvertController {
                 UUID.randomUUID().toString());
     }
 
+    /** Binance Spot {@code POST /sapi/v1/convert/limit/placeOrder}. */
+    @PostMapping({"/convert/limit/placeOrder", "/sapi/convert/limit/placeOrder"})
+    public ApiResponse<Map<String, Object>> placeLimitOrder(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String baseAsset,
+            @RequestParam(required = false) String quoteAsset,
+            @RequestParam(required = false) BigDecimal limitPrice,
+            @RequestParam(required = false) String side,
+            @RequestParam(required = false) String expiredType,
+            @RequestParam(required = false) BigDecimal baseAmount,
+            @RequestParam(required = false) BigDecimal quoteAmount,
+            @RequestParam(required = false) String walletType,
+            @RequestBody(required = false) PlaceLimitOrderRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        String base = baseAsset;
+        String quote = quoteAsset;
+        BigDecimal price = limitPrice;
+        String sd = side;
+        String exp = expiredType;
+        BigDecimal baseAmt = baseAmount;
+        BigDecimal quoteAmt = quoteAmount;
+        String wallet = walletType;
+        if (body != null) {
+            if (base == null || base.isBlank()) {
+                base = body.baseAsset();
+            }
+            if (quote == null || quote.isBlank()) {
+                quote = body.quoteAsset();
+            }
+            if (price == null) {
+                price = body.limitPrice();
+            }
+            if (sd == null || sd.isBlank()) {
+                sd = body.side();
+            }
+            if (exp == null || exp.isBlank()) {
+                exp = body.expiredType();
+            }
+            if (baseAmt == null) {
+                baseAmt = body.baseAmount();
+            }
+            if (quoteAmt == null) {
+                quoteAmt = body.quoteAmount();
+            }
+            if (wallet == null || wallet.isBlank()) {
+                wallet = body.walletType();
+            }
+        }
+        return ApiResponse.ok(
+                convertService.placeLimitOrder(
+                        principal.userId(),
+                        accountId,
+                        base,
+                        quote,
+                        price,
+                        sd,
+                        exp,
+                        baseAmt,
+                        quoteAmt,
+                        wallet),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code POST /sapi/v1/convert/limit/cancelOrder}. */
+    @PostMapping({"/convert/limit/cancelOrder", "/sapi/convert/limit/cancelOrder"})
+    public ApiResponse<Map<String, Object>> cancelLimitOrder(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long orderId,
+            @RequestBody(required = false) CancelLimitOrderRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        Long id = orderId;
+        if (id == null && body != null) {
+            id = body.orderId();
+        }
+        return ApiResponse.ok(
+                convertService.cancelLimitOrder(accountId, id), UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/convert/limit/queryOpenOrders}. */
+    @GetMapping({"/convert/limit/queryOpenOrders", "/sapi/convert/limit/queryOpenOrders"})
+    public ApiResponse<Map<String, Object>> queryOpenLimitOrders(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                convertService.queryOpenLimitOrders(accountId), UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: fill PROCESS limit order (force bypasses market check). */
+    @PostMapping({"/ops/convert/limit/fill", "/convert/limit/fill"})
+    public ApiResponse<Map<String, Object>> fillLimitOrder(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long orderId,
+            @RequestParam(required = false, defaultValue = "false") boolean force,
+            @RequestBody(required = false) CancelLimitOrderRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        Long id = orderId;
+        if (id == null && body != null) {
+            id = body.orderId();
+        }
+        return ApiResponse.ok(
+                convertService.fillLimitOrder(accountId, id, force), UUID.randomUUID().toString());
+    }
+
     public record GetQuoteRequest(
             String fromAsset,
             String toAsset,
@@ -138,6 +241,18 @@ public class ConvertController {
             String walletType) {}
 
     public record AcceptQuoteRequest(String quoteId) {}
+
+    public record PlaceLimitOrderRequest(
+            String baseAsset,
+            String quoteAsset,
+            BigDecimal limitPrice,
+            String side,
+            String expiredType,
+            BigDecimal baseAmount,
+            BigDecimal quoteAmount,
+            String walletType) {}
+
+    public record CancelLimitOrderRequest(Long orderId) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(
