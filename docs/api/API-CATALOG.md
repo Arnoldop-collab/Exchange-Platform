@@ -141,6 +141,8 @@
 | GET | `/api/v1/asset/transfer` | 划转历史 | M78 |
 | POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产 | M78 |
 | GET | `/api/v1/asset/assetDividend` | 资产分红记录 | M79 |
+| GET | `/api/v1/asset/ledger-transfer/cloud-mining/queryByPage` | Cloud-Mining 支付/退款历史 | M96 |
+| POST | `/api/v1/ops/asset/ledger-transfer/cloud-mining` | LOCAL 播种 Cloud-Mining 248/249 | M96 |
 | POST | `/api/v1/ops/asset/dividend` | LOCAL 分红发放/扣回 | M79 |
 | POST | `/api/v1/convert/getQuote` | Convert 报价 | M80 |
 | POST | `/api/v1/convert/acceptQuote` | 接受 Convert 报价 | M80 |

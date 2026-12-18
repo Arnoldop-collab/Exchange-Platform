@@ -6,6 +6,7 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.wallet.AssetDividendService;
 import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
+import com.exchange.core.wallet.CloudMiningLedgerService;
 import com.exchange.core.wallet.DustService;
 import com.exchange.core.wallet.WalletBalanceService;
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ public class AssetWalletController {
     private final DustService dustService;
     private final AssetTransferService assetTransferService;
     private final AssetDividendService assetDividendService;
+    private final CloudMiningLedgerService cloudMiningLedgerService;
     private final WalletBalanceService walletBalanceService;
     private final JdbcTemplate jdbc;
 
@@ -39,12 +41,14 @@ public class AssetWalletController {
             DustService dustService,
             AssetTransferService assetTransferService,
             AssetDividendService assetDividendService,
+            CloudMiningLedgerService cloudMiningLedgerService,
             WalletBalanceService walletBalanceService,
             JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
         this.dustService = dustService;
         this.assetTransferService = assetTransferService;
         this.assetDividendService = assetDividendService;
+        this.cloudMiningLedgerService = cloudMiningLedgerService;
         this.walletBalanceService = walletBalanceService;
         this.jdbc = jdbc;
     }
@@ -261,6 +265,55 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/asset/ledger-transfer/cloud-mining/queryByPage}.
+     * {@code endTime} exclusive; returns SUCCESS payment(248)/refund(249) only.
+     */
+    @GetMapping({
+        "/asset/ledger-transfer/cloud-mining/queryByPage",
+        "/sapi/asset/ledger-transfer/cloud-mining/queryByPage"
+    })
+    public ApiResponse<Map<String, Object>> cloudMiningQuery(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam Long startTime,
+            @RequestParam Long endTime,
+            @RequestParam(required = false) Long tranId,
+            @RequestParam(required = false) String clientTranId,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) Integer current,
+            @RequestParam(required = false) Integer size) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                cloudMiningLedgerService.queryByPage(
+                        accountId, startTime, endTime, tranId, clientTranId, asset, current, size),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: seed Cloud-Mining payment(248) or refund(249). */
+    @PostMapping({
+        "/ops/asset/ledger-transfer/cloud-mining",
+        "/ops/asset/cloud-mining"
+    })
+    public ApiResponse<Map<String, Object>> opsCloudMining(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody CloudMiningRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        if (body.type() == null) {
+            throw new BusinessException("TYPE_REQUIRED", "type is required", HttpStatus.BAD_REQUEST);
+        }
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                cloudMiningLedgerService.apply(
+                        principal.userId(),
+                        accountId,
+                        body.asset(),
+                        body.amount(),
+                        body.type(),
+                        body.clientTranId()),
+                UUID.randomUUID().toString());
+    }
+
     public record DustRequest(List<String> asset, String idempotencyKey) {}
 
     public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
@@ -271,6 +324,8 @@ public class AssetWalletController {
 
     public record DividendRequest(
             String asset, BigDecimal amount, Integer direction, String enInfo, String idempotencyKey) {}
+
+    public record CloudMiningRequest(String asset, BigDecimal amount, Integer type, String clientTranId) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(
