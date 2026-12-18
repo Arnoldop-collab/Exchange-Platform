@@ -59,6 +59,9 @@
 | POST | `/api/v1/bnbBurn` | 切换 spotBNBBurn / interestBNBBurn | M85 |
 | GET | `/api/v1/account/info` | VIP 与产品开关（LOCAL 衍生品关闭） | M86 |
 | GET | `/api/v1/account/status` | 账户状态 Normal/Lock | M90 |
+| POST | `/api/v1/account/enableFastWithdrawSwitch` | 开启 Fast Withdraw（LOCAL 偏好） | M92 |
+| POST | `/api/v1/account/disableFastWithdrawSwitch` | 关闭 Fast Withdraw | M92 |
+| GET | `/api/v1/ops/account/fastWithdrawSwitch` | LOCAL 读取 Fast Withdraw 状态 | M92 |
 | GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度（VIP 倍率） | M86/M91 |
 | POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |

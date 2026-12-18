@@ -178,6 +178,11 @@ public class RateLimitService {
                         || p.contains("/sapi/account/status"))) {
             return 1;
         }
+        // Binance Spot POST enable/disableFastWithdrawSwitch weight(IP)=1
+        if ("POST".equals(m)
+                && (p.contains("enableFastWithdrawSwitch") || p.contains("disableFastWithdrawSwitch"))) {
+            return 1;
+        }
         // Binance Spot POST /sapi/v1/capital/withdraw/cancel weight(UID)=900 (LOCAL cap)
         if ("POST".equals(m) && p.contains("/capital/withdraw/cancel")) {
             return Math.max(props.getDefaultWeight(), 40);

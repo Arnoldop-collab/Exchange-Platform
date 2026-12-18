@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.exchange.core.account.FastWithdrawSwitchService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
@@ -53,7 +54,7 @@ class WithdrawCancelServiceTest {
 
         WithdrawApplyService svc = new WithdrawApplyService(
                 jdbc, ledger, mock(WithdrawAddressService.class), mock(AssetTransferService.class),
-                mock(WithdrawQuotaService.class));
+                mock(WithdrawQuotaService.class), mock(FastWithdrawSwitchService.class));
         Map<String, Object> out = svc.cancel(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
         assertTrue((Boolean) out.get("success"));
         assertEquals(WithdrawApplyService.STATUS_CANCELLED, out.get("status"));
@@ -86,7 +87,8 @@ class WithdrawCancelServiceTest {
                 mock(LedgerService.class),
                 mock(WithdrawAddressService.class),
                 mock(AssetTransferService.class),
-                mock(WithdrawQuotaService.class));
+                mock(WithdrawQuotaService.class),
+                mock(FastWithdrawSwitchService.class));
         Map<String, Object> out = svc.complete(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
         assertTrue((Boolean) out.get("success"));
         assertEquals(WithdrawApplyService.STATUS_COMPLETED, out.get("status"));
@@ -118,7 +120,8 @@ class WithdrawCancelServiceTest {
                 mock(LedgerService.class),
                 mock(WithdrawAddressService.class),
                 mock(AssetTransferService.class),
-                mock(WithdrawQuotaService.class));
+                mock(WithdrawQuotaService.class),
+                mock(FastWithdrawSwitchService.class));
         BusinessException ex =
                 assertThrows(BusinessException.class, () -> svc.cancel(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee"));
         assertEquals("WITHDRAW_NOT_CANCELABLE", ex.getCode());

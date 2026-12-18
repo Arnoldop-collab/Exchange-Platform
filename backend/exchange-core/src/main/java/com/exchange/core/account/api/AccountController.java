@@ -6,6 +6,7 @@ import com.exchange.core.account.ApiTradingStatusService;
 import com.exchange.core.account.AccountSapiInfoService;
 import com.exchange.core.account.AccountStatusService;
 import com.exchange.core.account.BnbBurnService;
+import com.exchange.core.account.FastWithdrawSwitchService;
 import com.exchange.core.account.VipFeeService;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
@@ -35,6 +36,7 @@ public class AccountController {
     private final ApiTradingStatusService apiTradingStatusService;
     private final ApiRestrictionsService apiRestrictionsService;
     private final BnbBurnService bnbBurnService;
+    private final FastWithdrawSwitchService fastWithdrawSwitchService;
     private final AccountSapiInfoService accountSapiInfoService;
     private final AccountStatusService accountStatusService;
     private final VipFeeService vipFeeService;
@@ -45,6 +47,7 @@ public class AccountController {
             ApiTradingStatusService apiTradingStatusService,
             ApiRestrictionsService apiRestrictionsService,
             BnbBurnService bnbBurnService,
+            FastWithdrawSwitchService fastWithdrawSwitchService,
             AccountSapiInfoService accountSapiInfoService,
             AccountStatusService accountStatusService,
             VipFeeService vipFeeService,
@@ -53,6 +56,7 @@ public class AccountController {
         this.apiTradingStatusService = apiTradingStatusService;
         this.apiRestrictionsService = apiRestrictionsService;
         this.bnbBurnService = bnbBurnService;
+        this.fastWithdrawSwitchService = fastWithdrawSwitchService;
         this.accountSapiInfoService = accountSapiInfoService;
         this.accountStatusService = accountStatusService;
         this.vipFeeService = vipFeeService;
@@ -138,6 +142,41 @@ public class AccountController {
     }
 
     public record VipLevelRequest(Integer vipLevel) {}
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/account/enableFastWithdrawSwitch}.
+     * LOCAL preference only — does not enable mainnet custody.
+     */
+    @PostMapping({
+        "/account/enableFastWithdrawSwitch",
+        "/sapi/account/enableFastWithdrawSwitch"
+    })
+    public ApiResponse<Map<String, Object>> enableFastWithdrawSwitch(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(
+                fastWithdrawSwitchService.enable(principal.userId()), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/account/disableFastWithdrawSwitch}.
+     */
+    @PostMapping({
+        "/account/disableFastWithdrawSwitch",
+        "/sapi/account/disableFastWithdrawSwitch"
+    })
+    public ApiResponse<Map<String, Object>> disableFastWithdrawSwitch(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(
+                fastWithdrawSwitchService.disable(principal.userId()), UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: read Fast Withdraw Switch preference for smoke. */
+    @GetMapping({"/ops/account/fastWithdrawSwitch", "/account/fastWithdrawSwitch"})
+    public ApiResponse<Map<String, Object>> fastWithdrawSwitchStatus(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(
+                fastWithdrawSwitchService.status(principal.userId()), UUID.randomUUID().toString());
+    }
 
     /**
      * Binance Spot {@code GET /sapi/v1/bnbBurn}: Spot/margin BNB burn preference status.

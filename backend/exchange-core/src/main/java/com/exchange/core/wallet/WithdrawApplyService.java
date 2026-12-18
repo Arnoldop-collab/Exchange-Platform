@@ -1,5 +1,6 @@
 package com.exchange.core.wallet;
 
+import com.exchange.core.account.FastWithdrawSwitchService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
@@ -31,18 +32,21 @@ public class WithdrawApplyService {
     private final WithdrawAddressService withdrawAddressService;
     private final AssetTransferService assetTransferService;
     private final WithdrawQuotaService withdrawQuotaService;
+    private final FastWithdrawSwitchService fastWithdrawSwitchService;
 
     public WithdrawApplyService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             WithdrawAddressService withdrawAddressService,
             AssetTransferService assetTransferService,
-            WithdrawQuotaService withdrawQuotaService) {
+            WithdrawQuotaService withdrawQuotaService,
+            FastWithdrawSwitchService fastWithdrawSwitchService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.withdrawAddressService = withdrawAddressService;
         this.assetTransferService = assetTransferService;
         this.withdrawQuotaService = withdrawQuotaService;
+        this.fastWithdrawSwitchService = fastWithdrawSwitchService;
     }
 
     /**
@@ -135,6 +139,7 @@ public class WithdrawApplyService {
 
         withdrawQuotaService.assertWithinQuota(userId, asset, amount);
 
+        boolean fastWithdraw = fastWithdrawSwitchService.isEnabled(userId);
         int status = pendingTopUp ? STATUS_PENDING_TOP_UP : STATUS_COMPLETED;
         LedgerTxResult tx = ledgerService.simulateWithdraw(debitAccountId, asset, amount, orderId);
         try {
@@ -142,8 +147,8 @@ public class WithdrawApplyService {
                     """
                     INSERT INTO capital_withdraw_applies (
                         ledger_tx_id, account_id, coin, address, address_tag, network,
-                        withdraw_order_id, wallet_type, amount, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        withdraw_order_id, wallet_type, amount, status, fast_withdraw)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     tx.txId(),
                     debitAccountId,
@@ -154,7 +159,8 @@ public class WithdrawApplyService {
                     orderId,
                     wallet,
                     amount,
-                    status);
+                    status,
+                    fastWithdraw);
         } catch (DuplicateKeyException ex) {
             Map<String, Object> again = jdbc.query(
                     """
@@ -188,6 +194,8 @@ public class WithdrawApplyService {
         out.put("reused", tx.reused());
         out.put("walletType", wallet);
         out.put("status", status);
+        out.put("fastWithdraw", fastWithdraw);
+        out.put("transferType", fastWithdraw ? 1 : 0);
         return out;
     }
 
