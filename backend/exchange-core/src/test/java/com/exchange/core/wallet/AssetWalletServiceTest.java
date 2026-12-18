@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.exchange.core.account.VipFeeService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.service.LedgerService;
@@ -22,6 +23,12 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 
 class AssetWalletServiceTest {
+
+    private static VipFeeService vip0() {
+        VipFeeService vip = mock(VipFeeService.class);
+        when(vip.vipLevel(any())).thenReturn(0);
+        return vip;
+    }
 
     @Test
     void bpsToRate() {
@@ -42,10 +49,31 @@ class AssetWalletServiceTest {
             when(rs.getInt("taker_fee_bps")).thenReturn(10);
             return List.of(rm.mapRow(rs, 0));
         });
-        AssetWalletService svc = new AssetWalletService(jdbc, ledger);
-        List<Map<String, Object>> fees = svc.tradeFee("BTCUSDT");
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0());
+        List<Map<String, Object>> fees = svc.tradeFee(UUID.randomUUID(), "BTCUSDT");
         assertEquals(1, fees.size());
         assertEquals("0.001", fees.get(0).get("makerCommission"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void tradeFeeAppliesVipDiscount() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        VipFeeService vip = mock(VipFeeService.class);
+        UUID userId = UUID.randomUUID();
+        when(vip.vipLevel(userId)).thenReturn(5);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+            RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+            java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+            when(rs.getString("symbol")).thenReturn("BTCUSDT");
+            when(rs.getInt("maker_fee_bps")).thenReturn(10);
+            when(rs.getInt("taker_fee_bps")).thenReturn(10);
+            return List.of(rm.mapRow(rs, 0));
+        });
+        List<Map<String, Object>> fees = new AssetWalletService(jdbc, ledger, vip).tradeFee(userId, "BTCUSDT");
+        // VIP5 25% off → 8 bps → 0.0008
+        assertEquals("0.0008", fees.get(0).get("makerCommission"));
     }
 
     @Test
@@ -60,7 +88,7 @@ class AssetWalletServiceTest {
             when(rs.getString("name")).thenReturn("Bitcoin");
             return List.of(rm.mapRow(rs, 0));
         });
-        AssetWalletService svc = new AssetWalletService(jdbc, ledger);
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0());
         Map<String, Object> detail = svc.assetDetail("BTC");
         Map<String, Object> btc = (Map<String, Object>) detail.get("BTC");
         assertFalse((Boolean) btc.get("withdrawStatus"));
@@ -73,8 +101,8 @@ class AssetWalletServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         LedgerService ledger = mock(LedgerService.class);
         when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
-        AssetWalletService svc = new AssetWalletService(jdbc, ledger);
-        assertThrows(BusinessException.class, () -> svc.tradeFee("NOSYMBOL"));
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0());
+        assertThrows(BusinessException.class, () -> svc.tradeFee(UUID.randomUUID(), "NOSYMBOL"));
     }
 
     @Test
@@ -96,7 +124,7 @@ class AssetWalletServiceTest {
             return ex.extractData(rs);
         });
 
-        AssetWalletService svc = new AssetWalletService(jdbc, ledger);
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0());
         List<Map<String, Object>> rows = svc.getUserAsset(accountId, null, true);
         assertEquals(1, rows.size());
         assertEquals("USDT", rows.get(0).get("asset"));
@@ -110,7 +138,7 @@ class AssetWalletServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         LedgerService ledger = mock(LedgerService.class);
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), any())).thenReturn(null);
-        AssetWalletService svc = new AssetWalletService(jdbc, ledger);
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0());
         assertThrows(
                 BusinessException.class,
                 () -> svc.getUserAsset(UUID.randomUUID(), "NOSUCH", false));

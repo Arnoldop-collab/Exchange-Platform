@@ -42,5 +42,16 @@ public class DelistScheduleController {
                 UUID.randomUUID().toString());
     }
 
+    /** LOCAL ops: restore symbol to TRADING after delist. */
+    @PostMapping({"/ops/spot/relist", "/spot/relist"})
+    public ApiResponse<Map<String, Object>> relist(@RequestBody RelistRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(delistScheduleService.relist(body.symbol()), UUID.randomUUID().toString());
+    }
+
     public record ScheduleRequest(long delistTime, List<String> symbols) {}
+
+    public record RelistRequest(String symbol) {}
 }

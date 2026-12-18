@@ -36,6 +36,38 @@ public class DelistScheduleService {
     }
 
     /**
+     * LOCAL ops: restore a delisted symbol to {@code TRADING}.
+     * Does not delete historical delist schedule rows.
+     */
+    @Transactional
+    public Map<String, Object> relist(String symbol) {
+        if (symbol == null || symbol.isBlank()) {
+            throw new BusinessException("SYMBOL_REQUIRED", "symbol is required", HttpStatus.BAD_REQUEST);
+        }
+        String sym = symbol.trim().toUpperCase();
+        int n = jdbc.update(
+                """
+                UPDATE symbols
+                SET status = 'TRADING'
+                WHERE symbol = ? AND status <> 'TRADING'
+                """,
+                sym);
+        if (n < 1) {
+            Integer exists = jdbc.query(
+                    "SELECT 1 FROM symbols WHERE symbol = ?",
+                    rs -> rs.next() ? 1 : null,
+                    sym);
+            if (exists == null) {
+                throw new BusinessException("SYMBOL_NOT_FOUND", "Unknown symbol: " + sym, HttpStatus.BAD_REQUEST);
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("symbol", sym);
+        out.put("status", "TRADING");
+        return out;
+    }
+
+    /**
      * LOCAL ops: schedule symbols for delist.
      *
      * @param delistTimeMs epoch millis; if already due, applied immediately

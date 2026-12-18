@@ -69,7 +69,8 @@ public class AssetWalletController {
     public ApiResponse<List<Map<String, Object>>> tradeFee(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String symbol) {
-        return ApiResponse.ok(assetWalletService.tradeFee(symbol), UUID.randomUUID().toString());
+        return ApiResponse.ok(
+                assetWalletService.tradeFee(principal.userId(), symbol), UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/assetDetail}. */

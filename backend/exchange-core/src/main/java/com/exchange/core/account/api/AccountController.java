@@ -5,6 +5,7 @@ import com.exchange.core.account.ApiRestrictionsService;
 import com.exchange.core.account.ApiTradingStatusService;
 import com.exchange.core.account.AccountSapiInfoService;
 import com.exchange.core.account.BnbBurnService;
+import com.exchange.core.account.VipFeeService;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
@@ -34,6 +35,7 @@ public class AccountController {
     private final ApiRestrictionsService apiRestrictionsService;
     private final BnbBurnService bnbBurnService;
     private final AccountSapiInfoService accountSapiInfoService;
+    private final VipFeeService vipFeeService;
     private final JdbcTemplate jdbc;
 
     public AccountController(
@@ -42,12 +44,14 @@ public class AccountController {
             ApiRestrictionsService apiRestrictionsService,
             BnbBurnService bnbBurnService,
             AccountSapiInfoService accountSapiInfoService,
+            VipFeeService vipFeeService,
             JdbcTemplate jdbc) {
         this.accountInfoService = accountInfoService;
         this.apiTradingStatusService = apiTradingStatusService;
         this.apiRestrictionsService = apiRestrictionsService;
         this.bnbBurnService = bnbBurnService;
         this.accountSapiInfoService = accountSapiInfoService;
+        this.vipFeeService = vipFeeService;
         this.jdbc = jdbc;
     }
 
@@ -108,6 +112,20 @@ public class AccountController {
     public ApiResponse<Map<String, Object>> accountInfo(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(accountSapiInfoService.info(principal.userId()), UUID.randomUUID().toString());
     }
+
+    /** LOCAL ops: set Spot VIP level (affects commission / tradeFee projection). */
+    @PostMapping({"/ops/account/vipLevel", "/account/vipLevel"})
+    public ApiResponse<Map<String, Object>> setVipLevel(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody VipLevelRequest body) {
+        if (body == null || body.vipLevel() == null) {
+            throw new BusinessException("VIP_REQUIRED", "vipLevel is required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                vipFeeService.setVipLevel(principal.userId(), body.vipLevel()),
+                UUID.randomUUID().toString());
+    }
+
+    public record VipLevelRequest(Integer vipLevel) {}
 
     /**
      * Binance Spot {@code GET /sapi/v1/bnbBurn}: Spot/margin BNB burn preference status.

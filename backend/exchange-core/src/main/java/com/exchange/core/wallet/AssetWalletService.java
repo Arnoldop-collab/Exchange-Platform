@@ -1,5 +1,6 @@
 package com.exchange.core.wallet;
 
+import com.exchange.core.account.VipFeeService;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.service.LedgerService;
@@ -26,14 +27,17 @@ public class AssetWalletService {
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final VipFeeService vipFeeService;
 
-    public AssetWalletService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public AssetWalletService(JdbcTemplate jdbc, LedgerService ledgerService, VipFeeService vipFeeService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.vipFeeService = vipFeeService;
     }
 
-    /** Binance Spot {@code GET /sapi/v1/asset/tradeFee}. */
-    public List<Map<String, Object>> tradeFee(String symbol) {
+    /** Binance Spot {@code GET /sapi/v1/asset/tradeFee} (account VIP-adjusted). */
+    public List<Map<String, Object>> tradeFee(UUID userId, String symbol) {
+        int vip = vipFeeService.vipLevel(userId);
         StringBuilder sql = new StringBuilder(
                 """
                 SELECT symbol, maker_fee_bps, taker_fee_bps
@@ -49,10 +53,12 @@ public class AssetWalletService {
         List<Map<String, Object>> rows = jdbc.query(
                 sql.toString(),
                 (rs, i) -> {
+                    int maker = VipFeeService.applyDiscount(rs.getInt("maker_fee_bps"), vip);
+                    int taker = VipFeeService.applyDiscount(rs.getInt("taker_fee_bps"), vip);
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("symbol", rs.getString("symbol"));
-                    m.put("makerCommission", bpsToRate(rs.getInt("maker_fee_bps")));
-                    m.put("takerCommission", bpsToRate(rs.getInt("taker_fee_bps")));
+                    m.put("makerCommission", bpsToRate(maker));
+                    m.put("takerCommission", bpsToRate(taker));
                     return m;
                 },
                 args.toArray());

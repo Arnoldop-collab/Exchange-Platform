@@ -111,7 +111,8 @@
 | M85 | Spot BNB Burn 偏好 | 完成验收 | 见 `docs/development/M85-ACCEPTANCE.md` |
 | M86 | Spot 提现额度/账户信息/钱包余额 | 完成验收 | 见 `docs/development/M86-ACCEPTANCE.md` |
 | M87 | Spot 下架计划 delist-schedule | 完成验收 | 见 `docs/development/M87-ACCEPTANCE.md` |
-| M88+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M88 | Spot VIP 费率 + 复牌 | 完成验收 | 见 `docs/development/M88-ACCEPTANCE.md` |
+| M89+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

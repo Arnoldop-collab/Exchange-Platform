@@ -27,11 +27,17 @@ public class AccountInfoService {
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
     private final BnbBurnService bnbBurnService;
+    private final VipFeeService vipFeeService;
 
-    public AccountInfoService(JdbcTemplate jdbc, LedgerService ledgerService, BnbBurnService bnbBurnService) {
+    public AccountInfoService(
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            BnbBurnService bnbBurnService,
+            VipFeeService vipFeeService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.bnbBurnService = bnbBurnService;
+        this.vipFeeService = vipFeeService;
     }
 
     public Map<String, Object> account(UUID userId, boolean omitZeroBalances) {
@@ -79,6 +85,9 @@ public class AccountInfoService {
             makerBps = ((Number) fees.get("maker")).intValue();
             takerBps = ((Number) fees.get("taker")).intValue();
         }
+        int vip = vipFeeService.vipLevel(userId);
+        makerBps = VipFeeService.applyDiscount(makerBps, vip);
+        takerBps = VipFeeService.applyDiscount(takerBps, vip);
 
         List<Map<String, Object>> balances = new ArrayList<>();
         for (BalanceView b : ledgerService.listBalances(accountId)) {
@@ -162,6 +171,9 @@ public class AccountInfoService {
         }
         int makerBps = ((Number) fees.get("maker")).intValue();
         int takerBps = ((Number) fees.get("taker")).intValue();
+        int vip = vipFeeService.vipLevel(userId);
+        makerBps = VipFeeService.applyDiscount(makerBps, vip);
+        takerBps = VipFeeService.applyDiscount(takerBps, vip);
         boolean spotBnbBurn = bnbBurnService.isSpotBnbBurn(userId);
         return commissionBody(sym, makerBps, takerBps, spotBnbBurn);
     }
