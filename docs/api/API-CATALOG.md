@@ -76,7 +76,7 @@
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList） | M73/M90 |
-| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（LOCAL 网络） | M74 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（含 withdrawInternalMin/depositDust） | M74/M95 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
 | GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |

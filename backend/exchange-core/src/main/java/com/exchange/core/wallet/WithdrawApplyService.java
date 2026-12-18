@@ -33,6 +33,7 @@ public class WithdrawApplyService {
     private final AssetTransferService assetTransferService;
     private final WithdrawQuotaService withdrawQuotaService;
     private final FastWithdrawSwitchService fastWithdrawSwitchService;
+    private final CapitalConfigService capitalConfigService;
 
     public WithdrawApplyService(
             JdbcTemplate jdbc,
@@ -40,13 +41,15 @@ public class WithdrawApplyService {
             WithdrawAddressService withdrawAddressService,
             AssetTransferService assetTransferService,
             WithdrawQuotaService withdrawQuotaService,
-            FastWithdrawSwitchService fastWithdrawSwitchService) {
+            FastWithdrawSwitchService fastWithdrawSwitchService,
+            CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.withdrawAddressService = withdrawAddressService;
         this.assetTransferService = assetTransferService;
         this.withdrawQuotaService = withdrawQuotaService;
         this.fastWithdrawSwitchService = fastWithdrawSwitchService;
+        this.capitalConfigService = capitalConfigService;
     }
 
     /**
@@ -140,6 +143,15 @@ public class WithdrawApplyService {
         withdrawQuotaService.assertWithinQuota(userId, asset, amount);
 
         boolean fastWithdraw = fastWithdrawSwitchService.isEnabled(userId);
+        if (fastWithdraw) {
+            BigDecimal internalMin = capitalConfigService.withdrawInternalMin(asset);
+            if (amount.compareTo(internalMin) < 0) {
+                throw new BusinessException(
+                        "WITHDRAW_INTERNAL_MIN",
+                        "Fast Withdraw amount below withdrawInternalMin (" + plain(internalMin) + ")",
+                        HttpStatus.BAD_REQUEST);
+            }
+        }
         int status = pendingTopUp ? STATUS_PENDING_TOP_UP : STATUS_COMPLETED;
         LedgerTxResult tx = ledgerService.simulateWithdraw(debitAccountId, asset, amount, orderId);
         try {
@@ -377,6 +389,10 @@ public class WithdrawApplyService {
 
     static String toBinanceId(UUID txId) {
         return txId.toString().replace("-", "");
+    }
+
+    private static String plain(BigDecimal v) {
+        return v.stripTrailingZeros().toPlainString();
     }
 
     private record ApplyRow(

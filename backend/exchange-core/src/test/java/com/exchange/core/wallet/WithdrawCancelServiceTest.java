@@ -54,7 +54,8 @@ class WithdrawCancelServiceTest {
 
         WithdrawApplyService svc = new WithdrawApplyService(
                 jdbc, ledger, mock(WithdrawAddressService.class), mock(AssetTransferService.class),
-                mock(WithdrawQuotaService.class), mock(FastWithdrawSwitchService.class));
+                mock(WithdrawQuotaService.class), mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
         Map<String, Object> out = svc.cancel(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
         assertTrue((Boolean) out.get("success"));
         assertEquals(WithdrawApplyService.STATUS_CANCELLED, out.get("status"));
@@ -88,7 +89,8 @@ class WithdrawCancelServiceTest {
                 mock(WithdrawAddressService.class),
                 mock(AssetTransferService.class),
                 mock(WithdrawQuotaService.class),
-                mock(FastWithdrawSwitchService.class));
+                mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
         Map<String, Object> out = svc.complete(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
         assertTrue((Boolean) out.get("success"));
         assertEquals(WithdrawApplyService.STATUS_COMPLETED, out.get("status"));
@@ -121,7 +123,8 @@ class WithdrawCancelServiceTest {
                 mock(WithdrawAddressService.class),
                 mock(AssetTransferService.class),
                 mock(WithdrawQuotaService.class),
-                mock(FastWithdrawSwitchService.class));
+                mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
         BusinessException ex =
                 assertThrows(BusinessException.class, () -> svc.cancel(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee"));
         assertEquals("WITHDRAW_NOT_CANCELABLE", ex.getCode());

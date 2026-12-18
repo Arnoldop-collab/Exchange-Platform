@@ -312,7 +312,8 @@ public class CapitalHistoryService {
                     m.put("coin", rs.getString("asset_code"));
                     m.put("status", st);
                     m.put("address", applyAddr == null || applyAddr.isBlank() ? "LOCAL" : applyAddr);
-                    m.put("txId", rs.getString("idempotency_key"));
+                    // Binance 2024-06: internal/fast withdraws project txId as "Off-chain transfer"
+                    m.put("txId", fast ? "Off-chain transfer" : rs.getString("idempotency_key"));
                     m.put("applyTime", APPLY_FMT.format(inst));
                     m.put("network", applyNet == null || applyNet.isBlank() ? "LOCAL" : applyNet);
                     m.put("transferType", fast ? 1 : 0);

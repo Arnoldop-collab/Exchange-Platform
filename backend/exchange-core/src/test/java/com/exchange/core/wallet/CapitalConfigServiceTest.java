@@ -4,17 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 
 class CapitalConfigServiceTest {
@@ -38,7 +42,7 @@ class CapitalConfigServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void configGetAllIncludesLocalNetwork() {
+    void configGetAllIncludesLocalNetwork() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -46,6 +50,17 @@ class CapitalConfigServiceTest {
             m.put("name", "Tether USD");
             return List.of(m);
         });
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("1"));
+                    when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.01"));
+                    when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("1"));
+                    when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
+                    return ex.extractData(rs);
+                });
         LedgerService ledger = mock(LedgerService.class);
         when(ledger.listBalances(any())).thenReturn(List.of());
         CapitalConfigService svc = new CapitalConfigService(jdbc, ledger);
@@ -54,5 +69,22 @@ class CapitalConfigServiceTest {
         assertEquals("USDT", rows.get(0).get("coin"));
         List<Map<String, Object>> nets = (List<Map<String, Object>>) rows.get(0).get("networkList");
         assertEquals("LOCAL", nets.get(0).get("network"));
+        assertEquals("1", nets.get(0).get("withdrawInternalMin"));
+        assertEquals("0.01", nets.get(0).get("depositDust"));
+    }
+
+    @Test
+    void withdrawInternalMinDefaultsWhenMissing() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("XYZ")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(false);
+                    return ex.extractData(rs);
+                });
+        assertEquals(0, new CapitalConfigService(jdbc, mock(LedgerService.class))
+                .withdrawInternalMin("XYZ")
+                .compareTo(BigDecimal.ZERO));
     }
 }

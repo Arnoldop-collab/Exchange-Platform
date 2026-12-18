@@ -74,10 +74,29 @@ public class CapitalConfigService {
             row.put("storage", "0");
             row.put("isLegalMoney", false);
             row.put("trading", true);
-            row.put("networkList", List.of(localNetwork(coin)));
+            row.put("networkList", List.of(localNetwork(coin, networkLimits(coin))));
             out.add(row);
         }
         return out;
+    }
+
+    /**
+     * LOCAL Fast Withdraw / internal transfer minimum for {@code coin} on LOCAL network.
+     * Missing row → default {@code 0} (no gate).
+     */
+    public BigDecimal withdrawInternalMin(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        return networkLimits(coin.trim().toUpperCase()).withdrawInternalMin();
+    }
+
+    /** LOCAL deposit dust threshold (amounts below are not credited on chain; LOCAL reference). */
+    public BigDecimal depositDust(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        return networkLimits(coin.trim().toUpperCase()).depositDust();
     }
 
     /**
@@ -220,7 +239,28 @@ public class CapitalConfigService {
                 args.toArray());
     }
 
-    private static Map<String, Object> localNetwork(String coin) {
+    private NetworkLimits networkLimits(String coin) {
+        NetworkLimits row = jdbc.query(
+                """
+                SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max
+                FROM capital_network_limits
+                WHERE asset_code = ? AND network = 'LOCAL'
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return new NetworkLimits(
+                            rs.getBigDecimal("withdraw_internal_min"),
+                            rs.getBigDecimal("deposit_dust"),
+                            rs.getBigDecimal("withdraw_min"),
+                            rs.getBigDecimal("withdraw_max"));
+                },
+                coin);
+        return row == null ? NetworkLimits.DEFAULTS : row;
+    }
+
+    private static Map<String, Object> localNetwork(String coin, NetworkLimits lim) {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("network", NETWORK_LOCAL);
         n.put("coin", coin);
@@ -237,10 +277,10 @@ public class CapitalConfigService {
         n.put("addressRegex", "^LOCAL-[A-Z0-9]+-[a-f0-9]{16}$");
         n.put("memoRegex", "");
         n.put("withdrawFee", "0");
-        n.put("withdrawMin", "0");
-        n.put("withdrawMax", "9999999999");
-        n.put("withdrawInternalMin", "0");
-        n.put("depositDust", "0");
+        n.put("withdrawMin", plain(lim.withdrawMin()));
+        n.put("withdrawMax", plain(lim.withdrawMax()));
+        n.put("withdrawInternalMin", plain(lim.withdrawInternalMin()));
+        n.put("depositDust", plain(lim.depositDust()));
         n.put("minConfirm", 1);
         n.put("unLockConfirm", 0);
         n.put("sameAddress", false);
@@ -250,6 +290,15 @@ public class CapitalConfigService {
         n.put("contractAddressUrl", "");
         n.put("contractAddress", "");
         return n;
+    }
+
+    private record NetworkLimits(
+            BigDecimal withdrawInternalMin,
+            BigDecimal depositDust,
+            BigDecimal withdrawMin,
+            BigDecimal withdrawMax) {
+        static final NetworkLimits DEFAULTS = new NetworkLimits(
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("9999999999"));
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {

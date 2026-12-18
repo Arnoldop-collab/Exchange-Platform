@@ -38,7 +38,8 @@ class WithdrawApplyServiceTest {
                 mock(WithdrawAddressService.class),
                 mock(AssetTransferService.class),
                 mock(WithdrawQuotaService.class),
-                mock(FastWithdrawSwitchService.class));
+                mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
@@ -64,7 +65,8 @@ class WithdrawApplyServiceTest {
                 whitelist,
                 mock(AssetTransferService.class),
                 mock(WithdrawQuotaService.class),
-                mock(FastWithdrawSwitchService.class));
+                mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
@@ -88,6 +90,7 @@ class WithdrawApplyServiceTest {
         AssetTransferService transfers = mock(AssetTransferService.class);
         WithdrawQuotaService quota = mock(WithdrawQuotaService.class);
         FastWithdrawSwitchService fast = mock(FastWithdrawSwitchService.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
         UUID userId = UUID.randomUUID();
         UUID spotId = UUID.randomUUID();
         UUID fundingId = UUID.randomUUID();
@@ -103,7 +106,8 @@ class WithdrawApplyServiceTest {
         when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
 
-        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist, transfers, quota, fast);
+        WithdrawApplyService svc =
+                new WithdrawApplyService(jdbc, ledger, whitelist, transfers, quota, fast, capital);
         Map<String, Object> out = svc.apply(
                 userId, spotId, "USDT", "LOCAL-USDT-x", new BigDecimal("2"), "LOCAL", "", "wd-f1", 1);
         assertEquals("aaaaaaaabbbbccccddddeeeeeeeeeeee", out.get("id"));
@@ -124,12 +128,14 @@ class WithdrawApplyServiceTest {
         AssetTransferService transfers = mock(AssetTransferService.class);
         WithdrawQuotaService quota = mock(WithdrawQuotaService.class);
         FastWithdrawSwitchService fast = mock(FastWithdrawSwitchService.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
         UUID userId = UUID.randomUUID();
         UUID spotId = UUID.randomUUID();
         UUID txId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 
         when(whitelist.hasWhitelist(spotId, "USDT")).thenReturn(true);
         when(fast.isEnabled(userId)).thenReturn(true);
+        when(capital.withdrawInternalMin("USDT")).thenReturn(new BigDecimal("1"));
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(spotId), eq("wd-fast")))
                 .thenReturn(null);
         when(ledger.simulateWithdraw(eq(spotId), eq("USDT"), eq(new BigDecimal("3")), eq("wd-fast")))
@@ -137,10 +143,48 @@ class WithdrawApplyServiceTest {
         when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
 
-        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist, transfers, quota, fast);
+        WithdrawApplyService svc =
+                new WithdrawApplyService(jdbc, ledger, whitelist, transfers, quota, fast, capital);
         Map<String, Object> out = svc.apply(
                 userId, spotId, "USDT", "LOCAL-USDT-x", new BigDecimal("3"), "LOCAL", "", "wd-fast", 0);
         assertTrue((Boolean) out.get("fastWithdraw"));
         assertEquals(1, out.get("transferType"));
+    }
+
+    @Test
+    void fastWithdrawRejectsBelowInternalMin() {
+        WithdrawAddressService whitelist = mock(WithdrawAddressService.class);
+        FastWithdrawSwitchService fast = mock(FastWithdrawSwitchService.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        UUID userId = UUID.randomUUID();
+        UUID spotId = UUID.randomUUID();
+        when(whitelist.hasWhitelist(spotId, "USDT")).thenReturn(true);
+        when(fast.isEnabled(userId)).thenReturn(true);
+        when(capital.withdrawInternalMin("USDT")).thenReturn(new BigDecimal("1"));
+
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(spotId), eq("wd-tiny")))
+                .thenReturn(null);
+        WithdrawApplyService svc = new WithdrawApplyService(
+                jdbc,
+                mock(LedgerService.class),
+                whitelist,
+                mock(AssetTransferService.class),
+                mock(WithdrawQuotaService.class),
+                fast,
+                capital);
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.apply(
+                        userId,
+                        spotId,
+                        "USDT",
+                        "LOCAL-USDT-x",
+                        new BigDecimal("0.5"),
+                        "LOCAL",
+                        "",
+                        "wd-tiny",
+                        0));
+        assertEquals("WITHDRAW_INTERNAL_MIN", ex.getCode());
     }
 }
