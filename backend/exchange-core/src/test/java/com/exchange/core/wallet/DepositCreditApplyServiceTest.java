@@ -1,0 +1,84 @@
+package com.exchange.core.wallet;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
+import com.exchange.core.ledger.service.LedgerService;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
+
+class DepositCreditApplyServiceTest {
+
+    @Test
+    void creditApplyRequiresIdOrTx() {
+        DepositCreditApplyService svc =
+                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.creditApply(UUID.randomUUID(), UUID.randomUUID(), null, null));
+        assertEquals("DEPOSIT_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void creditApplyCreditsWaitingConfirm() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        UUID accountId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        UUID ledgerTx = UUID.randomUUID();
+        when(jdbc.query(contains("FOR UPDATE"), any(ResultSetExtractor.class), eq(42L), eq(accountId)))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getLong("id")).thenReturn(42L);
+                    when(rs.getString("coin")).thenReturn("USDT");
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("25"));
+                    when(rs.getShort("status")).thenReturn((short) DepositCreditApplyService.STATUS_WAITING_CONFIRM);
+                    when(rs.getString("tx_id")).thenReturn("arr-tx-1");
+                    return ex.extractData(rs);
+                });
+        when(ledger.simulateDeposit(eq(accountId), eq("USDT"), eq(new BigDecimal("25")), eq("depcredit:42")))
+                .thenReturn(new LedgerTxResult(ledgerTx, "depcredit:42", false));
+        when(jdbc.update(contains("UPDATE capital_deposit_arrivals"), any(), any(), any(), any(), any(), any()))
+                .thenReturn(1);
+
+        Map<String, Object> out = new DepositCreditApplyService(jdbc, ledger)
+                .creditApply(userId, accountId, 42L, null);
+        assertEquals("000000", out.get("code"));
+        assertTrue((Boolean) out.get("success"));
+        assertTrue((Boolean) out.get("data"));
+        verify(ledger).simulateDeposit(accountId, "USDT", new BigDecimal("25"), "depcredit:42");
+    }
+
+    @Test
+    void seedRejectsSuccessStatus() {
+        DepositCreditApplyService svc =
+                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        assertThrows(
+                BusinessException.class,
+                () -> svc.seedArrival(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "USDT",
+                        BigDecimal.ONE,
+                        "tx",
+                        DepositCreditApplyService.STATUS_SUCCESS,
+                        "",
+                        ""));
+    }
+}

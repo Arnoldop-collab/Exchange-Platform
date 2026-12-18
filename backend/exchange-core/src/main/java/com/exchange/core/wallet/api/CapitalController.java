@@ -6,6 +6,7 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.wallet.AccountSnapshotService;
 import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.CapitalHistoryService;
+import com.exchange.core.wallet.DepositCreditApplyService;
 import com.exchange.core.wallet.SystemStatusService;
 import com.exchange.core.wallet.WithdrawAddressService;
 import com.exchange.core.wallet.WithdrawApplyService;
@@ -39,6 +40,7 @@ public class CapitalController {
     private final WithdrawAddressService withdrawAddressService;
     private final WithdrawApplyService withdrawApplyService;
     private final WithdrawQuotaService withdrawQuotaService;
+    private final DepositCreditApplyService depositCreditApplyService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
@@ -49,6 +51,7 @@ public class CapitalController {
             WithdrawAddressService withdrawAddressService,
             WithdrawApplyService withdrawApplyService,
             WithdrawQuotaService withdrawQuotaService,
+            DepositCreditApplyService depositCreditApplyService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
@@ -57,6 +60,7 @@ public class CapitalController {
         this.withdrawAddressService = withdrawAddressService;
         this.withdrawApplyService = withdrawApplyService;
         this.withdrawQuotaService = withdrawQuotaService;
+        this.depositCreditApplyService = depositCreditApplyService;
         this.jdbc = jdbc;
     }
 
@@ -72,6 +76,53 @@ public class CapitalController {
         int status = body.get("status") instanceof Number n ? n.intValue() : 0;
         String msg = body.get("msg") == null ? null : String.valueOf(body.get("msg"));
         return ApiResponse.ok(systemStatusService.set(status, msg), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/capital/deposit/credit-apply}:
+     * one-click credit for expired/wrong/waiting-confirm LOCAL arrivals.
+     */
+    @PostMapping({"/capital/deposit/credit-apply", "/sapi/capital/deposit/credit-apply"})
+    public ApiResponse<Map<String, Object>> depositCreditApply(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long depositId,
+            @RequestParam(required = false) String txId,
+            @RequestBody(required = false) DepositCreditApplyRequest body) {
+        UUID accountId = requireSpotAccount(principal.userId());
+        Long id = depositId;
+        String tx = txId;
+        if (body != null) {
+            if (id == null) {
+                id = body.depositId();
+            }
+            if (tx == null || tx.isBlank()) {
+                tx = body.txId();
+            }
+        }
+        return ApiResponse.ok(
+                depositCreditApplyService.creditApply(principal.userId(), accountId, id, tx),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: seed a deposit arrival awaiting credit (status 7/8). */
+    @PostMapping({"/ops/capital/deposit/arrival", "/capital/deposit/arrival"})
+    public ApiResponse<Map<String, Object>> seedDepositArrival(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody DepositArrivalRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                depositCreditApplyService.seedArrival(
+                        principal.userId(),
+                        accountId,
+                        body.coin(),
+                        body.amount(),
+                        body.txId(),
+                        body.status(),
+                        body.address(),
+                        body.addressTag()),
+                UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/capital/deposit/hisrec}. */
@@ -327,6 +378,16 @@ public class CapitalController {
             Boolean pendingTopUp) {}
 
     public record WithdrawCancelRequest(String id) {}
+
+    public record DepositCreditApplyRequest(Long depositId, String txId) {}
+
+    public record DepositArrivalRequest(
+            String coin,
+            BigDecimal amount,
+            String txId,
+            Integer status,
+            String address,
+            String addressTag) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

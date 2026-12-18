@@ -106,9 +106,10 @@
 | M91 | Spot VIP 提现额度 + pending 完成 | VIP 倍率 wdQuota；status7→6 complete | 见 M91-ACCEPTANCE |
 | M92 | Spot Fast Withdraw Switch | enable/disable + apply 内部划转投影 | 见 M92-ACCEPTANCE |
 | M93 | Spot Convert limit 订单 | place/cancel/queryOpenOrders + 冻结成交 | 见 M93-ACCEPTANCE |
-| M94 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M95 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M96 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M94 | Spot 充值一键上账 | deposit/credit-apply + arrival 状态机 | 见 M94-ACCEPTANCE |
+| M95 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M96 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M97 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

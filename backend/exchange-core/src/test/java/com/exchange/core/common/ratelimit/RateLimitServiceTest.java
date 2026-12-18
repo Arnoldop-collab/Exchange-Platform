@@ -42,6 +42,7 @@ class RateLimitServiceTest {
         assertEquals(40, svc.weightFor("POST", "/api/v1/convert/limit/placeOrder"));
         assertEquals(40, svc.weightFor("POST", "/api/v1/convert/limit/cancelOrder"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/convert/limit/queryOpenOrders"));
+        assertEquals(1, svc.weightFor("POST", "/api/v1/capital/deposit/credit-apply"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/asset/wallet/balance"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/spot/delist-schedule"));
     }

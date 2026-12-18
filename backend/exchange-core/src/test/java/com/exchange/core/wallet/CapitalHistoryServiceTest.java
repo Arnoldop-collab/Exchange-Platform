@@ -86,6 +86,10 @@ class CapitalHistoryServiceTest {
         when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
                 .thenAnswer(inv -> {
                     String sql = inv.getArgument(0);
+                    if (sql.contains("insert_time_ms")) {
+                        assertTrue(sql.contains("tx_id = ?"));
+                        return List.of();
+                    }
                     assertTrue(sql.contains("idempotency_key = ?"));
                     RowMapper<Map<String, Object>> rm = inv.getArgument(1);
                     java.sql.ResultSet rs = mock(java.sql.ResultSet.class);

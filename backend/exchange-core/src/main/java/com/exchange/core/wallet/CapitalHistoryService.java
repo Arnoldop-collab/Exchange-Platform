@@ -50,6 +50,30 @@ public class CapitalHistoryService {
         TimeWindow w = window(startTime, endTime);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
+        List<Map<String, Object>> merged = new ArrayList<>();
+        // Credited arrivals + legacy DEPOSIT_SIM (status 1). Skip ledger rows already linked from arrivals.
+        if (status == null || status == 1) {
+            merged.addAll(ledgerDepositRows(accountId, coin, w, includeSource, txId));
+            merged.addAll(arrivalRows(accountId, coin, 1, w, includeSource, txId));
+        }
+        if (status == null || status == 7 || status == 8) {
+            if (status == null) {
+                merged.addAll(arrivalRows(accountId, coin, 7, w, includeSource, txId));
+                merged.addAll(arrivalRows(accountId, coin, 8, w, includeSource, txId));
+            } else {
+                merged.addAll(arrivalRows(accountId, coin, status, w, includeSource, txId));
+            }
+        }
+        merged.sort((a, b) -> Long.compare((Long) b.get("insertTime"), (Long) a.get("insertTime")));
+        if (off >= merged.size()) {
+            return List.of();
+        }
+        int to = Math.min(merged.size(), off + lim);
+        return merged.subList(off, to);
+    }
+
+    private List<Map<String, Object>> ledgerDepositRows(
+            UUID accountId, String coin, TimeWindow w, boolean includeSource, String txId) {
         StringBuilder sql = new StringBuilder(
                 """
                 SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.credit AS amount,
@@ -65,6 +89,10 @@ public class CapitalHistoryService {
                   AND la.owner_account_id = ?
                   AND la.account_class = 'USER_AVAILABLE'
                   AND lt.created_at >= ? AND lt.created_at <= ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM capital_deposit_arrivals a
+                      WHERE a.ledger_tx_id = lt.id
+                  )
                 """);
         List<Object> args = new ArrayList<>();
         args.add(accountId);
@@ -78,13 +106,7 @@ public class CapitalHistoryService {
             sql.append(" AND lt.idempotency_key = ?");
             args.add(txId.trim());
         }
-        // LOCAL sims are always success (Binance status 1)
-        if (status != null && status != 1) {
-            return List.of();
-        }
-        sql.append(" ORDER BY lt.created_at DESC, lt.id DESC LIMIT ? OFFSET ?");
-        args.add(lim);
-        args.add(off);
+        sql.append(" ORDER BY lt.created_at DESC, lt.id DESC");
         return jdbc.query(
                 sql.toString(),
                 (rs, i) -> {
@@ -112,6 +134,66 @@ public class CapitalHistoryService {
                     m.put("walletType", 0);
                     if (includeSource) {
                         m.put("sourceAddress", localSourceAddress(asset, ledgerTxId));
+                    }
+                    return m;
+                },
+                args.toArray());
+    }
+
+    private List<Map<String, Object>> arrivalRows(
+            UUID accountId, String coin, int status, TimeWindow w, boolean includeSource, String txId) {
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT id, coin, amount, network, address, address_tag, tx_id, status,
+                       insert_time_ms, complete_time_ms, ledger_tx_id
+                FROM capital_deposit_arrivals
+                WHERE account_id = ?
+                  AND status = ?
+                  AND insert_time_ms >= ? AND insert_time_ms <= ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(accountId);
+        args.add(status);
+        args.add(w.start().toInstant().toEpochMilli());
+        args.add(w.end().toInstant().toEpochMilli());
+        if (coin != null && !coin.isBlank()) {
+            sql.append(" AND coin = ?");
+            args.add(coin.trim().toUpperCase());
+        }
+        if (txId != null && !txId.isBlank()) {
+            sql.append(" AND tx_id = ?");
+            args.add(txId.trim());
+        }
+        sql.append(" ORDER BY insert_time_ms DESC, id DESC");
+        return jdbc.query(
+                sql.toString(),
+                (rs, i) -> {
+                    long insertMs = rs.getLong("insert_time_ms");
+                    Long completeMs = rs.getObject("complete_time_ms") == null
+                            ? null
+                            : rs.getLong("complete_time_ms");
+                    String asset = rs.getString("coin");
+                    UUID ledgerTxId = (UUID) rs.getObject("ledger_tx_id");
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", String.valueOf(rs.getLong("id")));
+                    m.put("amount", plain(rs.getBigDecimal("amount")));
+                    m.put("coin", asset);
+                    m.put("network", rs.getString("network"));
+                    m.put("status", (int) rs.getShort("status"));
+                    m.put("address", rs.getString("address"));
+                    m.put("addressTag", rs.getString("address_tag"));
+                    m.put("txId", rs.getString("tx_id"));
+                    m.put("insertTime", insertMs);
+                    m.put("completeTime", completeMs == null ? insertMs : completeMs);
+                    m.put("transferType", 0);
+                    m.put("confirmTimes", status == 1 ? "1/1" : "0/1");
+                    m.put("unlockConfirm", 0);
+                    m.put("walletType", 0);
+                    if (includeSource) {
+                        m.put(
+                                "sourceAddress",
+                                localSourceAddress(
+                                        asset, ledgerTxId == null ? new UUID(0L, rs.getLong("id")) : ledgerTxId));
                     }
                     return m;
                 },

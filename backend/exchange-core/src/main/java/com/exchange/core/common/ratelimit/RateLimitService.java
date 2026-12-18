@@ -172,6 +172,10 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.contains("/accountSnapshot"))) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot POST /sapi/v1/capital/deposit/credit-apply weight(IP)=1
+        if ("POST".equals(m) && p.contains("/capital/deposit/credit-apply")) {
+            return 1;
+        }
         // Binance Spot GET /sapi/v1/capital/deposit/hisrec|address weight = 1|/10
         if ("GET".equals(m) && (p.contains("/capital/deposit/"))) {
             return p.contains("/address") ? Math.max(props.getDefaultWeight(), 10) : 1;
