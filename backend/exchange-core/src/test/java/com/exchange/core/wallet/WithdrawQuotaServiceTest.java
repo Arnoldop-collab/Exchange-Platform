@@ -27,6 +27,18 @@ class WithdrawQuotaServiceTest {
     }
 
     @Test
+    void vipQuotaMultipliersFollowPublicRatios() {
+        assertEquals(1, WithdrawQuotaService.vipQuotaMultiplier(0));
+        assertEquals(1, WithdrawQuotaService.vipQuotaMultiplier(3));
+        assertEquals(2, WithdrawQuotaService.vipQuotaMultiplier(4));
+        assertEquals(3, WithdrawQuotaService.vipQuotaMultiplier(5));
+        assertEquals(12, WithdrawQuotaService.vipQuotaMultiplier(9));
+        assertEquals(
+                new BigDecimal("30000.00000000"),
+                WithdrawQuotaService.effectiveQuota(new BigDecimal("10000"), 5));
+    }
+
+    @Test
     void quotaReturnsDefaultWhenUnused() throws Exception {
         UUID userId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
@@ -38,6 +50,7 @@ class WithdrawQuotaServiceTest {
                     when(rs.next()).thenReturn(true);
                     when(rs.getObject("id")).thenReturn(accountId);
                     when(rs.getBigDecimal("withdraw_quota_usd")).thenReturn(new BigDecimal("10000"));
+                    when(rs.getInt("vip_level")).thenReturn(0);
                     return ex.extractData(rs);
                 });
         when(jdbc.query(contains("capital_withdraw_applies"), any(RowMapper.class), eq(userId)))
@@ -45,6 +58,29 @@ class WithdrawQuotaServiceTest {
         Map<String, Object> q = new WithdrawQuotaService(jdbc).quota(userId);
         assertEquals("10000", q.get("wdQuota"));
         assertEquals("0", q.get("usedWdQuota"));
+        assertEquals(0, q.get("vipLevel"));
+    }
+
+    @Test
+    void quotaScalesWithVip() throws Exception {
+        UUID userId = UUID.randomUUID();
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(contains("withdraw_quota_usd"), any(ResultSetExtractor.class), eq(userId)))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getObject("id")).thenReturn(UUID.randomUUID());
+                    when(rs.getBigDecimal("withdraw_quota_usd")).thenReturn(new BigDecimal("10000"));
+                    when(rs.getInt("vip_level")).thenReturn(5);
+                    return ex.extractData(rs);
+                });
+        when(jdbc.query(contains("capital_withdraw_applies"), any(RowMapper.class), eq(userId)))
+                .thenReturn(List.of());
+        Map<String, Object> q = new WithdrawQuotaService(jdbc).quota(userId);
+        assertEquals("30000", q.get("wdQuota"));
+        assertEquals("10000", q.get("baseWdQuota"));
+        assertEquals(5, q.get("vipLevel"));
     }
 
     @Test
@@ -58,6 +94,7 @@ class WithdrawQuotaServiceTest {
                     when(rs.next()).thenReturn(true);
                     when(rs.getObject("id")).thenReturn(UUID.randomUUID());
                     when(rs.getBigDecimal("withdraw_quota_usd")).thenReturn(new BigDecimal("100"));
+                    when(rs.getInt("vip_level")).thenReturn(0);
                     return ex.extractData(rs);
                 });
         when(jdbc.query(contains("capital_withdraw_applies"), any(RowMapper.class), eq(userId)))

@@ -62,6 +62,38 @@ class WithdrawCancelServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void completePendingMarksCompleted() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID userId = UUID.randomUUID();
+        UUID ledgerTxId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        when(jdbc.query(contains("capital_withdraw_applies"), any(ResultSetExtractor.class), eq(ledgerTxId)))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getObject("ledger_tx_id")).thenReturn(ledgerTxId);
+                    when(rs.getObject("account_id")).thenReturn(UUID.randomUUID());
+                    when(rs.getString("coin")).thenReturn("USDT");
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("5"));
+                    when(rs.getInt("status")).thenReturn(WithdrawApplyService.STATUS_PENDING_TOP_UP);
+                    when(rs.getString("withdraw_order_id")).thenReturn("wd-pending-2");
+                    when(rs.getObject("user_id")).thenReturn(userId);
+                    return ex.extractData(rs);
+                });
+        when(jdbc.update(anyString(), any(), any(), any())).thenReturn(1);
+        WithdrawApplyService svc = new WithdrawApplyService(
+                jdbc,
+                mock(LedgerService.class),
+                mock(WithdrawAddressService.class),
+                mock(AssetTransferService.class),
+                mock(WithdrawQuotaService.class));
+        Map<String, Object> out = svc.complete(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        assertTrue((Boolean) out.get("success"));
+        assertEquals(WithdrawApplyService.STATUS_COMPLETED, out.get("status"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void cancelRejectsCompleted() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID userId = UUID.randomUUID();

@@ -59,7 +59,8 @@
 | POST | `/api/v1/bnbBurn` | 切换 spotBNBBurn / interestBNBBurn | M85 |
 | GET | `/api/v1/account/info` | VIP 与产品开关（LOCAL 衍生品关闭） | M86 |
 | GET | `/api/v1/account/status` | 账户状态 Normal/Lock | M90 |
-| GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度 wdQuota/usedWdQuota | M86 |
+| GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度（VIP 倍率） | M86/M91 |
+| POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
 | GET | `/api/v1/spot/delist-schedule` | Spot 交易对下架计划 | M87 |
 | POST | `/api/v1/ops/spot/delist-schedule` | LOCAL 登记下架（到期 BREAK+撤单） | M87 |
@@ -147,4 +148,5 @@
 | DELETE | `/api/v1/ops/capital/withdraw/address` | LOCAL 删除提现白名单地址 | M82 |
 | POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（pendingTopUp→status7；无主网） | M83/M84/M90 |
 | POST | `/api/v1/capital/withdraw/cancel` | 取消 Pending Top-Up（冲正入账） | M90 |
+| POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
