@@ -9,6 +9,7 @@ import com.exchange.core.wallet.CapitalHistoryService;
 import com.exchange.core.wallet.SystemStatusService;
 import com.exchange.core.wallet.WithdrawAddressService;
 import com.exchange.core.wallet.WithdrawApplyService;
+import com.exchange.core.wallet.WithdrawQuotaService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ public class CapitalController {
     private final AccountSnapshotService accountSnapshotService;
     private final WithdrawAddressService withdrawAddressService;
     private final WithdrawApplyService withdrawApplyService;
+    private final WithdrawQuotaService withdrawQuotaService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
@@ -46,6 +48,7 @@ public class CapitalController {
             AccountSnapshotService accountSnapshotService,
             WithdrawAddressService withdrawAddressService,
             WithdrawApplyService withdrawApplyService,
+            WithdrawQuotaService withdrawQuotaService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
@@ -53,6 +56,7 @@ public class CapitalController {
         this.accountSnapshotService = accountSnapshotService;
         this.withdrawAddressService = withdrawAddressService;
         this.withdrawApplyService = withdrawApplyService;
+        this.withdrawQuotaService = withdrawQuotaService;
         this.jdbc = jdbc;
     }
 
@@ -84,6 +88,12 @@ public class CapitalController {
         return ApiResponse.ok(
                 capitalHistoryService.depositHistory(accountId, coin, status, startTime, endTime, offset, limit),
                 UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/withdraw/quota}. */
+    @GetMapping({"/capital/withdraw/quota", "/sapi/capital/withdraw/quota"})
+    public ApiResponse<Map<String, Object>> withdrawQuota(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(withdrawQuotaService.quota(principal.userId()), UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/capital/withdraw/history}. */

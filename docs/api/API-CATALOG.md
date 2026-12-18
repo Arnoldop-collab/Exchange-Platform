@@ -57,6 +57,9 @@
 | GET | `/api/v1/account/apiRestrictions` | API Key/会话交易权限投影 | M72 |
 | GET | `/api/v1/bnbBurn` | Spot/margin BNB Burn 偏好状态 | M85 |
 | POST | `/api/v1/bnbBurn` | 切换 spotBNBBurn / interestBNBBurn | M85 |
+| GET | `/api/v1/account/info` | VIP 与产品开关（LOCAL 衍生品关闭） | M86 |
+| GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度 wdQuota/usedWdQuota | M86 |
+| GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |

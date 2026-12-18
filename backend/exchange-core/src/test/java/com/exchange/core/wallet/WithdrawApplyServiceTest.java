@@ -33,7 +33,8 @@ class WithdrawApplyServiceTest {
                 mock(JdbcTemplate.class),
                 mock(LedgerService.class),
                 mock(WithdrawAddressService.class),
-                mock(AssetTransferService.class));
+                mock(AssetTransferService.class),
+                mock(WithdrawQuotaService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
@@ -57,7 +58,8 @@ class WithdrawApplyServiceTest {
                 mock(JdbcTemplate.class),
                 mock(LedgerService.class),
                 whitelist,
-                mock(AssetTransferService.class));
+                mock(AssetTransferService.class),
+                mock(WithdrawQuotaService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.apply(
@@ -79,6 +81,7 @@ class WithdrawApplyServiceTest {
         LedgerService ledger = mock(LedgerService.class);
         WithdrawAddressService whitelist = mock(WithdrawAddressService.class);
         AssetTransferService transfers = mock(AssetTransferService.class);
+        WithdrawQuotaService quota = mock(WithdrawQuotaService.class);
         UUID userId = UUID.randomUUID();
         UUID spotId = UUID.randomUUID();
         UUID fundingId = UUID.randomUUID();
@@ -92,11 +95,12 @@ class WithdrawApplyServiceTest {
                 .thenReturn(new LedgerTxResult(txId, "wd-f1", false));
         when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(1);
 
-        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist, transfers);
+        WithdrawApplyService svc = new WithdrawApplyService(jdbc, ledger, whitelist, transfers, quota);
         Map<String, Object> out = svc.apply(
                 userId, spotId, "USDT", "LOCAL-USDT-x", new BigDecimal("2"), "LOCAL", "", "wd-f1", 1);
         assertEquals("aaaaaaaabbbbccccddddeeeeeeeeeeee", out.get("id"));
         assertEquals(1, out.get("walletType"));
+        verify(quota).assertWithinQuota(userId, "USDT", new BigDecimal("2"));
         verify(ledger).simulateWithdraw(fundingId, "USDT", new BigDecimal("2"), "wd-f1");
         verify(whitelist).assertWithdrawAllowed(spotId, "USDT", "LOCAL-USDT-x", "LOCAL", "");
     }

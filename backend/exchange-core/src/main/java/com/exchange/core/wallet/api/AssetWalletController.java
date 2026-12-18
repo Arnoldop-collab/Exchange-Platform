@@ -7,6 +7,7 @@ import com.exchange.core.wallet.AssetDividendService;
 import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
 import com.exchange.core.wallet.DustService;
+import com.exchange.core.wallet.WalletBalanceService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ public class AssetWalletController {
     private final DustService dustService;
     private final AssetTransferService assetTransferService;
     private final AssetDividendService assetDividendService;
+    private final WalletBalanceService walletBalanceService;
     private final JdbcTemplate jdbc;
 
     public AssetWalletController(
@@ -37,12 +39,29 @@ public class AssetWalletController {
             DustService dustService,
             AssetTransferService assetTransferService,
             AssetDividendService assetDividendService,
+            WalletBalanceService walletBalanceService,
             JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
         this.dustService = dustService;
         this.assetTransferService = assetTransferService;
         this.assetDividendService = assetDividendService;
+        this.walletBalanceService = walletBalanceService;
         this.jdbc = jdbc;
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/asset/wallet/balance}.
+     * LOCAL: Spot + Funding wallets; {@code balance} is quote-notional (BTC/USDT).
+     */
+    @GetMapping({"/asset/wallet/balance", "/sapi/asset/wallet/balance"})
+    public ApiResponse<List<Map<String, Object>>> walletBalance(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String quoteAsset,
+            @RequestParam(required = false) Boolean needBalanceDetail) {
+        return ApiResponse.ok(
+                walletBalanceService.balances(
+                        principal.userId(), quoteAsset, Boolean.TRUE.equals(needBalanceDetail)),
+                UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/tradeFee}. */

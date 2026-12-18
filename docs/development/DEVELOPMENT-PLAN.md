@@ -98,9 +98,10 @@
 | M83 | Spot capital/withdraw/apply LOCAL | 币安形提现申请（无主网） | 见 M83-ACCEPTANCE |
 | M84 | Spot Funding walletType 提现 | withdraw/apply walletType=0/1 | 见 M84-ACCEPTANCE |
 | M85 | Spot BNB Burn 偏好 | GET/POST bnbBurn + commission discount | 见 M85-ACCEPTANCE |
-| M86 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M87 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M88 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M86 | Spot 提现额度/账户信息/钱包余额 | withdraw/quota + account/info + wallet/balance | 见 M86-ACCEPTANCE |
+| M87 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M88 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M89 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

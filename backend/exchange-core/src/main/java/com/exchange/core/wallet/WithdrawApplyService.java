@@ -24,16 +24,19 @@ public class WithdrawApplyService {
     private final LedgerService ledgerService;
     private final WithdrawAddressService withdrawAddressService;
     private final AssetTransferService assetTransferService;
+    private final WithdrawQuotaService withdrawQuotaService;
 
     public WithdrawApplyService(
             JdbcTemplate jdbc,
             LedgerService ledgerService,
             WithdrawAddressService withdrawAddressService,
-            AssetTransferService assetTransferService) {
+            AssetTransferService assetTransferService,
+            WithdrawQuotaService withdrawQuotaService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.withdrawAddressService = withdrawAddressService;
         this.assetTransferService = assetTransferService;
+        this.withdrawQuotaService = withdrawQuotaService;
     }
 
     /**
@@ -122,6 +125,8 @@ public class WithdrawApplyService {
             out.put("walletType", wallet);
             return out;
         }
+
+        withdrawQuotaService.assertWithinQuota(userId, asset, amount);
 
         LedgerTxResult tx = ledgerService.simulateWithdraw(debitAccountId, asset, amount, orderId);
         try {

@@ -3,6 +3,7 @@ package com.exchange.core.account.api;
 import com.exchange.core.account.AccountInfoService;
 import com.exchange.core.account.ApiRestrictionsService;
 import com.exchange.core.account.ApiTradingStatusService;
+import com.exchange.core.account.AccountSapiInfoService;
 import com.exchange.core.account.BnbBurnService;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
@@ -32,6 +33,7 @@ public class AccountController {
     private final ApiTradingStatusService apiTradingStatusService;
     private final ApiRestrictionsService apiRestrictionsService;
     private final BnbBurnService bnbBurnService;
+    private final AccountSapiInfoService accountSapiInfoService;
     private final JdbcTemplate jdbc;
 
     public AccountController(
@@ -39,11 +41,13 @@ public class AccountController {
             ApiTradingStatusService apiTradingStatusService,
             ApiRestrictionsService apiRestrictionsService,
             BnbBurnService bnbBurnService,
+            AccountSapiInfoService accountSapiInfoService,
             JdbcTemplate jdbc) {
         this.accountInfoService = accountInfoService;
         this.apiTradingStatusService = apiTradingStatusService;
         this.apiRestrictionsService = apiRestrictionsService;
         this.bnbBurnService = bnbBurnService;
+        this.accountSapiInfoService = accountSapiInfoService;
         this.jdbc = jdbc;
     }
 
@@ -95,6 +99,14 @@ public class AccountController {
         return ApiResponse.ok(
                 apiTradingStatusService.setLocked(accountId, request.isLocked(), request.plannedRecoverTime()),
                 UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/account/info}: VIP level and product enablement flags.
+     */
+    @GetMapping({"/account/info", "/sapi/account/info"})
+    public ApiResponse<Map<String, Object>> accountInfo(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(accountSapiInfoService.info(principal.userId()), UUID.randomUUID().toString());
     }
 
     /**

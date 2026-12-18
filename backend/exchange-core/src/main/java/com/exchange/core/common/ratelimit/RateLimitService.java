@@ -166,6 +166,18 @@ public class RateLimitService {
         if ("GET".equals(m) && (p.contains("/capital/deposit/"))) {
             return p.contains("/address") ? Math.max(props.getDefaultWeight(), 10) : 1;
         }
+        // Binance Spot GET /sapi/v1/capital/withdraw/quota weight(IP)=10
+        if ("GET".equals(m) && p.contains("/capital/withdraw/quota")) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
+        // Binance Spot GET /sapi/v1/account/info weight(IP)=1
+        if ("GET".equals(m) && (p.contains("/account/info") || p.contains("/sapi/account/info"))) {
+            return 1;
+        }
+        // Binance Spot GET /sapi/v1/asset/wallet/balance weight(IP)=60 (LOCAL cap)
+        if ("GET".equals(m) && p.contains("/asset/wallet/balance")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         // Binance Spot GET /sapi/v1/capital/withdraw/history|address/list weight (LOCAL)
         if ("GET".equals(m) && p.contains("/capital/withdraw/address/list")) {
             return Math.max(props.getDefaultWeight(), 10);
