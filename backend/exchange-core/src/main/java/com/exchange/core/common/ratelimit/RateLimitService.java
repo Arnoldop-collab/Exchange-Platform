@@ -86,6 +86,10 @@ public class RateLimitService {
                         || p.contains("/sapi/account/apiRestrictions"))) {
             return 1;
         }
+        // Binance Spot GET|POST /sapi/v1/bnbBurn weight(IP) = 1
+        if (p.contains("/bnbBurn") || p.contains("/sapi/bnbBurn")) {
+            return 1;
+        }
         // Binance Spot GET /sapi/v1/system/status weight = 1
         if ("GET".equals(m) && (p.contains("/system/status"))) {
             return 1;

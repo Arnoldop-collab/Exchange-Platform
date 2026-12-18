@@ -33,5 +33,7 @@ class RateLimitServiceTest {
         RateLimitService svc = new RateLimitService(props);
         assertEquals(5, svc.weightFor("POST", "/api/v1/order"));
         assertEquals(1, svc.weightFor("GET", "/api/v1/balances"));
+        assertEquals(1, svc.weightFor("GET", "/api/v1/bnbBurn"));
+        assertEquals(1, svc.weightFor("POST", "/api/v1/sapi/bnbBurn"));
     }
 }

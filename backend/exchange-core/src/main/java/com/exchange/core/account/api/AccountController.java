@@ -3,6 +3,7 @@ package com.exchange.core.account.api;
 import com.exchange.core.account.AccountInfoService;
 import com.exchange.core.account.ApiRestrictionsService;
 import com.exchange.core.account.ApiTradingStatusService;
+import com.exchange.core.account.BnbBurnService;
 import com.exchange.core.common.api.ApiResponse;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.apikey.ApiKeyAuthenticationFilter;
@@ -30,16 +31,19 @@ public class AccountController {
     private final AccountInfoService accountInfoService;
     private final ApiTradingStatusService apiTradingStatusService;
     private final ApiRestrictionsService apiRestrictionsService;
+    private final BnbBurnService bnbBurnService;
     private final JdbcTemplate jdbc;
 
     public AccountController(
             AccountInfoService accountInfoService,
             ApiTradingStatusService apiTradingStatusService,
             ApiRestrictionsService apiRestrictionsService,
+            BnbBurnService bnbBurnService,
             JdbcTemplate jdbc) {
         this.accountInfoService = accountInfoService;
         this.apiTradingStatusService = apiTradingStatusService;
         this.apiRestrictionsService = apiRestrictionsService;
+        this.bnbBurnService = bnbBurnService;
         this.jdbc = jdbc;
     }
 
@@ -90,6 +94,28 @@ public class AccountController {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
                 apiTradingStatusService.setLocked(accountId, request.isLocked(), request.plannedRecoverTime()),
+                UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/bnbBurn}: Spot/margin BNB burn preference status.
+     */
+    @GetMapping({"/bnbBurn", "/sapi/bnbBurn"})
+    public ApiResponse<Map<String, Object>> bnbBurnStatus(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(bnbBurnService.status(principal.userId()), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/bnbBurn}: toggle Spot fee / interest BNB burn preference.
+     * At least one of {@code spotBNBBurn} / {@code interestBNBBurn} is required.
+     */
+    @PostMapping({"/bnbBurn", "/sapi/bnbBurn"})
+    public ApiResponse<Map<String, Object>> toggleBnbBurn(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Boolean spotBNBBurn,
+            @RequestParam(required = false) Boolean interestBNBBurn) {
+        return ApiResponse.ok(
+                bnbBurnService.toggle(principal.userId(), spotBNBBurn, interestBNBBurn),
                 UUID.randomUUID().toString());
     }
 

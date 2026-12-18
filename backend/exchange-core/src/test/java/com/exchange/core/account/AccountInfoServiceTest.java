@@ -29,4 +29,15 @@ class AccountInfoServiceTest {
         assertFalse((Boolean) disc.get("enabledForAccount"));
         assertEquals("0", disc.get("discount"));
     }
+
+    @Test
+    void commissionBodyReflectsBnbBurnDiscount() {
+        Map<String, Object> body = AccountInfoService.commissionBody("BTCUSDT", 10, 20, true);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> disc = (Map<String, Object>) body.get("discount");
+        assertEquals(true, disc.get("enabledForAccount"));
+        assertEquals(true, disc.get("enabledForSymbol"));
+        assertEquals(AccountInfoService.BNB_DISCOUNT_ASSET, disc.get("discountAsset"));
+        assertEquals(AccountInfoService.BNB_DISCOUNT_RATE, disc.get("discount"));
+    }
 }

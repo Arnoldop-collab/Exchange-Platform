@@ -20,12 +20,18 @@ import org.springframework.stereotype.Service;
 @Service
 public class AccountInfoService {
 
+    /** Public Binance Spot BNB fee discount ratio when spot BNB burn is enabled. */
+    public static final String BNB_DISCOUNT_ASSET = "BNB";
+    public static final String BNB_DISCOUNT_RATE = "0.25";
+
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final BnbBurnService bnbBurnService;
 
-    public AccountInfoService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public AccountInfoService(JdbcTemplate jdbc, LedgerService ledgerService, BnbBurnService bnbBurnService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.bnbBurnService = bnbBurnService;
     }
 
     public Map<String, Object> account(UUID userId, boolean omitZeroBalances) {
@@ -117,7 +123,7 @@ public class AccountInfoService {
 
     /**
      * Binance Spot {@code GET /api/v3/account/commission}: per-symbol commission rates.
-     * LOCAL: standard rates from {@code symbols.*_fee_bps}; special/tax/BNB discount unused.
+     * LOCAL: standard rates from {@code symbols.*_fee_bps}; BNB discount when {@code spotBNBBurn}.
      */
     public Map<String, Object> commission(UUID userId, String symbol) {
         if (symbol == null || symbol.isBlank()) {
@@ -156,20 +162,33 @@ public class AccountInfoService {
         }
         int makerBps = ((Number) fees.get("maker")).intValue();
         int takerBps = ((Number) fees.get("taker")).intValue();
-        return commissionBody(sym, makerBps, takerBps);
+        boolean spotBnbBurn = bnbBurnService.isSpotBnbBurn(userId);
+        return commissionBody(sym, makerBps, takerBps, spotBnbBurn);
     }
 
     static Map<String, Object> commissionBody(String symbol, int makerBps, int takerBps) {
+        return commissionBody(symbol, makerBps, takerBps, false);
+    }
+
+    static Map<String, Object> commissionBody(
+            String symbol, int makerBps, int takerBps, boolean spotBnbBurn) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("symbol", symbol);
         body.put("standardCommission", rateQuad(makerBps, takerBps, 0, 0));
         body.put("specialCommission", rateQuad(0, 0, 0, 0));
         body.put("taxCommission", rateQuad(0, 0, 0, 0));
         Map<String, Object> discount = new LinkedHashMap<>();
-        discount.put("enabledForAccount", false);
-        discount.put("enabledForSymbol", false);
-        discount.put("discountAsset", null);
-        discount.put("discount", "0");
+        if (spotBnbBurn) {
+            discount.put("enabledForAccount", true);
+            discount.put("enabledForSymbol", true);
+            discount.put("discountAsset", BNB_DISCOUNT_ASSET);
+            discount.put("discount", BNB_DISCOUNT_RATE);
+        } else {
+            discount.put("enabledForAccount", false);
+            discount.put("enabledForSymbol", false);
+            discount.put("discountAsset", null);
+            discount.put("discount", "0");
+        }
         body.put("discount", discount);
         body.put("source", "LOCAL");
         return body;

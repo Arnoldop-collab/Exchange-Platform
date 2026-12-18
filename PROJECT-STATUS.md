@@ -108,7 +108,8 @@
 | M82 | Spot 提现地址白名单 | 完成验收 | 见 `docs/development/M82-ACCEPTANCE.md` |
 | M83 | Spot capital/withdraw/apply LOCAL | 完成验收 | 见 `docs/development/M83-ACCEPTANCE.md` |
 | M84 | Spot Funding walletType 提现 | 完成验收 | 见 `docs/development/M84-ACCEPTANCE.md` |
-| M85+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M85 | Spot BNB Burn 偏好 | 完成验收 | 见 `docs/development/M85-ACCEPTANCE.md` |
+| M86+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
