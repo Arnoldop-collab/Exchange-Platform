@@ -4,6 +4,7 @@ import com.exchange.core.account.AccountInfoService;
 import com.exchange.core.account.ApiRestrictionsService;
 import com.exchange.core.account.ApiTradingStatusService;
 import com.exchange.core.account.AccountSapiInfoService;
+import com.exchange.core.account.AccountStatusService;
 import com.exchange.core.account.BnbBurnService;
 import com.exchange.core.account.VipFeeService;
 import com.exchange.core.common.api.ApiResponse;
@@ -35,6 +36,7 @@ public class AccountController {
     private final ApiRestrictionsService apiRestrictionsService;
     private final BnbBurnService bnbBurnService;
     private final AccountSapiInfoService accountSapiInfoService;
+    private final AccountStatusService accountStatusService;
     private final VipFeeService vipFeeService;
     private final JdbcTemplate jdbc;
 
@@ -44,6 +46,7 @@ public class AccountController {
             ApiRestrictionsService apiRestrictionsService,
             BnbBurnService bnbBurnService,
             AccountSapiInfoService accountSapiInfoService,
+            AccountStatusService accountStatusService,
             VipFeeService vipFeeService,
             JdbcTemplate jdbc) {
         this.accountInfoService = accountInfoService;
@@ -51,6 +54,7 @@ public class AccountController {
         this.apiRestrictionsService = apiRestrictionsService;
         this.bnbBurnService = bnbBurnService;
         this.accountSapiInfoService = accountSapiInfoService;
+        this.accountStatusService = accountStatusService;
         this.vipFeeService = vipFeeService;
         this.jdbc = jdbc;
     }
@@ -111,6 +115,14 @@ public class AccountController {
     @GetMapping({"/account/info", "/sapi/account/info"})
     public ApiResponse<Map<String, Object>> accountInfo(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(accountSapiInfoService.info(principal.userId()), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/account/status}: account status label ({@code Normal}/{@code Lock}).
+     */
+    @GetMapping({"/account/status", "/sapi/account/status"})
+    public ApiResponse<Map<String, Object>> accountStatus(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(accountStatusService.status(principal.userId()), UUID.randomUUID().toString());
     }
 
     /** LOCAL ops: set Spot VIP level (affects commission / tradeFee projection). */

@@ -113,7 +113,8 @@
 | M87 | Spot 下架计划 delist-schedule | 完成验收 | 见 `docs/development/M87-ACCEPTANCE.md` |
 | M88 | Spot VIP 费率 + 复牌 | 完成验收 | 见 `docs/development/M88-ACCEPTANCE.md` |
 | M89 | Spot 充值历史增强 | 完成验收 | 见 `docs/development/M89-ACCEPTANCE.md` |
-| M90+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M90 | Spot 账户状态 + 提现取消 | 完成验收 | 见 `docs/development/M90-ACCEPTANCE.md` |
+| M91+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

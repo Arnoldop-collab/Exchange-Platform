@@ -141,13 +141,30 @@ public class CapitalHistoryService {
             Long endTime,
             int offset,
             int limit) {
+        return withdrawHistory(accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit, null);
+    }
+
+    /**
+     * @param idList comma-separated Binance withdraw ids (uuid without dashes); max 45
+     */
+    public List<Map<String, Object>> withdrawHistory(
+            UUID accountId,
+            String coin,
+            String withdrawOrderId,
+            Integer status,
+            Long startTime,
+            Long endTime,
+            int offset,
+            int limit,
+            String idList) {
         TimeWindow w = window(startTime, endTime);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
         StringBuilder sql = new StringBuilder(
                 """
                 SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.debit AS amount,
-                       wa.address AS apply_address, wa.network AS apply_network, wa.wallet_type AS apply_wallet
+                       wa.address AS apply_address, wa.network AS apply_network, wa.wallet_type AS apply_wallet,
+                       COALESCE(wa.status, 6) AS apply_status
                 FROM ledger_transactions lt
                 JOIN ledger_entries le ON le.tx_id = lt.id AND le.debit > 0
                 JOIN ledger_accounts la ON la.id = le.ledger_account_id
@@ -174,9 +191,21 @@ public class CapitalHistoryService {
             sql.append(" AND lt.idempotency_key = ?");
             args.add(withdrawOrderId.trim());
         }
-        // LOCAL sims map to Completed (6)
-        if (status != null && status != 6) {
-            return List.of();
+        if (status != null) {
+            sql.append(" AND COALESCE(wa.status, 6) = ?");
+            args.add(status);
+        }
+        List<UUID> ids = parseIdList(idList);
+        if (!ids.isEmpty()) {
+            sql.append(" AND lt.id IN (");
+            for (int i = 0; i < ids.size(); i++) {
+                if (i > 0) {
+                    sql.append(',');
+                }
+                sql.append('?');
+                args.add(ids.get(i));
+            }
+            sql.append(')');
         }
         sql.append(" ORDER BY lt.created_at DESC, lt.id DESC LIMIT ? OFFSET ?");
         args.add(lim);
@@ -192,11 +221,12 @@ public class CapitalHistoryService {
                     String applyAddr = rs.getString("apply_address");
                     String applyNet = rs.getString("apply_network");
                     Object applyWallet = rs.getObject("apply_wallet");
+                    int st = rs.getInt("apply_status");
                     m.put("id", txId.toString().replace("-", ""));
                     m.put("amount", plain(amount));
                     m.put("transactionFee", "0");
                     m.put("coin", rs.getString("asset_code"));
-                    m.put("status", 6);
+                    m.put("status", st);
                     m.put("address", applyAddr == null || applyAddr.isBlank() ? "LOCAL" : applyAddr);
                     m.put("txId", rs.getString("idempotency_key"));
                     m.put("applyTime", APPLY_FMT.format(inst));
@@ -211,6 +241,42 @@ public class CapitalHistoryService {
                     return m;
                 },
                 args.toArray());
+    }
+
+    static List<UUID> parseIdList(String idList) {
+        if (idList == null || idList.isBlank()) {
+            return List.of();
+        }
+        String[] parts = idList.split(",");
+        if (parts.length > 45) {
+            throw new BusinessException(
+                    "ID_LIST_TOO_LONG", "idList supports at most 45 ids", HttpStatus.BAD_REQUEST);
+        }
+        List<UUID> out = new ArrayList<>();
+        for (String p : parts) {
+            String id = p.trim().toLowerCase().replace("-", "");
+            if (id.isEmpty()) {
+                continue;
+            }
+            if (id.length() != 32) {
+                throw new BusinessException("INVALID_ID", "invalid id in idList", HttpStatus.BAD_REQUEST);
+            }
+            String uuidStr = id.substring(0, 8)
+                    + "-"
+                    + id.substring(8, 12)
+                    + "-"
+                    + id.substring(12, 16)
+                    + "-"
+                    + id.substring(16, 20)
+                    + "-"
+                    + id.substring(20);
+            try {
+                out.add(UUID.fromString(uuidStr));
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException("INVALID_ID", "invalid id in idList", HttpStatus.BAD_REQUEST);
+            }
+        }
+        return out;
     }
 
     private static TimeWindow window(Long startTime, Long endTime) {

@@ -58,6 +58,27 @@ class CapitalHistoryServiceTest {
     }
 
     @Test
+    void parseIdListAcceptsDashedAndUndashed() {
+        UUID id = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        assertEquals(List.of(id), CapitalHistoryService.parseIdList(id.toString().replace("-", "")));
+        assertEquals(List.of(id), CapitalHistoryService.parseIdList(id.toString()));
+    }
+
+    @Test
+    void parseIdListRejectsTooMany() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 46; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        }
+        BusinessException ex =
+                assertThrows(BusinessException.class, () -> CapitalHistoryService.parseIdList(sb.toString()));
+        assertEquals("ID_LIST_TOO_LONG", ex.getCode());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void includeSourceAndTxIdFilter() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);

@@ -58,6 +58,7 @@
 | GET | `/api/v1/bnbBurn` | Spot/margin BNB Burn 偏好状态 | M85 |
 | POST | `/api/v1/bnbBurn` | 切换 spotBNBBurn / interestBNBBurn | M85 |
 | GET | `/api/v1/account/info` | VIP 与产品开关（LOCAL 衍生品关闭） | M86 |
+| GET | `/api/v1/account/status` | 账户状态 Normal/Lock | M90 |
 | GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度 wdQuota/usedWdQuota | M86 |
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
 | GET | `/api/v1/spot/delist-schedule` | Spot 交易对下架计划 | M87 |
@@ -68,7 +69,7 @@
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
 | GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime） | M73/M89 |
-| GET | `/api/v1/capital/withdraw/history` | 提现历史（LOCAL 投影 WITHDRAW_SIM） | M73 |
+| GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList） | M73/M90 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（LOCAL 网络） | M74 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
@@ -144,5 +145,6 @@
 | GET | `/api/v1/capital/withdraw/address/list` | 提现地址白名单 | M82 |
 | POST | `/api/v1/ops/capital/withdraw/address` | LOCAL 添加提现白名单地址 | M82 |
 | DELETE | `/api/v1/ops/capital/withdraw/address` | LOCAL 删除提现白名单地址 | M82 |
-| POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（需白名单；walletType 0/1；无主网） | M83/M84 |
+| POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（pendingTopUp→status7；无主网） | M83/M84/M90 |
+| POST | `/api/v1/capital/withdraw/cancel` | 取消 Pending Top-Up（冲正入账） | M90 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |

@@ -109,11 +109,12 @@ public class CapitalController {
             @RequestParam(required = false) Long startTime,
             @RequestParam(required = false) Long endTime,
             @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "500") int limit) {
+            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(required = false) String idList) {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
                 capitalHistoryService.withdrawHistory(
-                        accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit),
+                        accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit, idList),
                 UUID.randomUUID().toString());
     }
 
@@ -181,6 +182,7 @@ public class CapitalController {
             @RequestParam(required = false) String addressTag,
             @RequestParam(required = false) String withdrawOrderId,
             @RequestParam(required = false) Integer walletType,
+            @RequestParam(required = false) Boolean pendingTopUp,
             @RequestBody(required = false) WithdrawApplyRequest body) {
         UUID accountId = requireSpotAccount(principal.userId());
         String c = coin;
@@ -190,6 +192,7 @@ public class CapitalController {
         String tag = addressTag;
         String orderId = withdrawOrderId;
         Integer wallet = walletType;
+        Boolean pending = pendingTopUp;
         if (body != null) {
             if (c == null || c.isBlank()) {
                 c = body.coin();
@@ -212,11 +215,39 @@ public class CapitalController {
             if (wallet == null) {
                 wallet = body.walletType();
             }
+            if (pending == null) {
+                pending = body.pendingTopUp();
+            }
         }
         return ApiResponse.ok(
                 withdrawApplyService.apply(
-                        principal.userId(), accountId, c, addr, amt, net, tag, orderId, wallet),
+                        principal.userId(),
+                        accountId,
+                        c,
+                        addr,
+                        amt,
+                        net,
+                        tag,
+                        orderId,
+                        wallet,
+                        Boolean.TRUE.equals(pending)),
                 UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/capital/withdraw/cancel}: cancel Pending Top-Up (status 7).
+     */
+    @PostMapping({"/capital/withdraw/cancel", "/sapi/capital/withdraw/cancel"})
+    public ApiResponse<Map<String, Object>> withdrawCancel(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String id,
+            @RequestBody(required = false) WithdrawCancelRequest body) {
+        String wid = id;
+        if ((wid == null || wid.isBlank()) && body != null) {
+            wid = body.id();
+        }
+        return ApiResponse.ok(
+                withdrawApplyService.cancel(principal.userId(), wid), UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/capital/withdraw/address/list}. */
@@ -278,7 +309,10 @@ public class CapitalController {
             String network,
             String addressTag,
             String withdrawOrderId,
-            Integer walletType) {}
+            Integer walletType,
+            Boolean pendingTopUp) {}
+
+    public record WithdrawCancelRequest(String id) {}
 
     private UUID requireSpotAccount(UUID userId) {
         UUID accountId = jdbc.query(

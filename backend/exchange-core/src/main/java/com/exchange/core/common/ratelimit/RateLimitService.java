@@ -170,9 +170,17 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/capital/withdraw/quota")) {
             return Math.max(props.getDefaultWeight(), 10);
         }
-        // Binance Spot GET /sapi/v1/account/info weight(IP)=1
-        if ("GET".equals(m) && (p.contains("/account/info") || p.contains("/sapi/account/info"))) {
+        // Binance Spot GET /sapi/v1/account/info|status weight(IP)=1
+        if ("GET".equals(m)
+                && (p.contains("/account/info")
+                        || p.contains("/sapi/account/info")
+                        || p.contains("/account/status")
+                        || p.contains("/sapi/account/status"))) {
             return 1;
+        }
+        // Binance Spot POST /sapi/v1/capital/withdraw/cancel weight(UID)=900 (LOCAL cap)
+        if ("POST".equals(m) && p.contains("/capital/withdraw/cancel")) {
+            return Math.max(props.getDefaultWeight(), 40);
         }
         // Binance Spot GET /sapi/v1/asset/wallet/balance weight(IP)=60 (LOCAL cap)
         if ("GET".equals(m) && p.contains("/asset/wallet/balance")) {

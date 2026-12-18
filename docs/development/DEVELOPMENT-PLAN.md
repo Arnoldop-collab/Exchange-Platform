@@ -102,9 +102,10 @@
 | M87 | Spot 下架计划 delist-schedule | 日程查询 + 到期 BREAK/撤单 | 见 M87-ACCEPTANCE |
 | M88 | Spot VIP 费率 + 复牌 | vipLevel 投影 commission/tradeFee；relist | 见 M88-ACCEPTANCE |
 | M89 | Spot 充值历史增强 | includeSource / txId / completeTime / 地址投影 | 见 M89-ACCEPTANCE |
-| M90 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M91 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M92 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M90 | Spot 账户状态 + 提现取消 | account/status；withdraw status7 cancel | 见 M90-ACCEPTANCE |
+| M91 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M92 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M93 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
