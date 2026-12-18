@@ -5,11 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,5 +47,46 @@ class CapitalHistoryServiceTest {
                 .thenReturn(List.of());
         CapitalHistoryService svc = new CapitalHistoryService(jdbc);
         assertTrue(svc.depositHistory(UUID.randomUUID(), "USDT", 1, null, null, 0, 10).isEmpty());
+    }
+
+    @Test
+    void localSourceAddressIsDeterministic() {
+        UUID id = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        assertEquals(
+                "LOCAL-SRC-USDT-aaaaaaaabbbbcccc",
+                CapitalHistoryService.localSourceAddress("USDT", id));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void includeSourceAndTxIdFilter() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID txId = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    String sql = inv.getArgument(0);
+                    assertTrue(sql.contains("idempotency_key = ?"));
+                    RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getObject("id")).thenReturn(txId);
+                    when(rs.getObject("created_at", OffsetDateTime.class))
+                            .thenReturn(OffsetDateTime.of(2026, 12, 18, 10, 0, 0, 0, ZoneOffset.UTC));
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("12.5"));
+                    when(rs.getString("asset_code")).thenReturn("USDT");
+                    when(rs.getString("deposit_address")).thenReturn("LOCAL-USDT-abcdef0123456789");
+                    when(rs.getString("deposit_tag")).thenReturn("");
+                    when(rs.getString("idempotency_key")).thenReturn("dep-key-1");
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc);
+        List<Map<String, Object>> rows = svc.depositHistory(
+                UUID.randomUUID(), "USDT", 1, null, null, 0, 10, true, "dep-key-1");
+        assertEquals(1, rows.size());
+        assertEquals("dep-key-1", rows.get(0).get("txId"));
+        assertEquals("LOCAL-USDT-abcdef0123456789", rows.get(0).get("address"));
+        assertTrue(rows.get(0).containsKey("completeTime"));
+        assertEquals(
+                CapitalHistoryService.localSourceAddress("USDT", txId), rows.get(0).get("sourceAddress"));
+        verify(jdbc).query(contains("capital_deposit_addresses"), any(RowMapper.class), any(Object[].class));
     }
 }

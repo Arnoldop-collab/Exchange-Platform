@@ -67,7 +67,7 @@
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
-| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（LOCAL 投影 DEPOSIT_SIM） | M73 |
+| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime） | M73/M89 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（LOCAL 投影 WITHDRAW_SIM） | M73 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（LOCAL 网络） | M74 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |

@@ -31,17 +31,36 @@ public class CapitalHistoryService {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/capital/deposit/hisrec}.
+     *
+     * @param includeSource when true, include {@code sourceAddress} (LOCAL synthetic)
+     * @param txId optional exact match on ledger idempotency key / projected txId
+     */
     public List<Map<String, Object>> depositHistory(
-            UUID accountId, String coin, Integer status, Long startTime, Long endTime, int offset, int limit) {
+            UUID accountId,
+            String coin,
+            Integer status,
+            Long startTime,
+            Long endTime,
+            int offset,
+            int limit,
+            boolean includeSource,
+            String txId) {
         TimeWindow w = window(startTime, endTime);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
         StringBuilder sql = new StringBuilder(
                 """
-                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.credit AS amount
+                SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.credit AS amount,
+                       da.address AS deposit_address, da.address_tag AS deposit_tag
                 FROM ledger_transactions lt
                 JOIN ledger_entries le ON le.tx_id = lt.id AND le.credit > 0
                 JOIN ledger_accounts la ON la.id = le.ledger_account_id
+                LEFT JOIN capital_deposit_addresses da
+                  ON da.account_id = la.owner_account_id
+                 AND da.asset_code = le.asset_code
+                 AND da.network = 'LOCAL'
                 WHERE lt.biz_type = 'DEPOSIT_SIM'
                   AND la.owner_account_id = ?
                   AND la.account_class = 'USER_AVAILABLE'
@@ -55,6 +74,10 @@ public class CapitalHistoryService {
             sql.append(" AND le.asset_code = ?");
             args.add(coin.trim().toUpperCase());
         }
+        if (txId != null && !txId.isBlank()) {
+            sql.append(" AND lt.idempotency_key = ?");
+            args.add(txId.trim());
+        }
         // LOCAL sims are always success (Binance status 1)
         if (status != null && status != 1) {
             return List.of();
@@ -65,26 +88,48 @@ public class CapitalHistoryService {
         return jdbc.query(
                 sql.toString(),
                 (rs, i) -> {
-                    UUID txId = (UUID) rs.getObject("id");
+                    UUID ledgerTxId = (UUID) rs.getObject("id");
                     OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    long ms = created.toInstant().toEpochMilli();
                     BigDecimal amount = rs.getBigDecimal("amount");
+                    String asset = rs.getString("asset_code");
+                    String depAddr = rs.getString("deposit_address");
+                    String depTag = rs.getString("deposit_tag");
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("id", stableId(txId));
+                    m.put("id", stableId(ledgerTxId));
                     m.put("amount", plain(amount));
-                    m.put("coin", rs.getString("asset_code"));
+                    m.put("coin", asset);
                     m.put("network", "LOCAL");
                     m.put("status", 1);
-                    m.put("address", "");
-                    m.put("addressTag", "");
+                    m.put("address", depAddr == null ? "" : depAddr);
+                    m.put("addressTag", depTag == null ? "" : depTag);
                     m.put("txId", rs.getString("idempotency_key"));
-                    m.put("insertTime", created.toInstant().toEpochMilli());
+                    m.put("insertTime", ms);
+                    m.put("completeTime", ms);
                     m.put("transferType", 0);
                     m.put("confirmTimes", "1/1");
                     m.put("unlockConfirm", 0);
                     m.put("walletType", 0);
+                    if (includeSource) {
+                        m.put("sourceAddress", localSourceAddress(asset, ledgerTxId));
+                    }
                     return m;
                 },
                 args.toArray());
+    }
+
+    /** Backward-compatible overload. */
+    public List<Map<String, Object>> depositHistory(
+            UUID accountId, String coin, Integer status, Long startTime, Long endTime, int offset, int limit) {
+        return depositHistory(accountId, coin, status, startTime, endTime, offset, limit, false, null);
+    }
+
+    static String localSourceAddress(String asset, UUID txId) {
+        String hex = txId.toString().replace("-", "");
+        if (hex.length() > 16) {
+            hex = hex.substring(0, 16);
+        }
+        return "LOCAL-SRC-" + asset + "-" + hex;
     }
 
     public List<Map<String, Object>> withdrawHistory(

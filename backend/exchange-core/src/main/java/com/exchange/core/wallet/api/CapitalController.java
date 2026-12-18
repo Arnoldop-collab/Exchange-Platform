@@ -83,10 +83,13 @@ public class CapitalController {
             @RequestParam(required = false) Long startTime,
             @RequestParam(required = false) Long endTime,
             @RequestParam(defaultValue = "0") int offset,
-            @RequestParam(defaultValue = "500") int limit) {
+            @RequestParam(defaultValue = "500") int limit,
+            @RequestParam(defaultValue = "false") boolean includeSource,
+            @RequestParam(required = false) String txId) {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
-                capitalHistoryService.depositHistory(accountId, coin, status, startTime, endTime, offset, limit),
+                capitalHistoryService.depositHistory(
+                        accountId, coin, status, startTime, endTime, offset, limit, includeSource, txId),
                 UUID.randomUUID().toString());
     }
 
