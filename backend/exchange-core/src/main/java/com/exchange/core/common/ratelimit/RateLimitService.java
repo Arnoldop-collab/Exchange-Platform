@@ -178,6 +178,10 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/asset/wallet/balance")) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot GET /sapi/v1/spot/delist-schedule weight(IP)=100 (LOCAL cap)
+        if ("GET".equals(m) && p.contains("/spot/delist-schedule")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         // Binance Spot GET /sapi/v1/capital/withdraw/history|address/list weight (LOCAL)
         if ("GET".equals(m) && p.contains("/capital/withdraw/address/list")) {
             return Math.max(props.getDefaultWeight(), 10);
