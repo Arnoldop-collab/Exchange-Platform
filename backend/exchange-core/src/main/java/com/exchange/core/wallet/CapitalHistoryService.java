@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 public class CapitalHistoryService {
 
     private static final long MAX_RANGE_MS = 90L * 24 * 60 * 60 * 1000;
+    /** Binance: when {@code withdrawOrderId} is set, query window ≤ 7 days. */
+    private static final long WITHDRAW_ORDER_ID_RANGE_MS = 7L * 24 * 60 * 60 * 1000;
     private static final DateTimeFormatter APPLY_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
@@ -251,7 +253,7 @@ public class CapitalHistoryService {
             int offset,
             int limit,
             String idList) {
-        TimeWindow w = window(startTime, endTime);
+        TimeWindow w = withdrawWindow(startTime, endTime, withdrawOrderId);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
         StringBuilder sql = new StringBuilder(
@@ -318,10 +320,14 @@ public class CapitalHistoryService {
                     Object applyWallet = rs.getObject("apply_wallet");
                     int st = rs.getInt("apply_status");
                     boolean fast = rs.getBoolean("apply_fast");
+                    String asset = rs.getString("asset_code");
                     m.put("id", txId.toString().replace("-", ""));
                     m.put("amount", plain(amount));
-                    m.put("transactionFee", "0");
-                    m.put("coin", rs.getString("asset_code"));
+                    // Off-chain/fast: fee 0; else project capital network withdrawFee.
+                    m.put(
+                            "transactionFee",
+                            fast ? "0" : plain(capitalConfigService.withdrawFee(asset)));
+                    m.put("coin", asset);
                     m.put("status", st);
                     m.put("address", applyAddr == null || applyAddr.isBlank() ? "LOCAL" : applyAddr);
                     // Binance 2024-06: internal/fast withdraws project txId as "Off-chain transfer"
@@ -331,7 +337,7 @@ public class CapitalHistoryService {
                     m.put("transferType", fast ? 1 : 0);
                     m.put("withdrawOrderId", rs.getString("idempotency_key"));
                     m.put("info", fast ? "FAST_WITHDRAW" : "LOCAL_SIM");
-                    m.put("confirmNo", 1);
+                    m.put("confirmNo", capitalConfigService.minConfirm(asset));
                     m.put("walletType", applyWallet == null ? 0 : ((Number) applyWallet).intValue());
                     m.put("txKey", "");
                     m.put("completeTime", APPLY_FMT.format(inst));
@@ -377,14 +383,30 @@ public class CapitalHistoryService {
     }
 
     private static TimeWindow window(Long startTime, Long endTime) {
+        return window(startTime, endTime, MAX_RANGE_MS, "time range must be <= 90 days");
+    }
+
+    /**
+     * Binance withdraw/history: {@code withdrawOrderId} implies ≤7d default/max window;
+     * otherwise ≤90d.
+     */
+    private static TimeWindow withdrawWindow(Long startTime, Long endTime, String withdrawOrderId) {
+        boolean byOrderId = withdrawOrderId != null && !withdrawOrderId.isBlank();
+        long max = byOrderId ? WITHDRAW_ORDER_ID_RANGE_MS : MAX_RANGE_MS;
+        String msg = byOrderId
+                ? "time range must be <= 7 days when withdrawOrderId is set"
+                : "time range must be <= 90 days";
+        return window(startTime, endTime, max, msg);
+    }
+
+    private static TimeWindow window(Long startTime, Long endTime, long maxRangeMs, String rangeMessage) {
         long end = endTime == null ? System.currentTimeMillis() : endTime;
-        long start = startTime == null ? end - MAX_RANGE_MS : startTime;
+        long start = startTime == null ? end - maxRangeMs : startTime;
         if (start > end) {
             throw new BusinessException("INVALID_TIME", "startTime must be <= endTime", HttpStatus.BAD_REQUEST);
         }
-        if (end - start > MAX_RANGE_MS) {
-            throw new BusinessException(
-                    "INVALID_TIME_RANGE", "time range must be <= 90 days", HttpStatus.BAD_REQUEST);
+        if (end - start > maxRangeMs) {
+            throw new BusinessException("INVALID_TIME_RANGE", rangeMessage, HttpStatus.BAD_REQUEST);
         }
         return new TimeWindow(
                 OffsetDateTime.ofInstant(Instant.ofEpochMilli(start), ZoneOffset.UTC),

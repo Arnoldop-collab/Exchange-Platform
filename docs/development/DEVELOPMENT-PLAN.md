@@ -114,9 +114,10 @@
 | M99 | Spot 充值确认数 | minConfirm/unLockConfirm + hisrec 投影 | 见 M99-ACCEPTANCE |
 | M100 | Spot dust accountType | dust/dust-btc/dribblet 支持 SPOT|FUNDING | 见 M100-ACCEPTANCE |
 | M101 | Spot 提现费/到账时长 | withdrawFee + estimatedArrivalTime 配置化 | 见 M101-ACCEPTANCE |
-| M102 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M103 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M104 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M102 | Spot 提现历史增强 | withdrawOrderId 7日窗 + transactionFee 投影 | 见 M102-ACCEPTANCE |
+| M103 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M104 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M105 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

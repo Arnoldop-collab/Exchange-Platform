@@ -77,7 +77,7 @@
 | GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime/confirmTimes/unlockConfirm；含 arrival 7/8） | M73/M89/M94/M99 |
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |
-| GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList） | M73/M90 |
+| GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList/withdrawOrderId 7日窗/transactionFee） | M73/M90/M102 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/确认数/withdrawFee/estimatedArrivalTime） | M74/M95/M99/M101 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |

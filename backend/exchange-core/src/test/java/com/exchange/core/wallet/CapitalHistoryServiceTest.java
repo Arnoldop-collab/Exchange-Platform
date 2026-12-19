@@ -155,4 +155,52 @@ class CapitalHistoryServiceTest {
         assertEquals("2/2", rows.get(0).get("confirmTimes"));
         assertEquals(3, rows.get(0).get("unlockConfirm"));
     }
+
+    @Test
+    void withdrawOrderIdRejectsRangeOver7Days() {
+        CapitalHistoryService svc =
+                new CapitalHistoryService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
+        long end = System.currentTimeMillis();
+        long start = end - (8L * 24 * 60 * 60 * 1000);
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.withdrawHistory(
+                        UUID.randomUUID(), "USDT", "wd-order-1", null, start, end, 0, 100, null));
+        assertEquals("INVALID_TIME_RANGE", ex.getCode());
+        assertTrue(ex.getMessage().contains("7 days"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void withdrawHistoryProjectsTransactionFeeAndConfirmNo() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID txId = UUID.fromString("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getObject("id")).thenReturn(txId);
+                    when(rs.getObject("created_at", OffsetDateTime.class))
+                            .thenReturn(OffsetDateTime.of(2026, 12, 19, 12, 0, 0, 0, ZoneOffset.UTC));
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("10"));
+                    when(rs.getString("asset_code")).thenReturn("USDT");
+                    when(rs.getString("apply_address")).thenReturn("LOCAL");
+                    when(rs.getString("apply_network")).thenReturn("LOCAL");
+                    when(rs.getObject("apply_wallet")).thenReturn(0);
+                    when(rs.getInt("apply_status")).thenReturn(6);
+                    when(rs.getBoolean("apply_fast")).thenReturn(false);
+                    when(rs.getString("idempotency_key")).thenReturn("wd-usdt-1");
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.withdrawFee("USDT")).thenReturn(new BigDecimal("1"));
+        when(capital.minConfirm("USDT")).thenReturn(1);
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, capital);
+        List<Map<String, Object>> rows =
+                svc.withdrawHistory(UUID.randomUUID(), "USDT", null, null, null, null, 0, 10, null);
+        assertEquals(1, rows.size());
+        assertEquals("1", rows.get(0).get("transactionFee"));
+        assertEquals(1, rows.get(0).get("confirmNo"));
+        assertEquals("wd-usdt-1", rows.get(0).get("withdrawOrderId"));
+    }
 }

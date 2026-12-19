@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M101 |
+| 覆盖 | M73–M102 |
 
 ---
 
@@ -168,6 +168,8 @@ dribblet 按对应 account_id 过滤历史
 | 粉尘闸门 | `amount < depositDust` → `DEPOSIT_DUST`；`dust=0` 关闭 |
 | confirmTimes | success → `{min}/{min}`；非 success → `0/{min}` |
 | withdrawFee / arrival | 网络限额表驱动；getall 与 assetDetail 同源投影 |
+| withdrawOrderId 窗 | 带 orderId → 默认/最大 7 日；否则 90 日 |
+| hisrec transactionFee | 非 Fast 投影 withdrawFee；Fast → 0 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -185,4 +187,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M101 验收：`docs/development/M7x`–`M101-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M102 验收：`docs/development/M7x`–`M102-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
