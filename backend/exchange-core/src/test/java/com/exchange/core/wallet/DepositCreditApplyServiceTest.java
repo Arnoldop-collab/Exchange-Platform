@@ -74,7 +74,7 @@ class DepositCreditApplyServiceTest {
         CapitalConfigService capital = mock(CapitalConfigService.class);
         DepositCreditApplyService svc =
                 new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class), capital);
-        assertThrows(
+        BusinessException ex = assertThrows(
                 BusinessException.class,
                 () -> svc.seedArrival(
                         UUID.randomUUID(),
@@ -85,6 +85,34 @@ class DepositCreditApplyServiceTest {
                         DepositCreditApplyService.STATUS_SUCCESS,
                         "",
                         ""));
+        assertEquals("INVALID_STATUS", ex.getCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void seedAcceptsPendingStatus() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(jdbc.query(contains("INSERT INTO capital_deposit_arrivals"), any(ResultSetExtractor.class), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getLong(1)).thenReturn(99L);
+                    return ex.extractData(rs);
+                });
+        Map<String, Object> out = new DepositCreditApplyService(jdbc, mock(LedgerService.class), capital)
+                .seedArrival(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "USDT",
+                        BigDecimal.TEN,
+                        "pending-tx-1",
+                        DepositCreditApplyService.STATUS_PENDING,
+                        "",
+                        "");
+        assertEquals(99L, out.get("depositId"));
+        assertEquals(DepositCreditApplyService.STATUS_PENDING, out.get("status"));
     }
 
     @Test

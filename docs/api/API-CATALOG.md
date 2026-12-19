@@ -74,9 +74,9 @@
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账；受 depositDust 约束） | M2/M97 |
-| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime/confirmTimes/unlockConfirm；含 arrival 7/8） | M73/M89/M94/M99 |
+| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（travelRuleStatus；status 0/1/2/6/7/8；confirmTimes 等） | M73/M89/M94/M99/M107 |
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
-| POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |
+| POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种充值 arrival（status 0/2/6/7/8） | M94/M107 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList/withdrawOrderId 7日窗/transactionFee） | M73/M90/M102 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/fee/busy/step/tag/addressRegex/memoRegex） | M74–M106 |
 | POST | `/api/v1/ops/capital/network/flags` | LOCAL 更新 depositEnable/withdrawEnable/busy/withdrawTag | M103/M105 |

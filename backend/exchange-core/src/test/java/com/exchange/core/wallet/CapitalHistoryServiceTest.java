@@ -36,10 +36,23 @@ class CapitalHistoryServiceTest {
     }
 
     @Test
-    void nonSuccessDepositStatusReturnsEmpty() {
+    void pendingDepositStatusQueriesArrivals() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
+                .thenReturn(List.of());
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, mock(CapitalConfigService.class));
+        assertTrue(svc.depositHistory(UUID.randomUUID(), "USDT", 0, null, null, 0, 10).isEmpty());
+        verify(jdbc).query(contains("capital_deposit_arrivals"), any(RowMapper.class), any(Object[].class));
+    }
+
+    @Test
+    void rejectsInvalidDepositStatus() {
         CapitalHistoryService svc =
                 new CapitalHistoryService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
-        assertTrue(svc.depositHistory(UUID.randomUUID(), "USDT", 0, null, null, 0, 10).isEmpty());
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.depositHistory(UUID.randomUUID(), "USDT", 3, null, null, 0, 10));
+        assertEquals("INVALID_STATUS", ex.getCode());
     }
 
     @Test
@@ -117,6 +130,7 @@ class CapitalHistoryServiceTest {
         assertTrue(rows.get(0).containsKey("completeTime"));
         assertEquals("1/1", rows.get(0).get("confirmTimes"));
         assertEquals(0, rows.get(0).get("unlockConfirm"));
+        assertEquals(0, rows.get(0).get("travelRuleStatus"));
         assertEquals(
                 CapitalHistoryService.localSourceAddress("USDT", txId), rows.get(0).get("sourceAddress"));
         verify(jdbc).query(contains("capital_deposit_addresses"), any(RowMapper.class), any(Object[].class));

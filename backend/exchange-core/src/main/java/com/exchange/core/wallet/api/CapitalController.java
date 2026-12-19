@@ -104,7 +104,7 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
-    /** LOCAL ops: seed a deposit arrival awaiting credit (status 7/8). */
+    /** LOCAL ops: seed a deposit arrival (status 0/2/6/7/8; default 8). */
     @PostMapping({"/ops/capital/deposit/arrival", "/capital/deposit/arrival"})
     public ApiResponse<Map<String, Object>> seedDepositArrival(
             @AuthenticationPrincipal UserPrincipal principal, @RequestBody DepositArrivalRequest body) {

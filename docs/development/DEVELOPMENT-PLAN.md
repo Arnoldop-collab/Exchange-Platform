@@ -119,9 +119,10 @@
 | M104 | Spot 提现步长 | withdrawIntegerMultiple + denomination + min/max | 见 M104-ACCEPTANCE |
 | M105 | Spot 提现 Tag/Memo | withdrawTag/sameAddress + addressTag 闸门 | 见 M105-ACCEPTANCE |
 | M106 | Spot 地址/Memo 正则 | addressRegex/memoRegex 格式闸门 | 见 M106-ACCEPTANCE |
-| M107 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M108 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M109 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M107 | Spot 充值历史状态补齐 | travelRuleStatus + status 0/2/6 | 见 M107-ACCEPTANCE |
+| M108 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M109 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M110 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

@@ -54,19 +54,23 @@ public class CapitalHistoryService {
         TimeWindow w = window(startTime, endTime);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
+        if (status != null) {
+            assertDepositStatus(status);
+        }
         List<Map<String, Object>> merged = new ArrayList<>();
         // Credited arrivals + legacy DEPOSIT_SIM (status 1). Skip ledger rows already linked from arrivals.
         if (status == null || status == 1) {
             merged.addAll(ledgerDepositRows(accountId, coin, w, includeSource, txId));
             merged.addAll(arrivalRows(accountId, coin, 1, w, includeSource, txId));
         }
-        if (status == null || status == 7 || status == 8) {
-            if (status == null) {
-                merged.addAll(arrivalRows(accountId, coin, 7, w, includeSource, txId));
-                merged.addAll(arrivalRows(accountId, coin, 8, w, includeSource, txId));
-            } else {
-                merged.addAll(arrivalRows(accountId, coin, status, w, includeSource, txId));
+        // Binance hisrec arrival statuses: 0 pending, 2 rejected, 6 credited-locked, 7 wrong, 8 waiting.
+        int[] arrivalStatuses = {0, 2, 6, 7, 8};
+        if (status == null) {
+            for (int st : arrivalStatuses) {
+                merged.addAll(arrivalRows(accountId, coin, st, w, includeSource, txId));
             }
+        } else if (status != 1) {
+            merged.addAll(arrivalRows(accountId, coin, status, w, includeSource, txId));
         }
         merged.sort((a, b) -> Long.compare((Long) b.get("insertTime"), (Long) a.get("insertTime")));
         if (off >= merged.size()) {
@@ -135,6 +139,8 @@ public class CapitalHistoryService {
                     m.put("transferType", 0);
                     putConfirmFields(m, asset, 1);
                     m.put("walletType", 0);
+                    // LOCAL: travel rule not required; funds ready.
+                    m.put("travelRuleStatus", 0);
                     if (includeSource) {
                         m.put("sourceAddress", localSourceAddress(asset, ledgerTxId));
                     }
@@ -191,6 +197,7 @@ public class CapitalHistoryService {
                     m.put("transferType", 0);
                     putConfirmFields(m, asset, status);
                     m.put("walletType", 0);
+                    m.put("travelRuleStatus", 0);
                     if (includeSource) {
                         m.put(
                                 "sourceAddress",
@@ -200,6 +207,21 @@ public class CapitalHistoryService {
                     return m;
                 },
                 args.toArray());
+    }
+
+    /** Binance deposit status enum: 0/1/2/6/7/8. */
+    private static void assertDepositStatus(int status) {
+        if (status != 0
+                && status != 1
+                && status != 2
+                && status != 6
+                && status != 7
+                && status != 8) {
+            throw new BusinessException(
+                    "INVALID_STATUS",
+                    "deposit status must be 0/1/2/6/7/8",
+                    HttpStatus.BAD_REQUEST);
+        }
     }
 
     /**

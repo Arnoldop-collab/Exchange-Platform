@@ -21,7 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DepositCreditApplyService {
 
+    /** Binance deposit hisrec status: 0 pending. */
+    public static final int STATUS_PENDING = 0;
     public static final int STATUS_SUCCESS = 1;
+    /** Binance: 2 rejected. */
+    public static final int STATUS_REJECTED = 2;
+    /** Binance: 6 credited but cannot withdraw. */
+    public static final int STATUS_CREDITED_LOCKED = 6;
     public static final int STATUS_WRONG = 7;
     public static final int STATUS_WAITING_CONFIRM = 8;
 
@@ -37,7 +43,9 @@ public class DepositCreditApplyService {
     }
 
     /**
-     * LOCAL ops: seed an arrival that needs one-click credit (default status 8).
+     * LOCAL ops: seed a deposit arrival for hisrec drills (default status 8).
+     * Allowed: 0 pending / 2 rejected / 6 credited-locked / 7 wrong / 8 waiting confirm.
+     * Status 1 success is produced by credit-apply, not seed.
      */
     @Transactional
     public Map<String, Object> seedArrival(
@@ -59,10 +67,14 @@ public class DepositCreditApplyService {
         capitalConfigService.assertDepositAllowed(asset);
         capitalConfigService.assertAboveDepositDust(asset, amount);
         int st = status == null ? STATUS_WAITING_CONFIRM : status;
-        if (st != STATUS_WRONG && st != STATUS_WAITING_CONFIRM) {
+        if (st != STATUS_PENDING
+                && st != STATUS_REJECTED
+                && st != STATUS_CREDITED_LOCKED
+                && st != STATUS_WRONG
+                && st != STATUS_WAITING_CONFIRM) {
             throw new BusinessException(
                     "INVALID_STATUS",
-                    "seed status must be 7 (Wrong) or 8 (Waiting confirm)",
+                    "seed status must be 0/2/6/7/8 (not 1 success)",
                     HttpStatus.BAD_REQUEST);
         }
         String tx = (txId == null || txId.isBlank())

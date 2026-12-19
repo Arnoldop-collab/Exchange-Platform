@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M106 |
+| 覆盖 | M73–M107 |
 
 ---
 
@@ -79,7 +79,7 @@ flowchart TB
 | 表 | 里程碑 | 作用 |
 |----|--------|------|
 | `capital_network_limits` | M95–M106 | 门槛/确认/fee/busy/step/tag；addressRegex/memoRegex 闸门 |
-| `capital_deposit_arrivals` | M94 | 错误地址/待确认充值；status 7/8 → credit-apply |
+| `capital_deposit_arrivals` | M94/M107 | status 0/1/2/6/7/8；7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
 | `spot_open_schedules` (+ `_symbols`) | M98 | 开盘日程；登记 PRE_TRADING → 到期 TRADING |
@@ -96,7 +96,7 @@ flowchart TB
 |------|------|--------|
 | 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
-| 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99 |
+| 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99/M107 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
 | 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
 | 提现申请/取消/完成 | withdraw/apply|cancel + ops complete | M83–M91 |
@@ -119,7 +119,8 @@ flowchart TB
 simulateDeposit / credit-apply
   → assertAboveDepositDust（amount ≥ depositDust）
   → ledger.simulateDeposit（复式 + 幂等键）
-  → hisrec 投影：confirmTimes = min/min；unlockConfirm = unLockConfirm
+  → hisrec 投影：confirmTimes = min/min；unlockConfirm = unLockConfirm；travelRuleStatus=0
+  → status 过滤：0/1/2/6/7/8（arrival 可 seed 0/2/6/7/8）
 ```
 
 ### 5.2 开盘 / 下架对称闸门
@@ -172,6 +173,8 @@ dribblet 按对应 account_id 过滤历史
 | 地址合成 | `SHA-256(accountId:asset:network)` → `LOCAL-{ASSET}-{16hex}` |
 | 粉尘闸门 | `amount < depositDust` → `DEPOSIT_DUST`；`dust=0` 关闭 |
 | confirmTimes | success → `{min}/{min}`；非 success → `0/{min}` |
+| travelRuleStatus | LOCAL 恒为 `0`（无需 Travel Rule / 资金可用） |
+| deposit status | 0 pending / 1 success / 2 rejected / 6 credited-locked / 7 wrong / 8 waiting |
 | withdrawFee / arrival | 网络限额表驱动；getall 与 assetDetail 同源投影 |
 | withdrawOrderId 窗 | 带 orderId → 默认/最大 7 日；否则 90 日 |
 | hisrec transactionFee | 非 Fast 投影 withdrawFee；Fast → 0 |
@@ -196,4 +199,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M106 验收：`docs/development/M7x`–`M106-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M107 验收：`docs/development/M7x`–`M107-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
