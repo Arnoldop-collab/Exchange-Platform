@@ -28,11 +28,17 @@ public class AssetWalletService {
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
     private final VipFeeService vipFeeService;
+    private final CapitalConfigService capitalConfigService;
 
-    public AssetWalletService(JdbcTemplate jdbc, LedgerService ledgerService, VipFeeService vipFeeService) {
+    public AssetWalletService(
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            VipFeeService vipFeeService,
+            CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.vipFeeService = vipFeeService;
+        this.capitalConfigService = capitalConfigService;
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/tradeFee} (account VIP-adjusted). */
@@ -103,9 +109,10 @@ public class AssetWalletService {
         for (Map<String, Object> row : rows) {
             String code = (String) row.get("code");
             Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("minWithdrawAmount", "0");
+            detail.put("minWithdrawAmount", plain(capitalConfigService.withdrawMin(code)));
             detail.put("depositStatus", true);
-            detail.put("withdrawFee", 0);
+            // Binance assetDetail withdrawFee is numeric; LOCAL from capital_network_limits.
+            detail.put("withdrawFee", capitalConfigService.withdrawFee(code));
             // Mainnet withdraw disabled by platform policy; LOCAL sim withdraw is separate.
             detail.put("withdrawStatus", false);
             detail.put("depositTip", "");

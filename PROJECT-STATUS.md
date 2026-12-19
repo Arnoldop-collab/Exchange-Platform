@@ -124,7 +124,8 @@
 | M98 | Spot 新币开盘日程 open-symbol-list | 完成验收 | 见 `docs/development/M98-ACCEPTANCE.md` |
 | M99 | Spot 充值确认数 minConfirm/unLockConfirm | 完成验收 | 见 `docs/development/M99-ACCEPTANCE.md` |
 | M100 | Spot dust accountType SPOT/FUNDING | 完成验收 | 见 `docs/development/M100-ACCEPTANCE.md` |
-| M101+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M101 | Spot 提现费/到账时长 withdrawFee | 完成验收 | 见 `docs/development/M101-ACCEPTANCE.md` |
+| M102+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

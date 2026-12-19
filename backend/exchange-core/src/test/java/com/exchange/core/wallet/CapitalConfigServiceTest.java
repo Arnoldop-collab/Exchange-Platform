@@ -55,12 +55,7 @@ class CapitalConfigServiceTest {
                     ResultSetExtractor<?> ex = inv.getArgument(1);
                     java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
                     when(rs.next()).thenReturn(true);
-                    when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("1"));
-                    when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.01"));
-                    when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("1"));
-                    when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
-                    when(rs.getInt("min_confirm")).thenReturn(1);
-                    when(rs.getInt("unlock_confirm")).thenReturn(0);
+                    stubUsdtLimits(rs);
                     return ex.extractData(rs);
                 });
         LedgerService ledger = mock(LedgerService.class);
@@ -75,6 +70,8 @@ class CapitalConfigServiceTest {
         assertEquals("0.01", nets.get(0).get("depositDust"));
         assertEquals(1, nets.get(0).get("minConfirm"));
         assertEquals(0, nets.get(0).get("unLockConfirm"));
+        assertEquals("1", nets.get(0).get("withdrawFee"));
+        assertEquals(5, nets.get(0).get("estimatedArrivalTime"));
     }
 
     @Test
@@ -100,12 +97,7 @@ class CapitalConfigServiceTest {
                     ResultSetExtractor<?> ex = inv.getArgument(1);
                     java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
                     when(rs.next()).thenReturn(true);
-                    when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("1"));
-                    when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.01"));
-                    when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("1"));
-                    when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
-                    when(rs.getInt("min_confirm")).thenReturn(1);
-                    when(rs.getInt("unlock_confirm")).thenReturn(0);
+                    stubUsdtLimits(rs);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -129,10 +121,26 @@ class CapitalConfigServiceTest {
                     when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
                     when(rs.getInt("min_confirm")).thenReturn(2);
                     when(rs.getInt("unlock_confirm")).thenReturn(3);
+                    when(rs.getBigDecimal("withdraw_fee")).thenReturn(new BigDecimal("0.0005"));
+                    when(rs.getInt("estimated_arrival_time")).thenReturn(30);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
         assertEquals(2, svc.minConfirm("BTC"));
         assertEquals(3, svc.unLockConfirm("BTC"));
+        assertEquals(0, svc.withdrawFee("BTC").compareTo(new BigDecimal("0.0005")));
+        assertEquals(30, svc.estimatedArrivalTime("BTC"));
+    }
+
+    private static void stubUsdtLimits(java.sql.ResultSet rs) throws Exception {
+        when(rs.next()).thenReturn(true);
+        when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("1"));
+        when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.01"));
+        when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("1"));
+        when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
+        when(rs.getInt("min_confirm")).thenReturn(1);
+        when(rs.getInt("unlock_confirm")).thenReturn(0);
+        when(rs.getBigDecimal("withdraw_fee")).thenReturn(new BigDecimal("1"));
+        when(rs.getInt("estimated_arrival_time")).thenReturn(5);
     }
 }

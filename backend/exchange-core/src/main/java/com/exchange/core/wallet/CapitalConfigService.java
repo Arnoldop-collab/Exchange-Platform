@@ -272,11 +272,35 @@ public class CapitalConfigService {
         return networkLimits(coin.trim().toUpperCase()).unLockConfirm();
     }
 
-    private NetworkLimits networkLimits(String coin) {
+    /** Binance {@code networkList.withdrawFee}. */
+    public BigDecimal withdrawFee(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return NetworkLimits.DEFAULTS.withdrawFee();
+        }
+        return networkLimits(coin.trim().toUpperCase()).withdrawFee();
+    }
+
+    /** Binance {@code networkList.estimatedArrivalTime} (minutes). */
+    public int estimatedArrivalTime(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return NetworkLimits.DEFAULTS.estimatedArrivalTime();
+        }
+        return networkLimits(coin.trim().toUpperCase()).estimatedArrivalTime();
+    }
+
+    /** Binance {@code networkList.withdrawMin} / assetDetail {@code minWithdrawAmount}. */
+    public BigDecimal withdrawMin(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return NetworkLimits.DEFAULTS.withdrawMin();
+        }
+        return networkLimits(coin.trim().toUpperCase()).withdrawMin();
+    }
+
+    NetworkLimits networkLimits(String coin) {
         NetworkLimits row = jdbc.query(
                 """
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
-                       min_confirm, unlock_confirm
+                       min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -290,7 +314,9 @@ public class CapitalConfigService {
                             rs.getBigDecimal("withdraw_min"),
                             rs.getBigDecimal("withdraw_max"),
                             rs.getInt("min_confirm"),
-                            rs.getInt("unlock_confirm"));
+                            rs.getInt("unlock_confirm"),
+                            rs.getBigDecimal("withdraw_fee"),
+                            rs.getInt("estimated_arrival_time"));
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -312,7 +338,7 @@ public class CapitalConfigService {
         n.put("resetAddressStatus", false);
         n.put("addressRegex", "^LOCAL-[A-Z0-9]+-[a-f0-9]{16}$");
         n.put("memoRegex", "");
-        n.put("withdrawFee", "0");
+        n.put("withdrawFee", plain(lim.withdrawFee()));
         n.put("withdrawMin", plain(lim.withdrawMin()));
         n.put("withdrawMax", plain(lim.withdrawMax()));
         n.put("withdrawInternalMin", plain(lim.withdrawInternalMin()));
@@ -321,26 +347,30 @@ public class CapitalConfigService {
         n.put("unLockConfirm", lim.unLockConfirm());
         n.put("sameAddress", false);
         n.put("withdrawTag", false);
-        n.put("estimatedArrivalTime", 0);
+        n.put("estimatedArrivalTime", lim.estimatedArrivalTime());
         n.put("busy", false);
         n.put("contractAddressUrl", "");
         n.put("contractAddress", "");
         return n;
     }
 
-    private record NetworkLimits(
+    record NetworkLimits(
             BigDecimal withdrawInternalMin,
             BigDecimal depositDust,
             BigDecimal withdrawMin,
             BigDecimal withdrawMax,
             int minConfirm,
-            int unLockConfirm) {
+            int unLockConfirm,
+            BigDecimal withdrawFee,
+            int estimatedArrivalTime) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
                 new BigDecimal("9999999999"),
                 1,
+                0,
+                BigDecimal.ZERO,
                 0);
     }
 

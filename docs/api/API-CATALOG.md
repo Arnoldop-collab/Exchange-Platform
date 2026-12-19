@@ -78,7 +78,7 @@
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList） | M73/M90 |
-| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（含 withdrawInternalMin/depositDust/minConfirm/unLockConfirm） | M74/M95/M99 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/确认数/withdrawFee/estimatedArrivalTime） | M74/M95/M99/M101 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
 | GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |
@@ -134,7 +134,7 @@
 | POST | `/api/v1/ops/reconciliation/run` | LOCAL 对账并落库 | M5.1/M75 |
 | GET | `/api/v1/ops/reconciliation/latest` | LOCAL 最近对账 | M75 |
 | GET | `/api/v1/asset/tradeFee` | 交易对 maker/taker 费率 | M75 |
-| GET | `/api/v1/asset/assetDetail` | 资产充提能力详情 | M75 |
+| GET | `/api/v1/asset/assetDetail` | 资产充提能力详情（minWithdrawAmount/withdrawFee 来自网络限额） | M75/M101 |
 | POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览（accountType=SPOT\|FUNDING） | M76/M100 |
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB（accountType=SPOT\|FUNDING） | M76/M100 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史（accountType 过滤钱包） | M76/M100 |
