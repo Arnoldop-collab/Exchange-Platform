@@ -40,6 +40,8 @@ class CapitalConfigServiceAddressListTest {
         assertEquals("BTC", list.get(0).get("coin"));
         assertEquals("LOCAL-BTC-abc", list.get(0).get("address"));
         assertEquals(true, list.get(0).get("isDefault"));
+        assertEquals(
+                CapitalConfigService.localDepositUrl("BTC", "LOCAL-BTC-abc"), list.get(0).get("url"));
     }
 
     @Test

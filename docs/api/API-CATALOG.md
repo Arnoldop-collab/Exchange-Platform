@@ -80,8 +80,8 @@
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（addressTag；status 0/1/2/3/4/6/7；completeTime；fee） | M73/M90/M102/M108 |
 | GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/fee/busy/step/tag/addressRegex/memoRegex） | M74–M106 |
 | POST | `/api/v1/ops/capital/network/flags` | LOCAL 更新 depositEnable/withdrawEnable/busy/withdrawTag | M103/M105 |
-| GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
-| GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
+| GET | `/api/v1/capital/deposit/address` | 充值地址（url；depositEnable 闸门；可选 amount） | M74/M109 |
+| GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（含 url；可选 ensure） | M77/M109 |
 | GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |
 | GET | `/api/v1/system/status` | 系统状态（0 normal / 1 maintenance） | M73 |
 | POST | `/api/v1/system/status` | LOCAL 切换维护模式 | M73 |

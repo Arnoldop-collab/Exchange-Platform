@@ -290,20 +290,43 @@ public class CapitalConfigService {
     /**
      * Binance Spot {@code GET /sapi/v1/capital/deposit/address}.
      * Idempotent: same account/coin/network always returns the same LOCAL address.
+     *
+     * @param amount optional; required on Binance for LIGHTNING (LOCAL rejects LIGHTNING). When set must be &gt; 0.
      */
     @Transactional
     public Map<String, Object> depositAddress(UUID accountId, String coin, String network) {
+        return depositAddress(accountId, coin, network, null);
+    }
+
+    @Transactional
+    public Map<String, Object> depositAddress(UUID accountId, String coin, String network, BigDecimal amount) {
         if (coin == null || coin.isBlank()) {
             throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
         }
         String asset = coin.trim().toUpperCase();
         String net = (network == null || network.isBlank()) ? NETWORK_LOCAL : network.trim().toUpperCase();
+        if ("LIGHTNING".equals(net)) {
+            if (amount == null || amount.signum() <= 0) {
+                throw new BusinessException(
+                        "AMOUNT_REQUIRED",
+                        "amount is required for LIGHTNING network",
+                        HttpStatus.BAD_REQUEST);
+            }
+            throw new BusinessException(
+                    "UNSUPPORTED_NETWORK",
+                    "Only LOCAL network is available (mainnet/LIGHTNING deposit disabled)",
+                    HttpStatus.BAD_REQUEST);
+        }
         if (!NETWORK_LOCAL.equals(net)) {
             throw new BusinessException(
                     "UNSUPPORTED_NETWORK",
                     "Only LOCAL network is available (mainnet deposit disabled)",
                     HttpStatus.BAD_REQUEST);
         }
+        if (amount != null && amount.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
+        }
+        assertDepositAllowed(asset);
         Integer enabled = jdbc.query(
                 "SELECT 1 FROM assets WHERE code = ? AND status = 'ENABLED'",
                 rs -> rs.next() ? 1 : null,
@@ -349,15 +372,20 @@ public class CapitalConfigService {
                         tag);
             } catch (DuplicateKeyException ex) {
                 // concurrent insert — re-read
-                return depositAddress(accountId, asset, net);
+                return depositAddress(accountId, asset, net, amount);
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("address", address);
         out.put("coin", asset);
         out.put("tag", tag);
-        out.put("url", "");
+        out.put("url", localDepositUrl(asset, address));
         return out;
+    }
+
+    /** LOCAL explorer-style URL projected like Binance {@code url}. */
+    static String localDepositUrl(String coin, String address) {
+        return "local://explorer/" + coin + "/" + address;
     }
 
     /**
@@ -417,9 +445,10 @@ public class CapitalConfigService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     String asset = rs.getString("asset_code");
                     m.put("coin", asset);
-                    m.put("address", rs.getString("address"));
+                    String addr = rs.getString("address");
+                    m.put("address", addr);
                     m.put("tag", rs.getString("address_tag") == null ? "" : rs.getString("address_tag"));
-                    m.put("url", "");
+                    m.put("url", localDepositUrl(asset, addr));
                     m.put("network", rs.getString("network"));
                     m.put("isDefault", true);
                     return m;

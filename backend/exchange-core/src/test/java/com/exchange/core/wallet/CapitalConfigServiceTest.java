@@ -41,6 +41,42 @@ class CapitalConfigServiceTest {
     }
 
     @Test
+    void lightningRequiresAmountThenRejectsUnsupported() {
+        CapitalConfigService svc = new CapitalConfigService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        BusinessException needAmt = assertThrows(
+                BusinessException.class, () -> svc.depositAddress(UUID.randomUUID(), "BTC", "LIGHTNING", null));
+        assertEquals("AMOUNT_REQUIRED", needAmt.getCode());
+        BusinessException unsupported = assertThrows(
+                BusinessException.class,
+                () -> svc.depositAddress(UUID.randomUUID(), "BTC", "LIGHTNING", new BigDecimal("0.01")));
+        assertEquals("UNSUPPORTED_NETWORK", unsupported.getCode());
+    }
+
+    @Test
+    void depositAddressRejectsWhenDepositDisabled() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("deposit_enable")).thenReturn(false);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class, () -> svc.depositAddress(UUID.randomUUID(), "USDT", "LOCAL"));
+        assertEquals("DEPOSIT_DISABLED", ex.getCode());
+    }
+
+    @Test
+    void localDepositUrlFormat() {
+        assertEquals(
+                "local://explorer/USDT/LOCAL-USDT-0123456789abcdef",
+                CapitalConfigService.localDepositUrl("USDT", "LOCAL-USDT-0123456789abcdef"));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void configGetAllIncludesLocalNetwork() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);

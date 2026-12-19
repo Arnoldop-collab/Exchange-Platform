@@ -121,9 +121,10 @@
 | M106 | Spot 地址/Memo 正则 | addressRegex/memoRegex 格式闸门 | 见 M106-ACCEPTANCE |
 | M107 | Spot 充值历史状态补齐 | travelRuleStatus + status 0/2/6 | 见 M107-ACCEPTANCE |
 | M108 | Spot 提现历史增强 | addressTag + status 校验 + completeTime | 见 M108-ACCEPTANCE |
-| M109 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M110 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M111 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M109 | Spot 充值地址增强 | depositEnable 闸门 + amount + url | 见 M109-ACCEPTANCE |
+| M110 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M111 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M112 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

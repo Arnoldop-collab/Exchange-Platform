@@ -177,15 +177,19 @@ public class CapitalController {
         return ApiResponse.ok(capitalConfigService.configGetAll(accountId), UUID.randomUUID().toString());
     }
 
-    /** Binance Spot {@code GET /sapi/v1/capital/deposit/address}. */
+    /**
+     * Binance Spot {@code GET /sapi/v1/capital/deposit/address}.
+     * Optional {@code amount} required on Binance for LIGHTNING (LOCAL rejects LIGHTNING).
+     */
     @GetMapping({"/capital/deposit/address", "/sapi/capital/deposit/address"})
     public ApiResponse<Map<String, Object>> depositAddress(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam String coin,
-            @RequestParam(required = false) String network) {
+            @RequestParam(required = false) String network,
+            @RequestParam(required = false) BigDecimal amount) {
         UUID accountId = requireSpotAccount(principal.userId());
         return ApiResponse.ok(
-                capitalConfigService.depositAddress(accountId, coin, network),
+                capitalConfigService.depositAddress(accountId, coin, network, amount),
                 UUID.randomUUID().toString());
     }
 
