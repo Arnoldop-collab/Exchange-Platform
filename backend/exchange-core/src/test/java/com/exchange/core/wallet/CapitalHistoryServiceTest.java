@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -198,8 +199,9 @@ class CapitalHistoryServiceTest {
                             .thenReturn(OffsetDateTime.of(2026, 12, 19, 12, 0, 0, 0, ZoneOffset.UTC));
                     when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("10"));
                     when(rs.getString("asset_code")).thenReturn("USDT");
-                    when(rs.getString("apply_address")).thenReturn("LOCAL");
+                    when(rs.getString("apply_address")).thenReturn("LOCAL-USDT-0123456789abcdef");
                     when(rs.getString("apply_network")).thenReturn("LOCAL");
+                    when(rs.getString("apply_tag")).thenReturn("memo-42");
                     when(rs.getObject("apply_wallet")).thenReturn(0);
                     when(rs.getInt("apply_status")).thenReturn(6);
                     when(rs.getBoolean("apply_fast")).thenReturn(false);
@@ -216,5 +218,61 @@ class CapitalHistoryServiceTest {
         assertEquals("1", rows.get(0).get("transactionFee"));
         assertEquals(1, rows.get(0).get("confirmNo"));
         assertEquals("wd-usdt-1", rows.get(0).get("withdrawOrderId"));
+        assertEquals("memo-42", rows.get(0).get("addressTag"));
+        assertTrue(((String) rows.get(0).get("completeTime")).length() > 0);
+    }
+
+    @Test
+    void rejectsInvalidWithdrawStatus() {
+        CapitalHistoryService svc =
+                new CapitalHistoryService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.withdrawHistory(UUID.randomUUID(), "USDT", null, 5, null, null, 0, 10, null));
+        assertEquals("INVALID_STATUS", ex.getCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void withdrawHistoryPendingTopUpHasEmptyCompleteTime() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID txId = UUID.fromString("cccccccc-dddd-eeee-ffff-000000000001");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getObject("id")).thenReturn(txId);
+                    when(rs.getObject("created_at", OffsetDateTime.class))
+                            .thenReturn(OffsetDateTime.of(2026, 12, 19, 13, 0, 0, 0, ZoneOffset.UTC));
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("2"));
+                    when(rs.getString("asset_code")).thenReturn("USDT");
+                    when(rs.getString("apply_address")).thenReturn("LOCAL-USDT-0123456789abcdef");
+                    when(rs.getString("apply_network")).thenReturn("LOCAL");
+                    when(rs.getString("apply_tag")).thenReturn("tag-1");
+                    when(rs.getObject("apply_wallet")).thenReturn(0);
+                    when(rs.getInt("apply_status")).thenReturn(7);
+                    when(rs.getBoolean("apply_fast")).thenReturn(false);
+                    when(rs.getString("idempotency_key")).thenReturn("wd-pending-1");
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.withdrawFee("USDT")).thenReturn(BigDecimal.ZERO);
+        when(capital.minConfirm("USDT")).thenReturn(1);
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, capital);
+        List<Map<String, Object>> rows =
+                svc.withdrawHistory(UUID.randomUUID(), "USDT", null, 7, null, null, 0, 10, null);
+        assertEquals(1, rows.size());
+        assertEquals(7, rows.get(0).get("status"));
+        assertEquals("tag-1", rows.get(0).get("addressTag"));
+        assertEquals("", rows.get(0).get("completeTime"));
+    }
+
+    @Test
+    void withdrawCompleteTimeEmptyForInProgress() {
+        Instant now = Instant.parse("2026-12-19T12:00:00Z");
+        assertEquals("", CapitalHistoryService.withdrawCompleteTime(7, now));
+        assertEquals("", CapitalHistoryService.withdrawCompleteTime(0, now));
+        assertTrue(CapitalHistoryService.withdrawCompleteTime(6, now).length() > 0);
+        assertTrue(CapitalHistoryService.withdrawCompleteTime(1, now).length() > 0);
     }
 }

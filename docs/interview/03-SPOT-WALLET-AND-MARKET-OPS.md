@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M107 |
+| 覆盖 | M73–M108 |
 
 ---
 
@@ -100,6 +100,7 @@ flowchart TB
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
 | 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
 | 提现申请/取消/完成 | withdraw/apply|cancel + ops complete | M83–M91 |
+| 提现历史 | `GET /capital/withdraw/history` | M73/M90/M102/M108 |
 | Fast Withdraw | enable/disableFastWithdrawSwitch | M92 |
 | Convert 限价 | convert/limit/* | M93 |
 | Cloud-Mining | ledger-transfer/cloud-mining/queryByPage | M96 |
@@ -140,9 +141,9 @@ withdraw/apply|simulate
   → assertWithdrawAmount（busy/enable/min/max/step）
   → assertAddressTag（withdrawTag=true → TAG_REQUIRED；false+非空 → TAG_NOT_SUPPORTED）
   → assertAddressFormat（addressRegex / memoRegex → INVALID_ADDRESS / INVALID_ADDRESS_TAG）
-  → 冻结/借记 → status7
-  → cancel → 冲正入账（豁免 depositDust）
-  → ops/complete → status6
+  → 冻结/借记 → status7（history：addressTag 投影；completeTime=""）
+  → cancel → 冲正入账（豁免 depositDust）→ status1 + completeTime 有值
+  → ops/complete → status6 + completeTime 有值
 ```
 
 ### 5.4 Dust accountType（M100）
@@ -177,6 +178,8 @@ dribblet 按对应 account_id 过滤历史
 | deposit status | 0 pending / 1 success / 2 rejected / 6 credited-locked / 7 wrong / 8 waiting |
 | withdrawFee / arrival | 网络限额表驱动；getall 与 assetDetail 同源投影 |
 | withdrawOrderId 窗 | 带 orderId → 默认/最大 7 日；否则 90 日 |
+| withdraw addressTag | history 投影 apply.address_tag；status 过滤 0/1/2/3/4/6/7 |
+| withdraw completeTime | 进行中(0/2/4/7) 空串；终态(1/3/6) 填 applyTime 形 |
 | hisrec transactionFee | 非 Fast 投影 withdrawFee；Fast → 0 |
 | 网络 busy/启停 | busy→NETWORK_BUSY；depositEnable/withdrawEnable 分别闸门 |
 | 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
@@ -199,4 +202,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M107 验收：`docs/development/M7x`–`M107-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M108 验收：`docs/development/M7x`–`M108-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

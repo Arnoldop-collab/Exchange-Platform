@@ -278,10 +278,14 @@ public class CapitalHistoryService {
         TimeWindow w = withdrawWindow(startTime, endTime, withdrawOrderId);
         int lim = clampLimit(limit);
         int off = Math.max(0, offset);
+        if (status != null) {
+            assertWithdrawStatus(status);
+        }
         StringBuilder sql = new StringBuilder(
                 """
                 SELECT lt.id, lt.idempotency_key, lt.created_at, le.asset_code, le.debit AS amount,
                        wa.address AS apply_address, wa.network AS apply_network, wa.wallet_type AS apply_wallet,
+                       wa.address_tag AS apply_tag,
                        COALESCE(wa.status, 6) AS apply_status,
                        COALESCE(wa.fast_withdraw, FALSE) AS apply_fast
                 FROM ledger_transactions lt
@@ -339,6 +343,7 @@ public class CapitalHistoryService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     String applyAddr = rs.getString("apply_address");
                     String applyNet = rs.getString("apply_network");
+                    String applyTag = rs.getString("apply_tag");
                     Object applyWallet = rs.getObject("apply_wallet");
                     int st = rs.getInt("apply_status");
                     boolean fast = rs.getBoolean("apply_fast");
@@ -352,6 +357,7 @@ public class CapitalHistoryService {
                     m.put("coin", asset);
                     m.put("status", st);
                     m.put("address", applyAddr == null || applyAddr.isBlank() ? "LOCAL" : applyAddr);
+                    m.put("addressTag", applyTag == null ? "" : applyTag);
                     // Binance 2024-06: internal/fast withdraws project txId as "Off-chain transfer"
                     m.put("txId", fast ? "Off-chain transfer" : rs.getString("idempotency_key"));
                     m.put("applyTime", APPLY_FMT.format(inst));
@@ -362,10 +368,35 @@ public class CapitalHistoryService {
                     m.put("confirmNo", capitalConfigService.minConfirm(asset));
                     m.put("walletType", applyWallet == null ? 0 : ((Number) applyWallet).intValue());
                     m.put("txKey", "");
-                    m.put("completeTime", APPLY_FMT.format(inst));
+                    // Binance: completeTime empty while in-progress (0/2/4/7).
+                    m.put("completeTime", withdrawCompleteTime(st, inst));
                     return m;
                 },
                 args.toArray());
+    }
+
+    /** Binance withdraw status: 0/1/2/3/4/6/7. */
+    private static void assertWithdrawStatus(int status) {
+        if (status != 0
+                && status != 1
+                && status != 2
+                && status != 3
+                && status != 4
+                && status != 6
+                && status != 7) {
+            throw new BusinessException(
+                    "INVALID_STATUS",
+                    "withdraw status must be 0/1/2/3/4/6/7",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    static String withdrawCompleteTime(int status, Instant applyInstant) {
+        // In-progress: Email Sent / Awaiting Approval / Processing / Pending Top-Up
+        if (status == 0 || status == 2 || status == 4 || status == 7) {
+            return "";
+        }
+        return APPLY_FMT.format(applyInstant);
     }
 
     static List<UUID> parseIdList(String idList) {

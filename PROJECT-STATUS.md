@@ -131,7 +131,8 @@
 | M105 | Spot 提现 Tag/Memo withdrawTag | 完成验收 | 见 `docs/development/M105-ACCEPTANCE.md` |
 | M106 | Spot 地址/Memo 正则 addressRegex | 完成验收 | 见 `docs/development/M106-ACCEPTANCE.md` |
 | M107 | Spot 充值历史 travelRuleStatus/状态 | 完成验收 | 见 `docs/development/M107-ACCEPTANCE.md` |
-| M108+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M108 | Spot 提现历史 addressTag/completeTime | 完成验收 | 见 `docs/development/M108-ACCEPTANCE.md` |
+| M109+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
