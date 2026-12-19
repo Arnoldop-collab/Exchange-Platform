@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M112 |
+| 覆盖 | M73–M113 |
 
 ---
 
@@ -83,6 +83,7 @@ flowchart TB
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
 | `spot_open_schedules` (+ `_symbols`) | M98 | 开盘日程；登记 PRE_TRADING → 到期 TRADING |
+| `asset_spot_tags` | M113 | Spot 资产标签（MARKET_DATA） |
 | `asset_cloud_mining_transfers` | M96 | type 248/249 支付/退款 |
 | `convert_limit_orders` | M93 | Convert 限价冻结/成交 |
 | `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
@@ -110,6 +111,7 @@ flowchart TB
 | dust accountType | dust / dust-btc / dribblet（SPOT\|FUNDING） | M76/M100 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
+| 资产标签 | `GET /spot/asset/tags` | M113 |
 
 完整目录见 [API-CATALOG](../api/API-CATALOG.md)。
 
@@ -192,6 +194,7 @@ dribblet 按对应 account_id 过滤历史
 | withdrawTag / sameAddress | withdrawTag 驱动 memoRegex；sameAddress 与之镜像；地址 Tag 闸门见上 |
 | addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
 | withdrawing 投影 | status=7 提现额按 coin SUM（SPOT+FUNDING）；getall/getUserAsset 同源 |
+| asset tags | ENABLED 资产 + tags；`tag` 逗号 OR 过滤；trading 恒 true |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -202,6 +205,7 @@ dribblet 按对应 account_id 过滤历史
 - [`CapitalHistoryService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalHistoryService.java)  
 - [`DepositCreditApplyService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DepositCreditApplyService.java)  
 - [`OpenSymbolListService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/OpenSymbolListService.java)  
+- [`SpotAssetTagsService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/SpotAssetTagsService.java)  
 - [`DelistScheduleService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/DelistScheduleService.java)  
 - [`DustService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DustService.java)  
 
@@ -209,4 +213,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M112 验收：`docs/development/M7x`–`M112-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M113 验收：`docs/development/M7x`–`M113-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

@@ -125,9 +125,10 @@
 | M110 | Spot 充值地址列表对齐 | coin 必填 + isDefault 0/1 | 见 M110-ACCEPTANCE |
 | M111 | Spot 提现驳回 | Pending Top-Up 7→3 Rejected + 冲正 | 见 M111-ACCEPTANCE |
 | M112 | Spot withdrawing 投影 | getall/getUserAsset 真实 status7 汇总 | 见 M112-ACCEPTANCE |
-| M113 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M114 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M115 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M113 | Spot asset tags | GET spot/asset/tags + tag OR 过滤 | 见 M113-ACCEPTANCE |
+| M114 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M115 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M116 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 
