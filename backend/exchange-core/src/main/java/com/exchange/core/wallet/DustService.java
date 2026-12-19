@@ -38,8 +38,40 @@ public class DustService {
         this.ledgerService = ledgerService;
     }
 
+    /**
+     * Normalize Binance {@code accountType} for dust endpoints.
+     * LOCAL: {@code SPOT} (default) / {@code FUNDING}; {@code MARGIN} deferred.
+     */
+    public static String normalizeAccountType(String accountType) {
+        if (accountType == null || accountType.isBlank()) {
+            return "SPOT";
+        }
+        String t = accountType.trim().toUpperCase();
+        if ("SPOT".equals(t) || "MAIN".equals(t)) {
+            return "SPOT";
+        }
+        if ("FUNDING".equals(t)) {
+            return "FUNDING";
+        }
+        if ("MARGIN".equals(t)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_ACCOUNT_TYPE",
+                    "MARGIN dust deferred; use SPOT or FUNDING",
+                    HttpStatus.BAD_REQUEST);
+        }
+        throw new BusinessException(
+                "INVALID_ACCOUNT_TYPE",
+                "accountType must be SPOT or FUNDING",
+                HttpStatus.BAD_REQUEST);
+    }
+
     /** Binance Spot {@code POST /sapi/v1/asset/dust-btc}. */
     public Map<String, Object> dustBtc(UUID accountId) {
+        return dustBtc(accountId, "SPOT");
+    }
+
+    public Map<String, Object> dustBtc(UUID accountId, String accountType) {
+        String type = normalizeAccountType(accountType);
         List<Convertible> convertibles = listConvertibles(accountId);
         BigDecimal totalBtc = BigDecimal.ZERO;
         BigDecimal totalBnb = BigDecimal.ZERO;
@@ -62,6 +94,7 @@ public class DustService {
         out.put("totalTransferBtc", plain(totalBtc));
         out.put("totalTransferBNB", plain(totalBnb));
         out.put("dribbletPercentage", DRIBBLET_PERCENTAGE.stripTrailingZeros().toPlainString());
+        out.put("accountType", type);
         return out;
     }
 
@@ -71,6 +104,13 @@ public class DustService {
      */
     @Transactional
     public Map<String, Object> dustTransfer(UUID accountId, List<String> assets, String idempotencyKey) {
+        return dustTransfer(accountId, assets, idempotencyKey, "SPOT");
+    }
+
+    @Transactional
+    public Map<String, Object> dustTransfer(
+            UUID accountId, List<String> assets, String idempotencyKey, String accountType) {
+        String type = normalizeAccountType(accountType);
         if (assets == null || assets.isEmpty()) {
             throw new BusinessException("INVALID_DUST", "asset is required", HttpStatus.BAD_REQUEST);
         }
@@ -94,7 +134,9 @@ public class DustService {
 
         Map<String, Object> reused = loadByIdempotency(key);
         if (reused != null) {
-            return toTransferResponse(reused, true);
+            Map<String, Object> resp = toTransferResponse(reused, true);
+            resp.put("accountType", type);
+            return resp;
         }
 
         Map<String, Convertible> byAsset = new LinkedHashMap<>();
@@ -127,7 +169,9 @@ public class DustService {
         if (tx.reused()) {
             Map<String, Object> existing = loadByIdempotency(key);
             if (existing != null) {
-                return toTransferResponse(existing, true);
+                Map<String, Object> resp = toTransferResponse(existing, true);
+                resp.put("accountType", type);
+                return resp;
             }
         }
 
@@ -165,11 +209,18 @@ public class DustService {
         }
 
         Map<String, Object> stored = loadByIdempotency(key);
-        return toTransferResponse(stored, false);
+        Map<String, Object> resp = toTransferResponse(stored, false);
+        resp.put("accountType", type);
+        return resp;
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/dribblet}. */
     public Map<String, Object> dribblet(UUID accountId, Long startTime, Long endTime) {
+        return dribblet(accountId, startTime, endTime, "SPOT");
+    }
+
+    public Map<String, Object> dribblet(UUID accountId, Long startTime, Long endTime, String accountType) {
+        String type = normalizeAccountType(accountType);
         StringBuilder sql = new StringBuilder(
                 """
                 SELECT id, operate_time_ms, total_transfered_amount, total_service_charge_amount
@@ -233,6 +284,7 @@ public class DustService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("total", dribblets.size());
         out.put("userAssetDribblets", dribblets);
+        out.put("accountType", type);
         return out;
     }
 

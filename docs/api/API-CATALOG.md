@@ -135,9 +135,9 @@
 | GET | `/api/v1/ops/reconciliation/latest` | LOCAL 最近对账 | M75 |
 | GET | `/api/v1/asset/tradeFee` | 交易对 maker/taker 费率 | M75 |
 | GET | `/api/v1/asset/assetDetail` | 资产充提能力详情 | M75 |
-| POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览 | M76 |
-| POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB | M76 |
-| GET | `/api/v1/asset/dribblet` | 小额兑换历史 | M76 |
+| POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览（accountType=SPOT\|FUNDING） | M76/M100 |
+| POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB（accountType=SPOT\|FUNDING） | M76/M100 |
+| GET | `/api/v1/asset/dribblet` | 小额兑换历史（accountType 过滤钱包） | M76/M100 |
 | POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值） | M77 |
 | POST | `/api/v1/asset/transfer` | Spot↔Funding 划转（MAIN_FUNDING/FUNDING_MAIN） | M78 |
 | GET | `/api/v1/asset/transfer` | 划转历史 | M78 |

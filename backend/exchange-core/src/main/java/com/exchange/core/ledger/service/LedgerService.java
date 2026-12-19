@@ -119,7 +119,7 @@ public class LedgerService {
             String targetAsset,
             List<DustLeg> legs,
             String idempotencyKey) {
-        assertAccountLocalSpot(accountId);
+        assertAccountLocalSpotOrFunding(accountId);
         if (legs == null || legs.isEmpty()) {
             throw new BusinessException("INVALID_DUST", "No convertible assets", HttpStatus.BAD_REQUEST);
         }

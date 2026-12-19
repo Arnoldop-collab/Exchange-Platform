@@ -2,10 +2,11 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | 1.0.0 |
+| 版本 | 1.1.0 |
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
+| 覆盖 | M73–M100 |
 
 ---
 
@@ -101,6 +102,7 @@ flowchart TB
 | Fast Withdraw | enable/disableFastWithdrawSwitch | M92 |
 | Convert 限价 | convert/limit/* | M93 |
 | Cloud-Mining | ledger-transfer/cloud-mining/queryByPage | M96 |
+| dust accountType | dust / dust-btc / dribblet（SPOT\|FUNDING） | M76/M100 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
 
@@ -137,6 +139,15 @@ withdraw/apply → 冻结/借记 → status7
   → ops/complete → status6
 ```
 
+### 5.4 Dust accountType（M100）
+
+```text
+accountType 缺省/SPOT → SPOT 钱包余额兑换
+accountType=FUNDING → FUNDING 钱包余额兑换
+accountType=MARGIN → UNSUPPORTED_ACCOUNT_TYPE（延后）
+dribblet 按对应 account_id 过滤历史
+```
+
 ---
 
 ## 6. 核心原理 / 思想
@@ -167,9 +178,10 @@ withdraw/apply → 冻结/借记 → status7
 - [`DepositCreditApplyService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DepositCreditApplyService.java)  
 - [`OpenSymbolListService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/OpenSymbolListService.java)  
 - [`DelistScheduleService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/DelistScheduleService.java)  
+- [`DustService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DustService.java)  
 
 ---
 
 ## 9. 里程碑索引
 
-M73–M99 验收：`docs/development/M7x`–`M99-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M100 验收：`docs/development/M7x`–`M100-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

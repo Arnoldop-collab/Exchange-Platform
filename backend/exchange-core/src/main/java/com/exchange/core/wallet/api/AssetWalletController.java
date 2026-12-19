@@ -117,24 +117,29 @@ public class AssetWalletController {
 
     /** Binance Spot {@code POST /sapi/v1/asset/dust-btc} — convertible dust preview. */
     @PostMapping({"/asset/dust-btc", "/sapi/asset/dust-btc"})
-    public ApiResponse<Map<String, Object>> dustBtc(@AuthenticationPrincipal UserPrincipal principal) {
-        UUID accountId = requireSpotAccount(principal.userId());
-        return ApiResponse.ok(dustService.dustBtc(accountId), UUID.randomUUID().toString());
+    public ApiResponse<Map<String, Object>> dustBtc(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String accountType) {
+        String normalized = DustService.normalizeAccountType(accountType);
+        UUID accountId = requireWalletAccount(principal.userId(), normalized);
+        return ApiResponse.ok(dustService.dustBtc(accountId, normalized), UUID.randomUUID().toString());
     }
 
     /**
      * Binance Spot {@code POST /sapi/v1/asset/dust}.
      * Accepts repeated {@code asset} query params and/or JSON body {@code {"asset":[...]}}.
+     * Optional {@code accountType}=SPOT|FUNDING (MARGIN deferred).
      */
     @PostMapping({"/asset/dust", "/sapi/asset/dust"})
     public ApiResponse<Map<String, Object>> dust(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) List<String> asset,
             @RequestParam(required = false) String idempotencyKey,
+            @RequestParam(required = false) String accountType,
             @RequestBody(required = false) DustRequest body) {
-        UUID accountId = requireSpotAccount(principal.userId());
         List<String> assets = asset;
         String key = idempotencyKey;
+        String type = accountType;
         if (body != null) {
             if ((assets == null || assets.isEmpty()) && body.asset() != null) {
                 assets = body.asset();
@@ -142,8 +147,15 @@ public class AssetWalletController {
             if ((key == null || key.isBlank()) && body.idempotencyKey() != null) {
                 key = body.idempotencyKey();
             }
+            if ((type == null || type.isBlank()) && body.accountType() != null) {
+                type = body.accountType();
+            }
         }
-        return ApiResponse.ok(dustService.dustTransfer(accountId, assets, key), UUID.randomUUID().toString());
+        String normalized = DustService.normalizeAccountType(type);
+        UUID accountId = requireWalletAccount(principal.userId(), normalized);
+        return ApiResponse.ok(
+                dustService.dustTransfer(accountId, assets, key, normalized),
+                UUID.randomUUID().toString());
     }
 
     /** Binance Spot {@code GET /sapi/v1/asset/dribblet}. */
@@ -151,10 +163,13 @@ public class AssetWalletController {
     public ApiResponse<Map<String, Object>> dribblet(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long startTime,
-            @RequestParam(required = false) Long endTime) {
-        UUID accountId = requireSpotAccount(principal.userId());
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) String accountType) {
+        String normalized = DustService.normalizeAccountType(accountType);
+        UUID accountId = requireWalletAccount(principal.userId(), normalized);
         return ApiResponse.ok(
-                dustService.dribblet(accountId, startTime, endTime), UUID.randomUUID().toString());
+                dustService.dribblet(accountId, startTime, endTime, normalized),
+                UUID.randomUUID().toString());
     }
 
     /**
@@ -314,7 +329,7 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
-    public record DustRequest(List<String> asset, String idempotencyKey) {}
+    public record DustRequest(List<String> asset, String idempotencyKey, String accountType) {}
 
     public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
 
@@ -328,12 +343,21 @@ public class AssetWalletController {
     public record CloudMiningRequest(String asset, BigDecimal amount, Integer type, String clientTranId) {}
 
     private UUID requireSpotAccount(UUID userId) {
+        return requireWalletAccount(userId, "SPOT");
+    }
+
+    private UUID requireWalletAccount(UUID userId, String accountType) {
         UUID accountId = jdbc.query(
-                "SELECT id FROM accounts WHERE user_id=? AND account_type='SPOT' AND mode='LOCAL' AND status='ACTIVE'",
+                """
+                SELECT id FROM accounts
+                WHERE user_id = ? AND account_type = ? AND mode = 'LOCAL' AND status = 'ACTIVE'
+                """,
                 rs -> rs.next() ? (UUID) rs.getObject(1) : null,
-                userId);
+                userId,
+                accountType);
         if (accountId == null) {
-            throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
+            throw new BusinessException(
+                    "ACCOUNT_MISSING", accountType + " account missing", HttpStatus.NOT_FOUND);
         }
         return accountId;
     }

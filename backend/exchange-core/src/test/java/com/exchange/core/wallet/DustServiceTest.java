@@ -26,6 +26,19 @@ class DustServiceTest {
     }
 
     @Test
+    void normalizeAccountTypeDefaultsSpotAndRejectsMargin() {
+        assertEquals("SPOT", DustService.normalizeAccountType(null));
+        assertEquals("SPOT", DustService.normalizeAccountType("main"));
+        assertEquals("FUNDING", DustService.normalizeAccountType("FUNDING"));
+        BusinessException margin = assertThrows(
+                BusinessException.class, () -> DustService.normalizeAccountType("MARGIN"));
+        assertEquals("UNSUPPORTED_ACCOUNT_TYPE", margin.getCode());
+        BusinessException bad = assertThrows(
+                BusinessException.class, () -> DustService.normalizeAccountType("UMFUTURE"));
+        assertEquals("INVALID_ACCOUNT_TYPE", bad.getCode());
+    }
+
+    @Test
     void dustTransferRejectsEmptyAssets() {
         DustService svc = new DustService(mock(JdbcTemplate.class), mock(LedgerService.class));
         assertThrows(BusinessException.class, () -> svc.dustTransfer(UUID.randomUUID(), List.of(), null));

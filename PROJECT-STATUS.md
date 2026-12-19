@@ -123,7 +123,8 @@
 | M97 | Spot 充值粉尘门槛 | 完成验收 | 见 `docs/development/M97-ACCEPTANCE.md` |
 | M98 | Spot 新币开盘日程 open-symbol-list | 完成验收 | 见 `docs/development/M98-ACCEPTANCE.md` |
 | M99 | Spot 充值确认数 minConfirm/unLockConfirm | 完成验收 | 见 `docs/development/M99-ACCEPTANCE.md` |
-| M100+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M100 | Spot dust accountType SPOT/FUNDING | 完成验收 | 见 `docs/development/M100-ACCEPTANCE.md` |
+| M101+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -6,7 +6,7 @@
 |------|------|
 | [01-EXCHANGE-CORE-ARCHITECTURE.md](01-EXCHANGE-CORE-ARCHITECTURE.md) | 核心架构图、服务、技术栈、业务/技术链路、核心表、代码地图 |
 | [02-INTERVIEW-QA-BANK.md](02-INTERVIEW-QA-BANK.md) | 面试题库（含参考答与追问） |
-| [03-SPOT-WALLET-AND-MARKET-OPS.md](03-SPOT-WALLET-AND-MARKET-OPS.md) | Spot 钱包/开盘下架：表、接口、链路、原理（M73–M99） |
+| [03-SPOT-WALLET-AND-MARKET-OPS.md](03-SPOT-WALLET-AND-MARKET-OPS.md) | Spot 钱包/开盘下架：表、接口、链路、原理（M73–M100） |
 
 ## 强制边界
 
