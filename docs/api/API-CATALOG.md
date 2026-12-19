@@ -74,11 +74,11 @@
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
 | POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账；受 depositDust 约束） | M2/M97 |
-| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime；含 arrival 7/8） | M73/M89/M94 |
+| GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime/confirmTimes/unlockConfirm；含 arrival 7/8） | M73/M89/M94/M99 |
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（status/idList） | M73/M90 |
-| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（含 withdrawInternalMin/depositDust） | M74/M95 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络/余额配置（含 withdrawInternalMin/depositDust/minConfirm/unLockConfirm） | M74/M95/M99 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（LOCAL 确定性地址） | M74 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（可选 ensure） | M77 |
 | GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |

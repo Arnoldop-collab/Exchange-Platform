@@ -2,8 +2,8 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | 1.1.0 |
-| 日期 | 2026-12-17 |
+| 版本 | 1.2.0 |
+| 日期 | 2026-12-19 |
 | 定位 | 面试/内训知识库；对齐公开 Spot 行为 + Exchange-Platform 实现 |
 | 边界 | **不**描述币安未公开内部实现；**不**宣称本仓已生产准入 |
 
@@ -127,7 +127,8 @@ flowchart LR
 | `ledger` | 复式入账、reserve/release/settle、余额投影 | `LedgerService`, `Money` |
 | `clearing` | 成交双边结算、手续费、trades 落库 | `ClearingService`, `ClearingFees` |
 | `outbox` | TRADE_SETTLED 等出站事件 + inbox 幂等 | `OutboxService`, `InboxService` |
-| `market` | ticker/tape/klines/bookTicker、公开 REST/WS | `MarketDataService` |
+| `market` | ticker/tape/klines/bookTicker、公开 REST/WS；delist/open-symbol | `MarketDataService`, `DelistScheduleService`, `OpenSymbolListService` |
+| `wallet` | capital 配置/充提历史、Convert、dust、Funding、Cloud-Mining | `CapitalConfigService`, `WithdrawApplyService`, `ConvertService` |
 | `matching`（客户端） | 调撮合 HTTP（含 icebergQty） | `MatchingClient` |
 | `ops` / reconciliation | 对账运行 | `ReconciliationService` |
 
@@ -226,6 +227,14 @@ sequenceDiagram
 | API Key HMAC + IP + 限频 | **M9 / M14 / M52** |
 | LIMIT IOC/FOK / MARKET / quoteOrderQty | **M10–M12 / M25** |
 | STOP/TP LIMIT + MARKET | **M18 / M26** |
+| `capital/config/getall` + depositDust/minConfirm | **M74 / M95 / M97 / M99** |
+| `deposit/hisrec` + credit-apply | **M73 / M89 / M94 / M99** |
+| withdraw apply/cancel/quota + Fast Withdraw | **M83–M92** |
+| Convert quote/limit | **M80 / M81 / M93** |
+| Cloud-Mining ledger | **M96** |
+| delist-schedule / open-symbol-list | **M87 / M98** |
+
+钱包/市场运营细表见 [03-SPOT-WALLET-AND-MARKET-OPS](03-SPOT-WALLET-AND-MARKET-OPS.md)。
 
 ---
 
@@ -342,19 +351,33 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 
 ---
 
-## 11. 里程碑与债务（口述现状）
+## 11. 核心表（资金 / 订单 / 撮合）
 
-已完成功能切片：**M0–M62**（Spot 主路径至 iceberg + MAX_NUM_ICEBERG_ORDERS；架构文档已刷新）。  
+| 域 | 表 | 角色 |
+|----|-----|------|
+| 账本 | `ledger_tx`, `ledger_entry`, `balances`, `reservations` | 资金权威；复式；冻结 |
+| 订单 | `orders`, `order_lists`, `trades` | OMS 投影；成交事实落库 |
+| 行情 | ticker/tape/kline 投影表 + outbox/inbox | 与清算解耦 |
+| 钱包配置 | `capital_network_limits`, `capital_deposit_addresses`, `capital_deposit_arrivals` | 门槛/地址/待上账 |
+| 市场运营 | `spot_delist_schedules`, `spot_open_schedules`, `symbols` | 开盘/下架闸门 |
+| 撮合持久化 | matching journal + snapshot（文件） | 簿恢复；非资金权威 |
+
+---
+
+## 12. 里程碑与债务（口述现状）
+
+已完成功能切片：**M0–M99**（交易主路径至 M62+；钱包/Convert/capital 至 M99；开盘/下架 M87/M98）。  
 **未达生产准入（ARCH-020）。**  
-下一 P1：GTD / secret KMS / 压测基线 / HA 演练；合约模拟延后；真实资金保持关闭。
+下一 P1：secret KMS / 压测基线 / HA 演练；合约模拟延后；真实资金保持关闭。
 
 详见 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
 
 ---
 
-## 12. 延伸阅读
+## 13. 延伸阅读
 
 - [Blueprint](../architecture/PRODUCTION-ARCHITECTURE-BLUEPRINT.md)  
+- [03 Spot 钱包与市场运营](03-SPOT-WALLET-AND-MARKET-OPS.md)  
 - [ARCH-009 金融不变量](../architecture/ARCH-009-financial-invariants.md)  
 - [ARCH-011 成交清算](../architecture/ARCH-011-trade-settlement.md)  
 - [ARCH-012 幂等与投递](../architecture/ARCH-012-idempotency-and-event-delivery.md)  

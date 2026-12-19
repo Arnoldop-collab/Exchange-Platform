@@ -25,7 +25,8 @@ class CapitalHistoryServiceTest {
 
     @Test
     void rejectsRangeOver90Days() {
-        CapitalHistoryService svc = new CapitalHistoryService(mock(JdbcTemplate.class));
+        CapitalHistoryService svc =
+                new CapitalHistoryService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
         long end = System.currentTimeMillis();
         long start = end - (91L * 24 * 60 * 60 * 1000);
         BusinessException ex = assertThrows(
@@ -36,7 +37,8 @@ class CapitalHistoryServiceTest {
 
     @Test
     void nonSuccessDepositStatusReturnsEmpty() {
-        CapitalHistoryService svc = new CapitalHistoryService(mock(JdbcTemplate.class));
+        CapitalHistoryService svc =
+                new CapitalHistoryService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
         assertTrue(svc.depositHistory(UUID.randomUUID(), "USDT", 0, null, null, 0, 10).isEmpty());
     }
 
@@ -45,7 +47,7 @@ class CapitalHistoryServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
                 .thenReturn(List.of());
-        CapitalHistoryService svc = new CapitalHistoryService(jdbc);
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, mock(CapitalConfigService.class));
         assertTrue(svc.depositHistory(UUID.randomUUID(), "USDT", 1, null, null, 0, 10).isEmpty());
     }
 
@@ -103,15 +105,54 @@ class CapitalHistoryServiceTest {
                     when(rs.getString("idempotency_key")).thenReturn("dep-key-1");
                     return List.of(rm.mapRow(rs, 0));
                 });
-        CapitalHistoryService svc = new CapitalHistoryService(jdbc);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.minConfirm("USDT")).thenReturn(1);
+        when(capital.unLockConfirm("USDT")).thenReturn(0);
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, capital);
         List<Map<String, Object>> rows = svc.depositHistory(
                 UUID.randomUUID(), "USDT", 1, null, null, 0, 10, true, "dep-key-1");
         assertEquals(1, rows.size());
         assertEquals("dep-key-1", rows.get(0).get("txId"));
         assertEquals("LOCAL-USDT-abcdef0123456789", rows.get(0).get("address"));
         assertTrue(rows.get(0).containsKey("completeTime"));
+        assertEquals("1/1", rows.get(0).get("confirmTimes"));
+        assertEquals(0, rows.get(0).get("unlockConfirm"));
         assertEquals(
                 CapitalHistoryService.localSourceAddress("USDT", txId), rows.get(0).get("sourceAddress"));
         verify(jdbc).query(contains("capital_deposit_addresses"), any(RowMapper.class), any(Object[].class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void depositHisrecUsesNetworkConfirmThresholds() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID txId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<?>>any(), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    String sql = inv.getArgument(0);
+                    if (sql.contains("insert_time_ms")) {
+                        return List.of();
+                    }
+                    RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getObject("id")).thenReturn(txId);
+                    when(rs.getObject("created_at", OffsetDateTime.class))
+                            .thenReturn(OffsetDateTime.of(2026, 12, 19, 10, 0, 0, 0, ZoneOffset.UTC));
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("0.5"));
+                    when(rs.getString("asset_code")).thenReturn("BTC");
+                    when(rs.getString("deposit_address")).thenReturn("LOCAL-BTC-abcdef0123456789");
+                    when(rs.getString("deposit_tag")).thenReturn("");
+                    when(rs.getString("idempotency_key")).thenReturn("btc-dep-1");
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.minConfirm("BTC")).thenReturn(2);
+        when(capital.unLockConfirm("BTC")).thenReturn(3);
+        CapitalHistoryService svc = new CapitalHistoryService(jdbc, capital);
+        List<Map<String, Object>> rows =
+                svc.depositHistory(UUID.randomUUID(), "BTC", 1, null, null, 0, 10, false, null);
+        assertEquals(1, rows.size());
+        assertEquals("2/2", rows.get(0).get("confirmTimes"));
+        assertEquals(3, rows.get(0).get("unlockConfirm"));
     }
 }

@@ -256,10 +256,27 @@ public class CapitalConfigService {
                 args.toArray());
     }
 
+    /** Binance {@code networkList.minConfirm} — required confirms for credit. */
+    public int minConfirm(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return NetworkLimits.DEFAULTS.minConfirm();
+        }
+        return networkLimits(coin.trim().toUpperCase()).minConfirm();
+    }
+
+    /** Binance {@code networkList.unLockConfirm} — confirms to unlock withdraw. */
+    public int unLockConfirm(String coin) {
+        if (coin == null || coin.isBlank()) {
+            return NetworkLimits.DEFAULTS.unLockConfirm();
+        }
+        return networkLimits(coin.trim().toUpperCase()).unLockConfirm();
+    }
+
     private NetworkLimits networkLimits(String coin) {
         NetworkLimits row = jdbc.query(
                 """
-                SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max
+                SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
+                       min_confirm, unlock_confirm
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -271,7 +288,9 @@ public class CapitalConfigService {
                             rs.getBigDecimal("withdraw_internal_min"),
                             rs.getBigDecimal("deposit_dust"),
                             rs.getBigDecimal("withdraw_min"),
-                            rs.getBigDecimal("withdraw_max"));
+                            rs.getBigDecimal("withdraw_max"),
+                            rs.getInt("min_confirm"),
+                            rs.getInt("unlock_confirm"));
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -298,8 +317,8 @@ public class CapitalConfigService {
         n.put("withdrawMax", plain(lim.withdrawMax()));
         n.put("withdrawInternalMin", plain(lim.withdrawInternalMin()));
         n.put("depositDust", plain(lim.depositDust()));
-        n.put("minConfirm", 1);
-        n.put("unLockConfirm", 0);
+        n.put("minConfirm", lim.minConfirm());
+        n.put("unLockConfirm", lim.unLockConfirm());
         n.put("sameAddress", false);
         n.put("withdrawTag", false);
         n.put("estimatedArrivalTime", 0);
@@ -313,9 +332,16 @@ public class CapitalConfigService {
             BigDecimal withdrawInternalMin,
             BigDecimal depositDust,
             BigDecimal withdrawMin,
-            BigDecimal withdrawMax) {
+            BigDecimal withdrawMax,
+            int minConfirm,
+            int unLockConfirm) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("9999999999"));
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("9999999999"),
+                1,
+                0);
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {

@@ -1,0 +1,175 @@
+# Spot 钱包 / 市场运营切片手册（M73–M99）
+
+| 属性 | 值 |
+|------|-----|
+| 版本 | 1.0.0 |
+| 日期 | 2026-12-19 |
+| 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
+| 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
+
+---
+
+## 1. 技术栈（本切片相关）
+
+| 项 | 选型 |
+|----|------|
+| API | Spring MVC `/api/v1/**`（兼 `/sapi/**` 别名） |
+| 持久化 | PostgreSQL + Flyway `V42`–`V50` |
+| 金额 | `BigDecimal` / `NUMERIC(36,18)`；禁止 float |
+| 鉴权 | JWT；MARKET_DATA 查询可匿名（delist/open-symbol） |
+| 限频 | `RateLimitService` LOCAL cap（币安 IP weight 映射） |
+
+---
+
+## 2. 核心架构图（钱包与市场运营）
+
+```mermaid
+flowchart TB
+  subgraph clients [Clients]
+    REST[REST_SAPI_style]
+  end
+
+  subgraph wallet [Wallet_Capital]
+    CapCfg[CapitalConfigService]
+    CapHist[CapitalHistoryService]
+    DepCredit[DepositCreditApplyService]
+    WdApply[WithdrawApplyService]
+    Convert[ConvertService]
+    Dust[DustService]
+    Cloud[CloudMiningLedgerService]
+  end
+
+  subgraph marketops [Market_Ops]
+    Delist[DelistScheduleService]
+    OpenSym[OpenSymbolListService]
+    Catalog[SymbolCatalog]
+  end
+
+  LEDGER[(ledger_tx ledger_entry)]
+  LIMITS[(capital_network_limits)]
+  SYM[(symbols)]
+  ARR[(capital_deposit_arrivals)]
+
+  REST --> CapCfg
+  REST --> CapHist
+  REST --> DepCredit
+  REST --> WdApply
+  REST --> Convert
+  REST --> Delist
+  REST --> OpenSym
+  CapCfg --> LIMITS
+  CapCfg --> LEDGER
+  CapHist --> LEDGER
+  CapHist --> CapCfg
+  DepCredit --> ARR
+  DepCredit --> LEDGER
+  DepCredit --> CapCfg
+  WdApply --> LEDGER
+  Cloud --> LEDGER
+  Delist --> SYM
+  OpenSym --> SYM
+  Catalog --> SYM
+```
+
+---
+
+## 3. 核心表
+
+| 表 | 里程碑 | 作用 |
+|----|--------|------|
+| `capital_network_limits` | M95/M97/M99 | withdrawInternalMin / depositDust / minConfirm / unLockConfirm |
+| `capital_deposit_arrivals` | M94 | 错误地址/待确认充值；status 7/8 → credit-apply |
+| `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
+| `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
+| `spot_open_schedules` (+ `_symbols`) | M98 | 开盘日程；登记 PRE_TRADING → 到期 TRADING |
+| `asset_cloud_mining_transfers` | M96 | type 248/249 支付/退款 |
+| `convert_limit_orders` | M93 | Convert 限价冻结/成交 |
+| `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
+| `ledger_tx` / `ledger_entry` / `balances` | M2+ | 资金权威（复式） |
+
+---
+
+## 4. 核心接口（对标公开 SAPI）
+
+| 能力 | 路径 | 里程碑 |
+|------|------|--------|
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99 |
+| 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99 |
+| 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
+| 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
+| 提现申请/取消/完成 | withdraw/apply|cancel + ops complete | M83–M91 |
+| Fast Withdraw | enable/disableFastWithdrawSwitch | M92 |
+| Convert 限价 | convert/limit/* | M93 |
+| Cloud-Mining | ledger-transfer/cloud-mining/queryByPage | M96 |
+| 下架日程 | `GET /spot/delist-schedule` | M87 |
+| 开盘日程 | `GET /spot/open-symbol-list` | M98 |
+
+完整目录见 [API-CATALOG](../api/API-CATALOG.md)。
+
+---
+
+## 5. 核心链路
+
+### 5.1 充值入账（含粉尘与确认数字段）
+
+```text
+simulateDeposit / credit-apply
+  → assertAboveDepositDust（amount ≥ depositDust）
+  → ledger.simulateDeposit（复式 + 幂等键）
+  → hisrec 投影：confirmTimes = min/min；unlockConfirm = unLockConfirm
+```
+
+### 5.2 开盘 / 下架对称闸门
+
+```text
+open-symbol-list 登记 → symbols=PRE_TRADING → 下单 SYMBOL_HALTED
+  → openTime 到期 → TRADING
+
+delist-schedule 登记 → openTime/delistTime 到期 → BREAK + 撤单解冻
+  → 下单 SYMBOL_HALTED；ops/relist → TRADING
+```
+
+### 5.3 提现 Pending Top-Up
+
+```text
+withdraw/apply → 冻结/借记 → status7
+  → cancel → 冲正入账（豁免 depositDust）
+  → ops/complete → status6
+```
+
+---
+
+## 6. 核心原理 / 思想
+
+1. **配置驱动门槛**：粉尘、内部提现、确认数均来自 `capital_network_limits`，禁止硬编码散落。  
+2. **历史是投影**：hisrec 不另建「真链」；由 ledger / arrivals 投影 Binance 字段形。  
+3. **内部冲正豁免粉尘**：提现 cancel、Cloud-Mining refund 走复式冲正，不得被 depositDust 挡死。  
+4. **市场状态与交易闸门一体**：PRE_TRADING/BREAK 统一经 `SymbolCatalog.requireTrading`。  
+5. **LOCAL 无主网**：地址合成、确认数字段仅为 API 兼容；真实链上确认状态机未接。
+
+---
+
+## 7. 核心算法（摘要）
+
+| 算法 | 说明 |
+|------|------|
+| 地址合成 | `SHA-256(accountId:asset:network)` → `LOCAL-{ASSET}-{16hex}` |
+| 粉尘闸门 | `amount < depositDust` → `DEPOSIT_DUST`；`dust=0` 关闭 |
+| confirmTimes | success → `{min}/{min}`；非 success → `0/{min}` |
+| 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
+
+---
+
+## 8. 代码地图
+
+- [`CapitalConfigService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalConfigService.java)  
+- [`CapitalHistoryService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalHistoryService.java)  
+- [`DepositCreditApplyService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DepositCreditApplyService.java)  
+- [`OpenSymbolListService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/OpenSymbolListService.java)  
+- [`DelistScheduleService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/DelistScheduleService.java)  
+
+---
+
+## 9. 里程碑索引
+
+M73–M99 验收：`docs/development/M7x`–`M99-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

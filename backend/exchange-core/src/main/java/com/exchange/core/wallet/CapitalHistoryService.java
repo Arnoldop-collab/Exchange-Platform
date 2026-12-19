@@ -26,9 +26,11 @@ public class CapitalHistoryService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
     private final JdbcTemplate jdbc;
+    private final CapitalConfigService capitalConfigService;
 
-    public CapitalHistoryService(JdbcTemplate jdbc) {
+    public CapitalHistoryService(JdbcTemplate jdbc, CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
+        this.capitalConfigService = capitalConfigService;
     }
 
     /**
@@ -129,8 +131,7 @@ public class CapitalHistoryService {
                     m.put("insertTime", ms);
                     m.put("completeTime", ms);
                     m.put("transferType", 0);
-                    m.put("confirmTimes", "1/1");
-                    m.put("unlockConfirm", 0);
+                    putConfirmFields(m, asset, 1);
                     m.put("walletType", 0);
                     if (includeSource) {
                         m.put("sourceAddress", localSourceAddress(asset, ledgerTxId));
@@ -186,8 +187,7 @@ public class CapitalHistoryService {
                     m.put("insertTime", insertMs);
                     m.put("completeTime", completeMs == null ? insertMs : completeMs);
                     m.put("transferType", 0);
-                    m.put("confirmTimes", status == 1 ? "1/1" : "0/1");
-                    m.put("unlockConfirm", 0);
+                    putConfirmFields(m, asset, status);
                     m.put("walletType", 0);
                     if (includeSource) {
                         m.put(
@@ -198,6 +198,18 @@ public class CapitalHistoryService {
                     return m;
                 },
                 args.toArray());
+    }
+
+    /**
+     * Binance hisrec {@code confirmTimes} / {@code unlockConfirm} from capital network limits.
+     * Success → {@code minConfirm/minConfirm}; pending/wrong → {@code 0/minConfirm}.
+     */
+    private void putConfirmFields(Map<String, Object> m, String asset, int status) {
+        int min = capitalConfigService.minConfirm(asset);
+        int unlock = capitalConfigService.unLockConfirm(asset);
+        String times = status == 1 ? min + "/" + min : "0/" + min;
+        m.put("confirmTimes", times);
+        m.put("unlockConfirm", unlock);
     }
 
     /** Backward-compatible overload. */
