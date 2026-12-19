@@ -390,13 +390,16 @@ public class CapitalConfigService {
 
     /**
      * Binance Spot {@code GET /sapi/v1/capital/deposit/address/list}.
-     * Lists persisted LOCAL deposit addresses; optional coin/network filter.
-     * When {@code ensure=true} (LOCAL convenience), synthesizes missing addresses for enabled assets.
+     * {@code coin} is required (Binance). {@code isDefault} projected as {@code 0|1}.
+     * When {@code ensure=true} (LOCAL), synthesizes the missing LOCAL address for that coin.
      */
     @Transactional
     public List<Map<String, Object>> depositAddressList(
             UUID accountId, String coin, String network, boolean ensure) {
-        String assetFilter = coin == null || coin.isBlank() ? null : coin.trim().toUpperCase();
+        if (coin == null || coin.isBlank()) {
+            throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
+        }
+        String asset = coin.trim().toUpperCase();
         String net = (network == null || network.isBlank()) ? NETWORK_LOCAL : network.trim().toUpperCase();
         if (!NETWORK_LOCAL.equals(net)) {
             throw new BusinessException(
@@ -404,56 +407,40 @@ public class CapitalConfigService {
                     "Only LOCAL network is available (mainnet deposit disabled)",
                     HttpStatus.BAD_REQUEST);
         }
+        Integer enabled = jdbc.query(
+                "SELECT 1 FROM assets WHERE code = ? AND status = 'ENABLED'",
+                rs -> rs.next() ? 1 : null,
+                asset);
+        if (enabled == null) {
+            throw new BusinessException("ASSET_NOT_FOUND", "Unknown or disabled coin", HttpStatus.BAD_REQUEST);
+        }
         if (ensure) {
-            List<String> coins;
-            if (assetFilter != null) {
-                Integer enabled = jdbc.query(
-                        "SELECT 1 FROM assets WHERE code = ? AND status = 'ENABLED'",
-                        rs -> rs.next() ? 1 : null,
-                        assetFilter);
-                if (enabled == null) {
-                    throw new BusinessException("ASSET_NOT_FOUND", "Unknown or disabled coin", HttpStatus.BAD_REQUEST);
-                }
-                coins = List.of(assetFilter);
-            } else {
-                coins = jdbc.query(
-                        "SELECT code FROM assets WHERE status = 'ENABLED' ORDER BY code",
-                        (rs, i) -> rs.getString("code"));
-            }
-            for (String c : coins) {
-                depositAddress(accountId, c, net);
-            }
+            depositAddress(accountId, asset, net);
         }
 
-        StringBuilder sql = new StringBuilder(
+        return jdbc.query(
                 """
                 SELECT asset_code, network, address, address_tag
                 FROM capital_deposit_addresses
-                WHERE account_id = ? AND network = ?
-                """);
-        List<Object> args = new ArrayList<>();
-        args.add(accountId);
-        args.add(net);
-        if (assetFilter != null) {
-            sql.append(" AND asset_code = ?");
-            args.add(assetFilter);
-        }
-        sql.append(" ORDER BY asset_code");
-        return jdbc.query(
-                sql.toString(),
+                WHERE account_id = ? AND network = ? AND asset_code = ?
+                ORDER BY asset_code
+                """,
                 (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
-                    String asset = rs.getString("asset_code");
-                    m.put("coin", asset);
+                    String rowAsset = rs.getString("asset_code");
                     String addr = rs.getString("address");
+                    m.put("coin", rowAsset);
                     m.put("address", addr);
                     m.put("tag", rs.getString("address_tag") == null ? "" : rs.getString("address_tag"));
-                    m.put("url", localDepositUrl(asset, addr));
+                    // Binance uses integer 0/1; LOCAL single address is always default.
+                    m.put("isDefault", 1);
+                    m.put("url", localDepositUrl(rowAsset, addr));
                     m.put("network", rs.getString("network"));
-                    m.put("isDefault", true);
                     return m;
                 },
-                args.toArray());
+                accountId,
+                net,
+                asset);
     }
 
     /** Binance {@code networkList.minConfirm} — required confirms for credit. */

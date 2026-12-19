@@ -195,7 +195,7 @@ public class CapitalController {
 
     /**
      * Binance Spot {@code GET /sapi/v1/capital/deposit/address/list}.
-     * LOCAL: {@code ensure=true} synthesizes missing LOCAL addresses for enabled assets.
+     * {@code coin} required; LOCAL {@code ensure=true} synthesizes that coin's address.
      */
     @GetMapping({"/capital/deposit/address/list", "/sapi/capital/deposit/address/list"})
     public ApiResponse<List<Map<String, Object>>> depositAddressList(

@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M109 |
+| 覆盖 | M73–M110 |
 
 ---
 
@@ -96,6 +96,7 @@ flowchart TB
 |------|------|--------|
 | 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
+| 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
 | 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99/M107 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
@@ -174,6 +175,7 @@ dribblet 按对应 account_id 过滤历史
 |------|------|
 | 地址合成 | `SHA-256(accountId:asset:network)` → `LOCAL-{ASSET}-{16hex}` |
 | 充值地址闸门 | `assertDepositAllowed` 后签发；`url=local://explorer/{coin}/{address}`；LIGHTNING 需 amount 后仍拒 |
+| address/list | `coin` 必填；`isDefault` 为整数 `1`（LOCAL 单地址）；ensure 仅补齐该币 |
 | 粉尘闸门 | `amount < depositDust` → `DEPOSIT_DUST`；`dust=0` 关闭 |
 | confirmTimes | success → `{min}/{min}`；非 success → `0/{min}` |
 | travelRuleStatus | LOCAL 恒为 `0`（无需 Travel Rule / 资金可用） |
@@ -204,4 +206,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M109 验收：`docs/development/M7x`–`M109-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M110 验收：`docs/development/M7x`–`M110-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
