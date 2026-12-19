@@ -45,7 +45,7 @@ public class WithdrawalsController {
             throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
         }
         String asset = request.assetCode().toUpperCase();
-        capitalConfigService.assertWithdrawAllowed(asset);
+        capitalConfigService.assertWithdrawAmount(asset, request.amount());
         LedgerTxResult tx = ledgerService.simulateWithdraw(
                 accountId, asset, request.amount(), request.idempotencyKey());
         return ApiResponse.ok(

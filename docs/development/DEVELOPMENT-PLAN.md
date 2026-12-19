@@ -116,9 +116,10 @@
 | M101 | Spot 提现费/到账时长 | withdrawFee + estimatedArrivalTime 配置化 | 见 M101-ACCEPTANCE |
 | M102 | Spot 提现历史增强 | withdrawOrderId 7日窗 + transactionFee 投影 | 见 M102-ACCEPTANCE |
 | M103 | Spot 网络 busy/启停 | depositEnable/withdrawEnable/busy 闸门 | 见 M103-ACCEPTANCE |
-| M104 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M105 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M106 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M104 | Spot 提现步长 | withdrawIntegerMultiple + denomination + min/max | 见 M104-ACCEPTANCE |
+| M105 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M106 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M107 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

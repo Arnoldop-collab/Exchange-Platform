@@ -75,6 +75,8 @@ class CapitalConfigServiceTest {
         assertEquals(true, nets.get(0).get("depositEnable"));
         assertEquals(true, nets.get(0).get("withdrawEnable"));
         assertEquals(false, nets.get(0).get("busy"));
+        assertEquals("0.01", nets.get(0).get("withdrawIntegerMultiple"));
+        assertEquals(1L, nets.get(0).get("denomination"));
     }
 
     @Test
@@ -129,6 +131,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("deposit_enable")).thenReturn(true);
                     when(rs.getBoolean("withdraw_enable")).thenReturn(true);
                     when(rs.getBoolean("busy")).thenReturn(false);
+                    when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
+                    when(rs.getLong("denomination")).thenReturn(1L);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -151,6 +155,28 @@ class CapitalConfigServiceTest {
         when(rs.getBoolean("deposit_enable")).thenReturn(true);
         when(rs.getBoolean("withdraw_enable")).thenReturn(true);
         when(rs.getBoolean("busy")).thenReturn(false);
+        when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.01"));
+        when(rs.getLong("denomination")).thenReturn(1L);
+    }
+
+    @Test
+    void assertWithdrawAmountRejectsStepAndMin() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException step = assertThrows(
+                BusinessException.class, () -> svc.assertWithdrawAmount("USDT", new BigDecimal("1.005")));
+        assertEquals("WITHDRAW_STEP", step.getCode());
+        BusinessException min = assertThrows(
+                BusinessException.class, () -> svc.assertWithdrawAmount("USDT", new BigDecimal("0.5")));
+        assertEquals("BELOW_WITHDRAW_MIN", min.getCode());
+        svc.assertWithdrawAmount("USDT", new BigDecimal("1.00"));
     }
 
     @Test
@@ -200,6 +226,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("deposit_enable")).thenReturn(true);
                     when(rs.getBoolean("withdraw_enable")).thenReturn(false);
                     when(rs.getBoolean("busy")).thenReturn(false);
+                    when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
+                    when(rs.getLong("denomination")).thenReturn(1L);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));

@@ -144,6 +144,43 @@ public class CapitalConfigService {
     }
 
     /**
+     * Gate LOCAL withdraw amount against Binance networkList withdrawMin / withdrawMax /
+     * withdrawIntegerMultiple.
+     */
+    public void assertWithdrawAmount(String coin, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
+        }
+        String asset = normalizeCoin(coin);
+        assertWithdrawAllowed(asset);
+        NetworkLimits lim = networkLimits(asset);
+        if (lim.withdrawMin().signum() > 0 && amount.compareTo(lim.withdrawMin()) < 0) {
+            throw new BusinessException(
+                    "BELOW_WITHDRAW_MIN",
+                    "Withdraw amount below withdrawMin (" + plain(lim.withdrawMin()) + ")",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (amount.compareTo(lim.withdrawMax()) > 0) {
+            throw new BusinessException(
+                    "ABOVE_WITHDRAW_MAX",
+                    "Withdraw amount above withdrawMax (" + plain(lim.withdrawMax()) + ")",
+                    HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal step = lim.withdrawIntegerMultiple();
+        if (step != null && step.signum() > 0) {
+            BigDecimal rem = amount.remainder(step);
+            if (rem.signum() != 0) {
+                throw new BusinessException(
+                        "WITHDRAW_STEP",
+                        "Withdraw amount must be a multiple of withdrawIntegerMultiple ("
+                                + plain(step)
+                                + ")",
+                        HttpStatus.BAD_REQUEST);
+            }
+        }
+    }
+
+    /**
      * LOCAL ops: update network enable/busy flags for smoke and maintenance drills.
      */
     @Transactional
@@ -372,7 +409,8 @@ public class CapitalConfigService {
                 """
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
                        min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time,
-                       deposit_enable, withdraw_enable, busy
+                       deposit_enable, withdraw_enable, busy,
+                       withdraw_integer_multiple, denomination
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -391,7 +429,9 @@ public class CapitalConfigService {
                             rs.getInt("estimated_arrival_time"),
                             rs.getBoolean("deposit_enable"),
                             rs.getBoolean("withdraw_enable"),
-                            rs.getBoolean("busy"));
+                            rs.getBoolean("busy"),
+                            rs.getBigDecimal("withdraw_integer_multiple"),
+                            rs.getLong("denomination"));
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -401,7 +441,7 @@ public class CapitalConfigService {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("network", NETWORK_LOCAL);
         n.put("coin", coin);
-        n.put("withdrawIntegerMultiple", "0");
+        n.put("withdrawIntegerMultiple", plain(lim.withdrawIntegerMultiple()));
         n.put("isDefault", true);
         n.put("depositEnable", lim.depositEnable());
         n.put("withdrawEnable", lim.withdrawEnable());
@@ -436,6 +476,7 @@ public class CapitalConfigService {
         n.put("busy", lim.busy());
         n.put("contractAddressUrl", "");
         n.put("contractAddress", "");
+        n.put("denomination", lim.denomination());
         return n;
     }
 
@@ -450,7 +491,9 @@ public class CapitalConfigService {
             int estimatedArrivalTime,
             boolean depositEnable,
             boolean withdrawEnable,
-            boolean busy) {
+            boolean busy,
+            BigDecimal withdrawIntegerMultiple,
+            long denomination) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -462,7 +505,9 @@ public class CapitalConfigService {
                 0,
                 true,
                 true,
-                false);
+                false,
+                BigDecimal.ZERO,
+                1L);
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {

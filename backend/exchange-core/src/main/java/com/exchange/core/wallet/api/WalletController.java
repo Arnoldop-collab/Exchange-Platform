@@ -82,7 +82,7 @@ public class WalletController {
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateWithdrawRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
         String asset = request.assetCode().toUpperCase();
-        capitalConfigService.assertWithdrawAllowed(asset);
+        capitalConfigService.assertWithdrawAmount(asset, request.amount());
         // When whitelist exists for the asset, address must match a whiteStatus entry.
         withdrawAddressService.assertWithdrawAllowed(
                 accountId, asset, request.address(), request.network(), request.addressTag());

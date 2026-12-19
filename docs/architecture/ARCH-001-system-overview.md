@@ -3,11 +3,12 @@
 | 属性 | 值 |
 |------|-----|
 | 文档编号 | ARCH-001 |
-| 版本 | 0.3.0 |
+| 版本 | 0.3.1 |
 | 状态 | Draft · 待审核 |
-| 更新日期 | 2026-12-17 |
+| 更新日期 | 2026-12-19 |
 | 升级 | 生产级蓝图见 [PRODUCTION-ARCHITECTURE-BLUEPRINT](PRODUCTION-ARCHITECTURE-BLUEPRINT.md) |
 | 面试手册 | [docs/interview/01-EXCHANGE-CORE-ARCHITECTURE.md](../interview/01-EXCHANGE-CORE-ARCHITECTURE.md) |
+| 钱包切片 | [docs/interview/03-SPOT-WALLET-AND-MARKET-OPS.md](../interview/03-SPOT-WALLET-AND-MARKET-OPS.md)（M73–M104 capital/dust/开盘下架） |
 
 ---
 

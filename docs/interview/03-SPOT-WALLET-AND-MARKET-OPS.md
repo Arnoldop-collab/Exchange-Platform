@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M103 |
+| 覆盖 | M73–M104 |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
 
 | 表 | 里程碑 | 作用 |
 |----|--------|------|
-| `capital_network_limits` | M95/M97/M99/M101/M103 | 门槛字段 + depositEnable/withdrawEnable/busy |
+| `capital_network_limits` | M95–M104 | 门槛/确认/fee/busy/withdrawIntegerMultiple/denomination |
 | `capital_deposit_arrivals` | M94 | 错误地址/待确认充值；status 7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
@@ -172,6 +172,7 @@ dribblet 按对应 account_id 过滤历史
 | withdrawOrderId 窗 | 带 orderId → 默认/最大 7 日；否则 90 日 |
 | hisrec transactionFee | 非 Fast 投影 withdrawFee；Fast → 0 |
 | 网络 busy/启停 | busy→NETWORK_BUSY；depositEnable/withdrawEnable 分别闸门 |
+| 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -189,4 +190,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M103 验收：`docs/development/M7x`–`M103-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M104 验收：`docs/development/M7x`–`M104-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
