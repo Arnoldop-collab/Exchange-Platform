@@ -364,7 +364,9 @@ public class CapitalHistoryService {
                     m.put("network", applyNet == null || applyNet.isBlank() ? "LOCAL" : applyNet);
                     m.put("transferType", fast ? 1 : 0);
                     m.put("withdrawOrderId", rs.getString("idempotency_key"));
-                    m.put("info", fast ? "FAST_WITHDRAW" : "LOCAL_SIM");
+                    m.put(
+                            "info",
+                            st == 3 ? "REJECTED" : (fast ? "FAST_WITHDRAW" : "LOCAL_SIM"));
                     m.put("confirmNo", capitalConfigService.minConfirm(asset));
                     m.put("walletType", applyWallet == null ? 0 : ((Number) applyWallet).intValue());
                     m.put("txKey", "");

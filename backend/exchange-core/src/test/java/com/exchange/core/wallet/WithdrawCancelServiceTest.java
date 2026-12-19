@@ -64,6 +64,48 @@ class WithdrawCancelServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void rejectPendingCreditsBack() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        UUID userId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID ledgerTxId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        UUID rejectTx = UUID.randomUUID();
+        when(jdbc.query(contains("capital_withdraw_applies"), any(ResultSetExtractor.class), eq(ledgerTxId)))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getObject("ledger_tx_id")).thenReturn(ledgerTxId);
+                    when(rs.getObject("account_id")).thenReturn(accountId);
+                    when(rs.getString("coin")).thenReturn("USDT");
+                    when(rs.getBigDecimal("amount")).thenReturn(new BigDecimal("5"));
+                    when(rs.getInt("status")).thenReturn(WithdrawApplyService.STATUS_PENDING_TOP_UP);
+                    when(rs.getString("withdraw_order_id")).thenReturn("wd-pending-rej");
+                    when(rs.getObject("user_id")).thenReturn(userId);
+                    return ex.extractData(rs);
+                });
+        when(ledger.simulateDeposit(
+                        eq(accountId), eq("USDT"), eq(new BigDecimal("5")), eq("wdreject:wd-pending-rej")))
+                .thenReturn(new LedgerTxResult(rejectTx, "wdreject:wd-pending-rej", false));
+        when(jdbc.update(anyString(), any(), any(), any(), any())).thenReturn(1);
+
+        WithdrawApplyService svc = new WithdrawApplyService(
+                jdbc,
+                ledger,
+                mock(WithdrawAddressService.class),
+                mock(AssetTransferService.class),
+                mock(WithdrawQuotaService.class),
+                mock(FastWithdrawSwitchService.class),
+                mock(CapitalConfigService.class));
+        Map<String, Object> out = svc.reject(userId, "aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        assertTrue((Boolean) out.get("success"));
+        assertEquals(WithdrawApplyService.STATUS_REJECTED, out.get("status"));
+        verify(ledger).simulateDeposit(accountId, "USDT", new BigDecimal("5"), "wdreject:wd-pending-rej");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void completePendingMarksCompleted() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID userId = UUID.randomUUID();

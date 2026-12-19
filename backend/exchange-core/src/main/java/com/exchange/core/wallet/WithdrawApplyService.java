@@ -18,12 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
  * Binance Spot {@code POST /sapi/v1/capital/withdraw/apply} + {@code /withdraw/cancel} (LOCAL).
  * Debits SPOT (walletType=0) or FUNDING (walletType=1); never signs or broadcasts on mainnet.
  *
- * <p>Status: 6 Completed (default), 7 Pending Top-Up (cancelable), 1 Cancelled.
+ * <p>Status: 6 Completed (default), 7 Pending Top-Up (cancelable/rejectable), 1 Cancelled, 3 Rejected.
  */
 @Service
 public class WithdrawApplyService {
 
     public static final int STATUS_CANCELLED = 1;
+    public static final int STATUS_REJECTED = 3;
     public static final int STATUS_COMPLETED = 6;
     public static final int STATUS_PENDING_TOP_UP = 7;
 
@@ -327,6 +328,60 @@ public class WithdrawApplyService {
         out.put("success", true);
         out.put("id", toBinanceId(ledgerTxId));
         out.put("status", STATUS_CANCELLED);
+        out.put("reused", credit.reused());
+        return out;
+    }
+
+    /**
+     * LOCAL ops: reject Pending Top-Up (status 7 → 3). Credits back via reversing DEPOSIT_SIM
+     * (same fund path as cancel; Binance may reject status 7 after review).
+     */
+    @Transactional
+    public Map<String, Object> reject(UUID userId, String withdrawId) {
+        ApplyRow row = loadOwnedApply(userId, withdrawId);
+        UUID ledgerTxId = row.ledgerTxId();
+        int status = row.status();
+        if (status == STATUS_REJECTED) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", true);
+            out.put("reused", true);
+            out.put("id", toBinanceId(ledgerTxId));
+            out.put("status", STATUS_REJECTED);
+            return out;
+        }
+        if (status != STATUS_PENDING_TOP_UP) {
+            throw new BusinessException(
+                    "WITHDRAW_NOT_REJECTABLE",
+                    "Only status 7 (Pending Top-Up) can be rejected",
+                    HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal amount = row.amount();
+        if (amount == null || amount.signum() <= 0) {
+            throw new BusinessException(
+                    "WITHDRAW_AMOUNT_MISSING",
+                    "Legacy withdraw missing amount; cannot reject",
+                    HttpStatus.CONFLICT);
+        }
+        String rejectKey = "wdreject:" + row.orderId();
+        LedgerTxResult credit =
+                ledgerService.simulateDeposit(row.accountId(), row.coin(), amount, rejectKey);
+        int n = jdbc.update(
+                """
+                UPDATE capital_withdraw_applies
+                SET status = ?, cancel_ledger_tx_id = ?
+                WHERE ledger_tx_id = ? AND status = ?
+                """,
+                STATUS_REJECTED,
+                credit.txId(),
+                ledgerTxId,
+                STATUS_PENDING_TOP_UP);
+        if (n < 1) {
+            throw new BusinessException("WITHDRAW_CONFLICT", "Withdraw status changed", HttpStatus.CONFLICT);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("success", true);
+        out.put("id", toBinanceId(ledgerTxId));
+        out.put("status", STATUS_REJECTED);
         out.put("reused", credit.reused());
         return out;
     }

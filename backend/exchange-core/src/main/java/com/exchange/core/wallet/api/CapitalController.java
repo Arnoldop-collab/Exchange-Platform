@@ -338,6 +338,20 @@ public class CapitalController {
                 withdrawApplyService.complete(principal.userId(), wid), UUID.randomUUID().toString());
     }
 
+    /** LOCAL ops: reject Pending Top-Up withdraw (status 7 → 3) with fund reverse. */
+    @PostMapping({"/ops/capital/withdraw/reject", "/capital/withdraw/reject"})
+    public ApiResponse<Map<String, Object>> withdrawReject(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String id,
+            @RequestBody(required = false) WithdrawCancelRequest body) {
+        String wid = id;
+        if ((wid == null || wid.isBlank()) && body != null) {
+            wid = body.id();
+        }
+        return ApiResponse.ok(
+                withdrawApplyService.reject(principal.userId(), wid), UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/capital/withdraw/address/list}. */
     @GetMapping({"/capital/withdraw/address/list", "/sapi/capital/withdraw/address/list"})
     public ApiResponse<List<Map<String, Object>>> withdrawAddressList(

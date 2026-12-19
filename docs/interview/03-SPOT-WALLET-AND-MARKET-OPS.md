@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M110 |
+| 覆盖 | M73–M111 |
 
 ---
 
@@ -101,7 +101,7 @@ flowchart TB
 | 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99/M107 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
 | 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
-| 提现申请/取消/完成 | withdraw/apply|cancel + ops complete | M83–M91 |
+| 提现申请/取消/完成/驳回 | withdraw/apply|cancel + ops complete/reject | M83–M91/M111 |
 | 提现历史 | `GET /capital/withdraw/history` | M73/M90/M102/M108 |
 | Fast Withdraw | enable/disableFastWithdrawSwitch | M92 |
 | Convert 限价 | convert/limit/* | M93 |
@@ -145,6 +145,7 @@ withdraw/apply|simulate
   → assertAddressFormat（addressRegex / memoRegex → INVALID_ADDRESS / INVALID_ADDRESS_TAG）
   → 冻结/借记 → status7（history：addressTag 投影；completeTime=""）
   → cancel → 冲正入账（豁免 depositDust）→ status1 + completeTime 有值
+  → ops/reject → 冲正入账 → status3 + info=REJECTED + completeTime 有值
   → ops/complete → status6 + completeTime 有值
 ```
 
@@ -206,4 +207,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M110 验收：`docs/development/M7x`–`M110-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M111 验收：`docs/development/M7x`–`M111-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

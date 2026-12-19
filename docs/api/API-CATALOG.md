@@ -64,6 +64,7 @@
 | GET | `/api/v1/ops/account/fastWithdrawSwitch` | LOCAL 读取 Fast Withdraw 状态 | M92 |
 | GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度（VIP 倍率） | M86/M91 |
 | POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
+| POST | `/api/v1/ops/capital/withdraw/reject` | LOCAL 驳回 Pending Top-Up（7→3 + 冲正） | M111 |
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
 | GET | `/api/v1/spot/delist-schedule` | Spot 交易对下架计划 | M87 |
 | POST | `/api/v1/ops/spot/delist-schedule` | LOCAL 登记下架（到期 BREAK+撤单） | M87 |
@@ -163,4 +164,5 @@
 | POST | `/api/v1/capital/withdraw/apply` | LOCAL 提现申请（pendingTopUp→status7；无主网） | M83/M84/M90 |
 | POST | `/api/v1/capital/withdraw/cancel` | 取消 Pending Top-Up（冲正入账） | M90 |
 | POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
+| POST | `/api/v1/ops/capital/withdraw/reject` | LOCAL 驳回 Pending Top-Up（7→3 + 冲正） | M111 |
 | PUT | `/api/v1/admin/symbols/{symbol}` | 交易对配置 | Planned |
