@@ -67,6 +67,8 @@
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
 | GET | `/api/v1/spot/delist-schedule` | Spot 交易对下架计划 | M87 |
 | POST | `/api/v1/ops/spot/delist-schedule` | LOCAL 登记下架（到期 BREAK+撤单） | M87 |
+| GET | `/api/v1/spot/open-symbol-list` | Spot 新币开盘日程 | M98 |
+| POST | `/api/v1/ops/spot/open-symbol-list` | LOCAL 登记开盘（到期 PRE_TRADING→TRADING） | M98 |
 | POST | `/api/v1/ops/spot/relist` | LOCAL 复牌（status=TRADING） | M88 |
 | POST | `/api/v1/ops/account/vipLevel` | LOCAL 设置 VIP（影响费率投影） | M88 |
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |

@@ -49,5 +49,6 @@ class RateLimitServiceTest {
                         "GET", "/api/v1/asset/ledger-transfer/cloud-mining/queryByPage"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/asset/wallet/balance"));
         assertEquals(40, svc.weightFor("GET", "/api/v1/spot/delist-schedule"));
+        assertEquals(40, svc.weightFor("GET", "/api/v1/spot/open-symbol-list"));
     }
 }

@@ -65,6 +65,8 @@ public class SecurityConfig {
                                 "/api/v1/sapi/system/status",
                                 "/api/v1/spot/delist-schedule",
                                 "/api/v1/sapi/spot/delist-schedule",
+                                "/api/v1/spot/open-symbol-list",
+                                "/api/v1/sapi/spot/open-symbol-list",
                                 "/api/v1/meta/**")
                         .permitAll()
                         .requestMatchers(
