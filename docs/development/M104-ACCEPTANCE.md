@@ -26,7 +26,7 @@
 | 用例 | 结果 |
 |------|------|
 | `CapitalConfigServiceTest` | PASS |
-| 冒烟：非步长拒；低于 min 拒；1.00 可提 | PASS（`M104_SMOKE_PASS=True`） |
+| 冒烟：非步长拒；低于 min 拒；满足 min+step 可提 | PASS（`M104_SMOKE_PASS=True`） |
 
 ## 范围外
 
