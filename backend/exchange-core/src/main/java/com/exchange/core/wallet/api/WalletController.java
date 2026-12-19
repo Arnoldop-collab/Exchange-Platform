@@ -5,6 +5,7 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.WithdrawAddressService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -28,12 +29,17 @@ public class WalletController {
 
     private final LedgerService ledgerService;
     private final WithdrawAddressService withdrawAddressService;
+    private final CapitalConfigService capitalConfigService;
     private final JdbcTemplate jdbc;
 
     public WalletController(
-            LedgerService ledgerService, WithdrawAddressService withdrawAddressService, JdbcTemplate jdbc) {
+            LedgerService ledgerService,
+            WithdrawAddressService withdrawAddressService,
+            CapitalConfigService capitalConfigService,
+            JdbcTemplate jdbc) {
         this.ledgerService = ledgerService;
         this.withdrawAddressService = withdrawAddressService;
+        this.capitalConfigService = capitalConfigService;
         this.jdbc = jdbc;
     }
 
@@ -46,15 +52,17 @@ public class WalletController {
     public ApiResponse<Map<String, Object>> simulateDeposit(
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateDepositRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
-        LedgerTxResult tx = ledgerService.simulateDeposit(
-                accountId, request.assetCode().toUpperCase(), request.amount(), request.idempotencyKey());
+        String asset = request.assetCode().toUpperCase();
+        capitalConfigService.assertAboveDepositDust(asset, request.amount());
+        LedgerTxResult tx =
+                ledgerService.simulateDeposit(accountId, asset, request.amount(), request.idempotencyKey());
         return ApiResponse.ok(
                 Map.of(
                         "txId", tx.txId(),
                         "reused", tx.reused(),
                         "idempotencyKey", tx.idempotencyKey(),
                         "accountId", accountId,
-                        "assetCode", request.assetCode().toUpperCase(),
+                        "assetCode", asset,
                         "amount", request.amount()),
                 UUID.randomUUID().toString());
     }

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 
@@ -24,8 +26,8 @@ class DepositCreditApplyServiceTest {
 
     @Test
     void creditApplyRequiresIdOrTx() {
-        DepositCreditApplyService svc =
-                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        DepositCreditApplyService svc = new DepositCreditApplyService(
+                mock(JdbcTemplate.class), mock(LedgerService.class), mock(CapitalConfigService.class));
         BusinessException ex = assertThrows(
                 BusinessException.class,
                 () -> svc.creditApply(UUID.randomUUID(), UUID.randomUUID(), null, null));
@@ -37,6 +39,7 @@ class DepositCreditApplyServiceTest {
     void creditApplyCreditsWaitingConfirm() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         LedgerService ledger = mock(LedgerService.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
         UUID accountId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         UUID ledgerTx = UUID.randomUUID();
@@ -57,18 +60,20 @@ class DepositCreditApplyServiceTest {
         when(jdbc.update(contains("UPDATE capital_deposit_arrivals"), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
 
-        Map<String, Object> out = new DepositCreditApplyService(jdbc, ledger)
-                .creditApply(userId, accountId, 42L, null);
+        Map<String, Object> out =
+                new DepositCreditApplyService(jdbc, ledger, capital).creditApply(userId, accountId, 42L, null);
         assertEquals("000000", out.get("code"));
         assertTrue((Boolean) out.get("success"));
         assertTrue((Boolean) out.get("data"));
+        verify(capital).assertAboveDepositDust("USDT", new BigDecimal("25"));
         verify(ledger).simulateDeposit(accountId, "USDT", new BigDecimal("25"), "depcredit:42");
     }
 
     @Test
     void seedRejectsSuccessStatus() {
+        CapitalConfigService capital = mock(CapitalConfigService.class);
         DepositCreditApplyService svc =
-                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class));
+                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class), capital);
         assertThrows(
                 BusinessException.class,
                 () -> svc.seedArrival(
@@ -80,5 +85,27 @@ class DepositCreditApplyServiceTest {
                         DepositCreditApplyService.STATUS_SUCCESS,
                         "",
                         ""));
+    }
+
+    @Test
+    void seedRejectsBelowDepositDust() {
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        doThrow(new BusinessException("DEPOSIT_DUST", "below", HttpStatus.BAD_REQUEST))
+                .when(capital)
+                .assertAboveDepositDust(eq("USDT"), eq(new BigDecimal("0.001")));
+        DepositCreditApplyService svc =
+                new DepositCreditApplyService(mock(JdbcTemplate.class), mock(LedgerService.class), capital);
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.seedArrival(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "USDT",
+                        new BigDecimal("0.001"),
+                        "tx-dust",
+                        DepositCreditApplyService.STATUS_WAITING_CONFIRM,
+                        "",
+                        ""));
+        assertEquals("DEPOSIT_DUST", ex.getCode());
     }
 }

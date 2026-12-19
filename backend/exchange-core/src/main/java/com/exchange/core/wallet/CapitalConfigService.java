@@ -100,6 +100,23 @@ public class CapitalConfigService {
     }
 
     /**
+     * Reject amounts strictly below Binance {@code depositDust} for LOCAL credit paths.
+     * Zero threshold disables the gate (unknown assets).
+     */
+    public void assertAboveDepositDust(String coin, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal dust = depositDust(coin);
+        if (dust.signum() > 0 && amount.compareTo(dust) < 0) {
+            throw new BusinessException(
+                    "DEPOSIT_DUST",
+                    "Deposit amount below depositDust (" + plain(dust) + ")",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
      * Binance Spot {@code GET /sapi/v1/capital/deposit/address}.
      * Idempotent: same account/coin/network always returns the same LOCAL address.
      */

@@ -27,10 +27,13 @@ public class DepositCreditApplyService {
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final CapitalConfigService capitalConfigService;
 
-    public DepositCreditApplyService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public DepositCreditApplyService(
+            JdbcTemplate jdbc, LedgerService ledgerService, CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.capitalConfigService = capitalConfigService;
     }
 
     /**
@@ -53,6 +56,7 @@ public class DepositCreditApplyService {
             throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
         }
         String asset = coin.trim().toUpperCase();
+        capitalConfigService.assertAboveDepositDust(asset, amount);
         int st = status == null ? STATUS_WAITING_CONFIRM : status;
         if (st != STATUS_WRONG && st != STATUS_WAITING_CONFIRM) {
             throw new BusinessException(
@@ -137,6 +141,7 @@ public class DepositCreditApplyService {
 
         String asset = (String) row.get("coin");
         BigDecimal amount = (BigDecimal) row.get("amount");
+        capitalConfigService.assertAboveDepositDust(asset, amount);
         String idem = "depcredit:" + id;
         LedgerTxResult tx = ledgerService.simulateDeposit(accountId, asset, amount, idem);
         long now = System.currentTimeMillis();

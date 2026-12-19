@@ -71,7 +71,7 @@
 | POST | `/api/v1/ops/account/vipLevel` | LOCAL 设置 VIP（影响费率投影） | M88 |
 | POST | `/api/v1/account/maxAsset` | LOCAL 设置账户 MAX_ASSET（冒烟/风控实验） | M70 |
 | GET | `/api/v1/balances` | 可用/冻结余额投影（类 account balances） | M2 |
-| POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账） | M2 |
+| POST | `/api/v1/wallet/deposits/simulate` | 模拟充值（复式入账；受 depositDust 约束） | M2/M97 |
 | GET | `/api/v1/capital/deposit/hisrec` | 充值历史（includeSource/txId/completeTime；含 arrival 7/8） | M73/M89/M94 |
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种待上账充值 | M94 |

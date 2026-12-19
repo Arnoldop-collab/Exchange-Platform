@@ -87,4 +87,25 @@ class CapitalConfigServiceTest {
                 .withdrawInternalMin("XYZ")
                 .compareTo(BigDecimal.ZERO));
     }
+
+    @Test
+    void assertAboveDepositDustRejectsBelow() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("1"));
+                    when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.01"));
+                    when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("1"));
+                    when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class, () -> svc.assertAboveDepositDust("USDT", new BigDecimal("0.001")));
+        assertEquals("DEPOSIT_DUST", ex.getCode());
+        svc.assertAboveDepositDust("USDT", new BigDecimal("0.01"));
+    }
 }
