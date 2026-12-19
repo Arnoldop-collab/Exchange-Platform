@@ -50,6 +50,7 @@ public class CapitalConfigService {
         for (BalanceView b : ledgerService.listBalances(accountId)) {
             bal.put(b.assetCode(), b);
         }
+        Map<String, BigDecimal> withdrawingByCoin = pendingWithdrawingByCoin(accountId);
         List<Map<String, Object>> assets = jdbc.query(
                 """
                 SELECT code, name, status
@@ -69,6 +70,7 @@ public class CapitalConfigService {
             BalanceView b = bal.get(coin);
             BigDecimal free = b == null || b.available() == null ? BigDecimal.ZERO : b.available();
             BigDecimal locked = b == null || b.frozen() == null ? BigDecimal.ZERO : b.frozen();
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(coin, BigDecimal.ZERO);
             NetworkLimits lim = networkLimits(coin);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("coin", coin);
@@ -79,7 +81,8 @@ public class CapitalConfigService {
             row.put("free", plain(free));
             row.put("locked", plain(locked));
             row.put("freeze", "0");
-            row.put("withdrawing", "0");
+            // Binance: amount in Pending Top-Up / in-flight withdraw (LOCAL: status=7).
+            row.put("withdrawing", plain(withdrawing));
             row.put("ipoing", "0");
             row.put("ipoable", "0");
             row.put("storage", "0");
@@ -87,6 +90,39 @@ public class CapitalConfigService {
             row.put("trading", true);
             row.put("networkList", List.of(localNetwork(coin, lim)));
             out.add(row);
+        }
+        return out;
+    }
+
+    /**
+     * Sum of Pending Top-Up withdraw amounts (status 7) for SPOT+FUNDING accounts of the same user.
+     * Used by getall {@code withdrawing} projection.
+     */
+    Map<String, BigDecimal> pendingWithdrawingByCoin(UUID spotAccountId) {
+        List<Map<String, Object>> rows = jdbc.query(
+                """
+                SELECT wa.coin, COALESCE(SUM(wa.amount), 0) AS qty
+                FROM capital_withdraw_applies wa
+                WHERE wa.status = 7
+                  AND wa.account_id IN (
+                      SELECT a2.id FROM accounts a2
+                      WHERE a2.user_id = (SELECT a1.user_id FROM accounts a1 WHERE a1.id = ?)
+                        AND a2.mode = 'LOCAL' AND a2.status = 'ACTIVE'
+                        AND a2.account_type IN ('SPOT', 'FUNDING')
+                  )
+                GROUP BY wa.coin
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("coin", rs.getString("coin"));
+                    m.put("qty", rs.getBigDecimal("qty"));
+                    return m;
+                },
+                spotAccountId);
+        Map<String, BigDecimal> out = new LinkedHashMap<>();
+        for (Map<String, Object> r : rows) {
+            BigDecimal qty = (BigDecimal) r.get("qty");
+            out.put((String) r.get("coin"), qty == null ? BigDecimal.ZERO : qty);
         }
         return out;
     }

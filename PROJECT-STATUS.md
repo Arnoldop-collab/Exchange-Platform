@@ -135,7 +135,8 @@
 | M109 | Spot 充值地址 depositEnable/url/amount | 完成验收 | 见 `docs/development/M109-ACCEPTANCE.md` |
 | M110 | Spot 充值地址列表 coin/isDefault | 完成验收 | 见 `docs/development/M110-ACCEPTANCE.md` |
 | M111 | Spot 提现驳回 status 7→3 | 完成验收 | 见 `docs/development/M111-ACCEPTANCE.md` |
-| M112+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M112 | Spot withdrawing 投影（getall/getUserAsset） | 完成验收 | 见 `docs/development/M112-ACCEPTANCE.md` |
+| M113+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -138,6 +138,7 @@ public class AssetWalletService {
         }
 
         Map<String, BigDecimal> btcRates = needBtcValuation ? loadBtcRates() : Map.of();
+        Map<String, BigDecimal> withdrawingByCoin = capitalConfigService.pendingWithdrawingByCoin(accountId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (BalanceView b : ledgerService.listBalances(accountId)) {
             String code = b.assetCode();
@@ -146,7 +147,11 @@ public class AssetWalletService {
             }
             BigDecimal free = nz(b.available());
             BigDecimal locked = nz(b.frozen());
-            if (filter == null && free.signum() == 0 && locked.signum() == 0) {
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(code, BigDecimal.ZERO);
+            if (filter == null
+                    && free.signum() == 0
+                    && locked.signum() == 0
+                    && withdrawing.signum() == 0) {
                 continue;
             }
             Map<String, Object> row = new LinkedHashMap<>();
@@ -154,7 +159,7 @@ public class AssetWalletService {
             row.put("free", plain(free));
             row.put("locked", plain(locked));
             row.put("freeze", "0");
-            row.put("withdrawing", "0");
+            row.put("withdrawing", plain(withdrawing));
             row.put("ipoable", "0");
             if (needBtcValuation) {
                 BigDecimal rate = btcRates.getOrDefault(code, BigDecimal.ZERO);
@@ -170,7 +175,7 @@ public class AssetWalletService {
             row.put("free", "0");
             row.put("locked", "0");
             row.put("freeze", "0");
-            row.put("withdrawing", "0");
+            row.put("withdrawing", plain(withdrawingByCoin.getOrDefault(filter, BigDecimal.ZERO)));
             row.put("ipoable", "0");
             if (needBtcValuation) {
                 row.put("btcValuation", "0");

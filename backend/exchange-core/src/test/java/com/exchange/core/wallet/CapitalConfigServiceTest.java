@@ -80,6 +80,13 @@ class CapitalConfigServiceTest {
     @SuppressWarnings("unchecked")
     void configGetAllIncludesLocalNetwork() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("capital_withdraw_applies")) {
+                return List.of();
+            }
+            throw new AssertionError("unexpected parameterized query: " + sql);
+        });
         when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("code", "USDT");
@@ -100,6 +107,7 @@ class CapitalConfigServiceTest {
         List<Map<String, Object>> rows = svc.configGetAll(UUID.randomUUID());
         assertEquals(1, rows.size());
         assertEquals("USDT", rows.get(0).get("coin"));
+        assertEquals("0", rows.get(0).get("withdrawing"));
         List<Map<String, Object>> nets = (List<Map<String, Object>>) rows.get(0).get("networkList");
         assertEquals("LOCAL", nets.get(0).get("network"));
         assertEquals("1", nets.get(0).get("withdrawInternalMin"));
@@ -116,6 +124,42 @@ class CapitalConfigServiceTest {
         assertEquals(false, nets.get(0).get("withdrawTag"));
         assertEquals(false, nets.get(0).get("sameAddress"));
         assertEquals("", nets.get(0).get("memoRegex"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configGetAllProjectsPendingWithdrawing() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID accountId = UUID.randomUUID();
+        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("capital_withdraw_applies")) {
+                Map<String, Object> w = new LinkedHashMap<>();
+                w.put("coin", "USDT");
+                w.put("qty", new BigDecimal("12.5"));
+                return List.of(w);
+            }
+            throw new AssertionError("unexpected parameterized query: " + sql);
+        });
+        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", "USDT");
+            m.put("name", "Tether USD");
+            return List.of(m);
+        });
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(any())).thenReturn(List.of());
+        CapitalConfigService svc = new CapitalConfigService(jdbc, ledger);
+        List<Map<String, Object>> rows = svc.configGetAll(accountId);
+        assertEquals("12.5", rows.get(0).get("withdrawing"));
     }
 
     @Test
@@ -339,6 +383,7 @@ class CapitalConfigServiceTest {
     @SuppressWarnings("unchecked")
     void configGetAllProjectsMemoRegexWhenWithdrawTag() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenReturn(List.of());
         when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("code", "USDT");

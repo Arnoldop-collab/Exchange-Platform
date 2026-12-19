@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M111 |
+| 覆盖 | M73–M112 |
 
 ---
 
@@ -94,7 +94,8 @@ flowchart TB
 
 | 能力 | 路径 | 里程碑 |
 |------|------|--------|
-| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106 |
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112 |
+| 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
@@ -190,6 +191,7 @@ dribblet 按对应 account_id 过滤历史
 | 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
 | withdrawTag / sameAddress | withdrawTag 驱动 memoRegex；sameAddress 与之镜像；地址 Tag 闸门见上 |
 | addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
+| withdrawing 投影 | status=7 提现额按 coin SUM（SPOT+FUNDING）；getall/getUserAsset 同源 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -207,4 +209,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M111 验收：`docs/development/M7x`–`M111-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M112 验收：`docs/development/M7x`–`M112-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

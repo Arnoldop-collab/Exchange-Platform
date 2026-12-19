@@ -34,6 +34,7 @@ class AssetWalletServiceTest {
         CapitalConfigService capital = mock(CapitalConfigService.class);
         when(capital.withdrawMin(anyString())).thenReturn(BigDecimal.ZERO);
         when(capital.withdrawFee(anyString())).thenReturn(BigDecimal.ZERO);
+        when(capital.pendingWithdrawingByCoin(any())).thenReturn(Map.of());
         return capital;
     }
 
@@ -142,8 +143,25 @@ class AssetWalletServiceTest {
         assertEquals(1, rows.size());
         assertEquals("USDT", rows.get(0).get("asset"));
         assertEquals("10", rows.get(0).get("free"));
+        assertEquals("0", rows.get(0).get("withdrawing"));
         assertEquals("0.0001", rows.get(0).get("btcValuation"));
         assertTrue(rows.get(0).containsKey("freeze"));
+    }
+
+    @Test
+    void getUserAssetProjectsPendingWithdrawing() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        CapitalConfigService capital = capital();
+        UUID accountId = UUID.randomUUID();
+        when(capital.pendingWithdrawingByCoin(accountId))
+                .thenReturn(Map.of("USDT", new BigDecimal("12.5")));
+        when(ledger.listBalances(accountId))
+                .thenReturn(List.of(new BalanceView("USDT", new BigDecimal("10"), BigDecimal.ZERO)));
+        AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0(), capital);
+        List<Map<String, Object>> rows = svc.getUserAsset(accountId, null, false);
+        assertEquals(1, rows.size());
+        assertEquals("12.5", rows.get(0).get("withdrawing"));
     }
 
     @Test

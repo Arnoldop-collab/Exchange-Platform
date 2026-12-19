@@ -79,7 +79,7 @@
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种充值 arrival（status 0/2/6/7/8） | M94/M107 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（addressTag；status 0/1/2/3/4/6/7；completeTime；fee） | M73/M90/M102/M108 |
-| GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/fee/busy/step/tag/addressRegex/memoRegex） | M74–M106 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 dust/fee/busy/step/tag/addressRegex/memoRegex；withdrawing=status7） | M74–M106/M112 |
 | POST | `/api/v1/ops/capital/network/flags` | LOCAL 更新 depositEnable/withdrawEnable/busy/withdrawTag | M103/M105 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（url；depositEnable 闸门；可选 amount） | M74/M109 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（coin 必填；isDefault 0/1；url；ensure） | M77/M109/M110 |
@@ -140,7 +140,7 @@
 | POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览（accountType=SPOT\|FUNDING） | M76/M100 |
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB（accountType=SPOT\|FUNDING） | M76/M100 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史（accountType 过滤钱包） | M76/M100 |
-| POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值） | M77 |
+| POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值；withdrawing=status7） | M77/M112 |
 | POST | `/api/v1/asset/transfer` | Spot↔Funding 划转（MAIN_FUNDING/FUNDING_MAIN） | M78 |
 | GET | `/api/v1/asset/transfer` | 划转历史 | M78 |
 | POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产 | M78 |
