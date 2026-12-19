@@ -72,6 +72,9 @@ class CapitalConfigServiceTest {
         assertEquals(0, nets.get(0).get("unLockConfirm"));
         assertEquals("1", nets.get(0).get("withdrawFee"));
         assertEquals(5, nets.get(0).get("estimatedArrivalTime"));
+        assertEquals(true, nets.get(0).get("depositEnable"));
+        assertEquals(true, nets.get(0).get("withdrawEnable"));
+        assertEquals(false, nets.get(0).get("busy"));
     }
 
     @Test
@@ -123,6 +126,9 @@ class CapitalConfigServiceTest {
                     when(rs.getInt("unlock_confirm")).thenReturn(3);
                     when(rs.getBigDecimal("withdraw_fee")).thenReturn(new BigDecimal("0.0005"));
                     when(rs.getInt("estimated_arrival_time")).thenReturn(30);
+                    when(rs.getBoolean("deposit_enable")).thenReturn(true);
+                    when(rs.getBoolean("withdraw_enable")).thenReturn(true);
+                    when(rs.getBoolean("busy")).thenReturn(false);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -142,5 +148,62 @@ class CapitalConfigServiceTest {
         when(rs.getInt("unlock_confirm")).thenReturn(0);
         when(rs.getBigDecimal("withdraw_fee")).thenReturn(new BigDecimal("1"));
         when(rs.getInt("estimated_arrival_time")).thenReturn(5);
+        when(rs.getBoolean("deposit_enable")).thenReturn(true);
+        when(rs.getBoolean("withdraw_enable")).thenReturn(true);
+        when(rs.getBoolean("busy")).thenReturn(false);
+    }
+
+    @Test
+    void assertDepositAllowedRejectsBusyAndDisabled() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("busy")).thenReturn(true);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException busy = assertThrows(BusinessException.class, () -> svc.assertDepositAllowed("USDT"));
+        assertEquals("NETWORK_BUSY", busy.getCode());
+
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("deposit_enable")).thenReturn(false);
+                    return ex.extractData(rs);
+                });
+        BusinessException disabled =
+                assertThrows(BusinessException.class, () -> svc.assertDepositAllowed("USDT"));
+        assertEquals("DEPOSIT_DISABLED", disabled.getCode());
+    }
+
+    @Test
+    void assertWithdrawAllowedRejectsDisabled() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("BTC")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getBigDecimal("withdraw_internal_min")).thenReturn(new BigDecimal("0.0001"));
+                    when(rs.getBigDecimal("deposit_dust")).thenReturn(new BigDecimal("0.000001"));
+                    when(rs.getBigDecimal("withdraw_min")).thenReturn(new BigDecimal("0.0001"));
+                    when(rs.getBigDecimal("withdraw_max")).thenReturn(new BigDecimal("9999999999"));
+                    when(rs.getInt("min_confirm")).thenReturn(2);
+                    when(rs.getInt("unlock_confirm")).thenReturn(3);
+                    when(rs.getBigDecimal("withdraw_fee")).thenReturn(new BigDecimal("0.0005"));
+                    when(rs.getInt("estimated_arrival_time")).thenReturn(30);
+                    when(rs.getBoolean("deposit_enable")).thenReturn(true);
+                    when(rs.getBoolean("withdraw_enable")).thenReturn(false);
+                    when(rs.getBoolean("busy")).thenReturn(false);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException ex = assertThrows(BusinessException.class, () -> svc.assertWithdrawAllowed("BTC"));
+        assertEquals("WITHDRAW_DISABLED", ex.getCode());
     }
 }

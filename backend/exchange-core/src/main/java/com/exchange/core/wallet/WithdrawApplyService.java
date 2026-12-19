@@ -79,6 +79,7 @@ public class WithdrawApplyService {
             throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
         }
         String asset = coin.trim().toUpperCase();
+        capitalConfigService.assertWithdrawAllowed(asset);
         String net = (network == null || network.isBlank())
                 ? WithdrawAddressService.NETWORK_LOCAL
                 : network.trim().toUpperCase();

@@ -53,6 +53,7 @@ public class WalletController {
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateDepositRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
         String asset = request.assetCode().toUpperCase();
+        capitalConfigService.assertDepositAllowed(asset);
         capitalConfigService.assertAboveDepositDust(asset, request.amount());
         LedgerTxResult tx =
                 ledgerService.simulateDeposit(accountId, asset, request.amount(), request.idempotencyKey());
@@ -81,6 +82,7 @@ public class WalletController {
             @AuthenticationPrincipal UserPrincipal principal, @Valid @RequestBody SimulateWithdrawRequest request) {
         UUID accountId = requireSpotAccount(principal.userId());
         String asset = request.assetCode().toUpperCase();
+        capitalConfigService.assertWithdrawAllowed(asset);
         // When whitelist exists for the asset, address must match a whiteStatus entry.
         withdrawAddressService.assertWithdrawAllowed(
                 accountId, asset, request.address(), request.network(), request.addressTag());

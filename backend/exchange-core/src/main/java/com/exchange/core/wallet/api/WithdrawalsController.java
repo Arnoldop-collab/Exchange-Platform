@@ -5,6 +5,7 @@ import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
+import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.api.WalletController.SimulateWithdrawRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -23,10 +24,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class WithdrawalsController {
 
     private final LedgerService ledgerService;
+    private final CapitalConfigService capitalConfigService;
     private final JdbcTemplate jdbc;
 
-    public WithdrawalsController(LedgerService ledgerService, JdbcTemplate jdbc) {
+    public WithdrawalsController(
+            LedgerService ledgerService, CapitalConfigService capitalConfigService, JdbcTemplate jdbc) {
         this.ledgerService = ledgerService;
+        this.capitalConfigService = capitalConfigService;
         this.jdbc = jdbc;
     }
 
@@ -40,8 +44,10 @@ public class WithdrawalsController {
         if (accountId == null) {
             throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
         }
+        String asset = request.assetCode().toUpperCase();
+        capitalConfigService.assertWithdrawAllowed(asset);
         LedgerTxResult tx = ledgerService.simulateWithdraw(
-                accountId, request.assetCode().toUpperCase(), request.amount(), request.idempotencyKey());
+                accountId, asset, request.amount(), request.idempotencyKey());
         return ApiResponse.ok(
                 Map.of(
                         "txId", tx.txId(),

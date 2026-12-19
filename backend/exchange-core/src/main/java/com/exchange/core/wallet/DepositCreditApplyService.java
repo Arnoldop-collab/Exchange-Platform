@@ -56,6 +56,7 @@ public class DepositCreditApplyService {
             throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
         }
         String asset = coin.trim().toUpperCase();
+        capitalConfigService.assertDepositAllowed(asset);
         capitalConfigService.assertAboveDepositDust(asset, amount);
         int st = status == null ? STATUS_WAITING_CONFIRM : status;
         if (st != STATUS_WRONG && st != STATUS_WAITING_CONFIRM) {
@@ -141,6 +142,7 @@ public class DepositCreditApplyService {
 
         String asset = (String) row.get("coin");
         BigDecimal amount = (BigDecimal) row.get("amount");
+        capitalConfigService.assertDepositAllowed(asset);
         capitalConfigService.assertAboveDepositDust(asset, amount);
         String idem = "depcredit:" + id;
         LedgerTxResult tx = ledgerService.simulateDeposit(accountId, asset, amount, idem);

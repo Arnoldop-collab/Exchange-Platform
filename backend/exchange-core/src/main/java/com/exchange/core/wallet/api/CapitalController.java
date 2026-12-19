@@ -301,6 +301,21 @@ public class CapitalController {
                 withdrawApplyService.cancel(principal.userId(), wid), UUID.randomUUID().toString());
     }
 
+    /**
+     * LOCAL ops: update network depositEnable / withdrawEnable / busy for maintenance drills.
+     */
+    @PostMapping({"/ops/capital/network/flags", "/capital/network/flags"})
+    public ApiResponse<Map<String, Object>> updateNetworkFlags(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody NetworkFlagsRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                capitalConfigService.updateNetworkFlags(
+                        body.coin(), body.depositEnable(), body.withdrawEnable(), body.busy()),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: complete Pending Top-Up withdraw (status 7 → 6). */
     @PostMapping({"/ops/capital/withdraw/complete", "/capital/withdraw/complete"})
     public ApiResponse<Map<String, Object>> withdrawComplete(
@@ -378,6 +393,9 @@ public class CapitalController {
             Boolean pendingTopUp) {}
 
     public record WithdrawCancelRequest(String id) {}
+
+    public record NetworkFlagsRequest(
+            String coin, Boolean depositEnable, Boolean withdrawEnable, Boolean busy) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
 

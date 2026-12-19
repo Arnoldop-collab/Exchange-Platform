@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M102 |
+| 覆盖 | M73–M103 |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
 
 | 表 | 里程碑 | 作用 |
 |----|--------|------|
-| `capital_network_limits` | M95/M97/M99/M101 | withdrawInternalMin / depositDust / minConfirm / unLockConfirm / withdrawFee / estimatedArrivalTime |
+| `capital_network_limits` | M95/M97/M99/M101/M103 | 门槛字段 + depositEnable/withdrawEnable/busy |
 | `capital_deposit_arrivals` | M94 | 错误地址/待确认充值；status 7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
@@ -94,7 +94,8 @@ flowchart TB
 
 | 能力 | 路径 | 里程碑 |
 |------|------|--------|
-| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101 |
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103 |
+| 网络启停 ops | `POST /ops/capital/network/flags` | M103 |
 | 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
 | 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
@@ -170,6 +171,7 @@ dribblet 按对应 account_id 过滤历史
 | withdrawFee / arrival | 网络限额表驱动；getall 与 assetDetail 同源投影 |
 | withdrawOrderId 窗 | 带 orderId → 默认/最大 7 日；否则 90 日 |
 | hisrec transactionFee | 非 Fast 投影 withdrawFee；Fast → 0 |
+| 网络 busy/启停 | busy→NETWORK_BUSY；depositEnable/withdrawEnable 分别闸门 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -187,4 +189,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M102 验收：`docs/development/M7x`–`M102-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M103 验收：`docs/development/M7x`–`M103-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

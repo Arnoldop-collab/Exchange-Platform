@@ -59,11 +59,12 @@ public class CapitalConfigService {
             BalanceView b = bal.get(coin);
             BigDecimal free = b == null || b.available() == null ? BigDecimal.ZERO : b.available();
             BigDecimal locked = b == null || b.frozen() == null ? BigDecimal.ZERO : b.frozen();
+            NetworkLimits lim = networkLimits(coin);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("coin", coin);
-            row.put("depositAllEnable", true);
-            // Real mainnet withdraw remains disabled; LOCAL sim withdraw is separate API.
-            row.put("withdrawAllEnable", false);
+            // Coin-level flags follow LOCAL network (single network); busy suspends both.
+            row.put("depositAllEnable", lim.depositEnable() && !lim.busy());
+            row.put("withdrawAllEnable", lim.withdrawEnable() && !lim.busy());
             row.put("name", a.get("name"));
             row.put("free", plain(free));
             row.put("locked", plain(locked));
@@ -74,7 +75,7 @@ public class CapitalConfigService {
             row.put("storage", "0");
             row.put("isLegalMoney", false);
             row.put("trading", true);
-            row.put("networkList", List.of(localNetwork(coin, networkLimits(coin))));
+            row.put("networkList", List.of(localNetwork(coin, lim)));
             out.add(row);
         }
         return out;
@@ -114,6 +115,76 @@ public class CapitalConfigService {
                     "Deposit amount below depositDust (" + plain(dust) + ")",
                     HttpStatus.BAD_REQUEST);
         }
+    }
+
+    /** Gate LOCAL credit paths when network is busy or deposit disabled. */
+    public void assertDepositAllowed(String coin) {
+        NetworkLimits lim = networkLimits(normalizeCoin(coin));
+        if (lim.busy()) {
+            throw new BusinessException(
+                    "NETWORK_BUSY", "Network is busy; deposit suspended", HttpStatus.BAD_REQUEST);
+        }
+        if (!lim.depositEnable()) {
+            throw new BusinessException(
+                    "DEPOSIT_DISABLED", "Deposit disabled for this network", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /** Gate LOCAL withdraw paths when network is busy or withdraw disabled. */
+    public void assertWithdrawAllowed(String coin) {
+        NetworkLimits lim = networkLimits(normalizeCoin(coin));
+        if (lim.busy()) {
+            throw new BusinessException(
+                    "NETWORK_BUSY", "Network is busy; withdraw suspended", HttpStatus.BAD_REQUEST);
+        }
+        if (!lim.withdrawEnable()) {
+            throw new BusinessException(
+                    "WITHDRAW_DISABLED", "Withdraw disabled for this network", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * LOCAL ops: update network enable/busy flags for smoke and maintenance drills.
+     */
+    @Transactional
+    public Map<String, Object> updateNetworkFlags(
+            String coin, Boolean depositEnable, Boolean withdrawEnable, Boolean busy) {
+        String asset = normalizeCoin(coin);
+        Integer exists = jdbc.query(
+                "SELECT 1 FROM capital_network_limits WHERE asset_code = ? AND network = 'LOCAL'",
+                rs -> rs.next() ? 1 : null,
+                asset);
+        if (exists == null) {
+            throw new BusinessException("ASSET_NOT_FOUND", "No network limits for " + asset, HttpStatus.BAD_REQUEST);
+        }
+        NetworkLimits cur = networkLimits(asset);
+        boolean dep = depositEnable == null ? cur.depositEnable() : depositEnable;
+        boolean wd = withdrawEnable == null ? cur.withdrawEnable() : withdrawEnable;
+        boolean isBusy = busy == null ? cur.busy() : busy;
+        jdbc.update(
+                """
+                UPDATE capital_network_limits
+                SET deposit_enable = ?, withdraw_enable = ?, busy = ?, updated_at = NOW()
+                WHERE asset_code = ? AND network = 'LOCAL'
+                """,
+                dep,
+                wd,
+                isBusy,
+                asset);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coin", asset);
+        out.put("network", NETWORK_LOCAL);
+        out.put("depositEnable", dep);
+        out.put("withdrawEnable", wd);
+        out.put("busy", isBusy);
+        return out;
+    }
+
+    private static String normalizeCoin(String coin) {
+        if (coin == null || coin.isBlank()) {
+            throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
+        }
+        return coin.trim().toUpperCase();
     }
 
     /**
@@ -300,7 +371,8 @@ public class CapitalConfigService {
         NetworkLimits row = jdbc.query(
                 """
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
-                       min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time
+                       min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time,
+                       deposit_enable, withdraw_enable, busy
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -316,7 +388,10 @@ public class CapitalConfigService {
                             rs.getInt("min_confirm"),
                             rs.getInt("unlock_confirm"),
                             rs.getBigDecimal("withdraw_fee"),
-                            rs.getInt("estimated_arrival_time"));
+                            rs.getInt("estimated_arrival_time"),
+                            rs.getBoolean("deposit_enable"),
+                            rs.getBoolean("withdraw_enable"),
+                            rs.getBoolean("busy"));
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -328,10 +403,20 @@ public class CapitalConfigService {
         n.put("coin", coin);
         n.put("withdrawIntegerMultiple", "0");
         n.put("isDefault", true);
-        n.put("depositEnable", true);
-        n.put("withdrawEnable", false);
-        n.put("depositDesc", "");
-        n.put("withdrawDesc", "Mainnet withdraw disabled; use LOCAL simulate withdraw API");
+        n.put("depositEnable", lim.depositEnable());
+        n.put("withdrawEnable", lim.withdrawEnable());
+        n.put(
+                "depositDesc",
+                lim.busy()
+                        ? "Network busy"
+                        : (lim.depositEnable() ? "" : "Deposit suspended"));
+        n.put(
+                "withdrawDesc",
+                lim.busy()
+                        ? "Network busy"
+                        : (lim.withdrawEnable()
+                                ? "Mainnet signing disabled; LOCAL simulate/apply only"
+                                : "Withdraw suspended"));
         n.put("specialTips", "LOCAL simulated network only");
         n.put("specialWithdrawTips", "");
         n.put("name", "Local Simulated Network");
@@ -348,7 +433,7 @@ public class CapitalConfigService {
         n.put("sameAddress", false);
         n.put("withdrawTag", false);
         n.put("estimatedArrivalTime", lim.estimatedArrivalTime());
-        n.put("busy", false);
+        n.put("busy", lim.busy());
         n.put("contractAddressUrl", "");
         n.put("contractAddress", "");
         return n;
@@ -362,7 +447,10 @@ public class CapitalConfigService {
             int minConfirm,
             int unLockConfirm,
             BigDecimal withdrawFee,
-            int estimatedArrivalTime) {
+            int estimatedArrivalTime,
+            boolean depositEnable,
+            boolean withdrawEnable,
+            boolean busy) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -371,7 +459,10 @@ public class CapitalConfigService {
                 1,
                 0,
                 BigDecimal.ZERO,
-                0);
+                0,
+                true,
+                true,
+                false);
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {
