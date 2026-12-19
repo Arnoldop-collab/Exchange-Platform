@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M105 |
+| 覆盖 | M73–M106 |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
 
 | 表 | 里程碑 | 作用 |
 |----|--------|------|
-| `capital_network_limits` | M95–M105 | 门槛/确认/fee/busy/step/denomination/withdrawTag |
+| `capital_network_limits` | M95–M106 | 门槛/确认/fee/busy/step/tag；addressRegex/memoRegex 闸门 |
 | `capital_deposit_arrivals` | M94 | 错误地址/待确认充值；status 7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
@@ -94,7 +94,7 @@ flowchart TB
 
 | 能力 | 路径 | 里程碑 |
 |------|------|--------|
-| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105 |
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
 | 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
@@ -138,6 +138,7 @@ delist-schedule 登记 → openTime/delistTime 到期 → BREAK + 撤单解冻
 withdraw/apply|simulate
   → assertWithdrawAmount（busy/enable/min/max/step）
   → assertAddressTag（withdrawTag=true → TAG_REQUIRED；false+非空 → TAG_NOT_SUPPORTED）
+  → assertAddressFormat（addressRegex / memoRegex → INVALID_ADDRESS / INVALID_ADDRESS_TAG）
   → 冻结/借记 → status7
   → cancel → 冲正入账（豁免 depositDust）
   → ops/complete → status6
@@ -177,6 +178,7 @@ dribblet 按对应 account_id 过滤历史
 | 网络 busy/启停 | busy→NETWORK_BUSY；depositEnable/withdrawEnable 分别闸门 |
 | 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
 | withdrawTag / sameAddress | withdrawTag 驱动 memoRegex；sameAddress 与之镜像；地址 Tag 闸门见上 |
+| addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -194,4 +196,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M105 验收：`docs/development/M7x`–`M105-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M106 验收：`docs/development/M7x`–`M106-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

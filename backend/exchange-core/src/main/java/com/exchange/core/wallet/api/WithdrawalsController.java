@@ -47,6 +47,7 @@ public class WithdrawalsController {
         String asset = request.assetCode().toUpperCase();
         capitalConfigService.assertWithdrawAmount(asset, request.amount());
         capitalConfigService.assertAddressTag(asset, request.addressTag());
+        capitalConfigService.assertAddressFormat(asset, request.address(), request.addressTag());
         LedgerTxResult tx = ledgerService.simulateWithdraw(
                 accountId, asset, request.amount(), request.idempotencyKey());
         return ApiResponse.ok(

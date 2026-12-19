@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +26,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CapitalConfigService {
 
     public static final String NETWORK_LOCAL = "LOCAL";
+
+    /** Binance networkList.addressRegex for LOCAL simulated addresses. */
+    public static final String LOCAL_ADDRESS_REGEX = "^LOCAL-[A-Z0-9]+-[a-f0-9]{16}$";
+
+    /** Binance networkList.memoRegex when withdrawTag is enabled. */
+    public static final String LOCAL_MEMO_REGEX = "^[0-9A-Za-z\\-_]{1,120}$";
+
+    private static final Pattern LOCAL_ADDRESS_PATTERN = Pattern.compile(LOCAL_ADDRESS_REGEX);
+    private static final Pattern LOCAL_MEMO_PATTERN = Pattern.compile(LOCAL_MEMO_REGEX);
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
@@ -197,6 +207,31 @@ public class CapitalConfigService {
                     "TAG_NOT_SUPPORTED",
                     "addressTag not supported for this network; omit addressTag",
                     HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Gate withdraw destination against Binance {@code addressRegex} / {@code memoRegex}.
+     * Blank address skips address check (ledger-only simulate may omit destination).
+     */
+    public void assertAddressFormat(String coin, String address, String addressTag) {
+        NetworkLimits lim = networkLimits(normalizeCoin(coin));
+        if (address != null && !address.isBlank()) {
+            String addr = address.trim();
+            if (!LOCAL_ADDRESS_PATTERN.matcher(addr).matches()) {
+                throw new BusinessException(
+                        "INVALID_ADDRESS",
+                        "address does not match network addressRegex",
+                        HttpStatus.BAD_REQUEST);
+            }
+        }
+        if (lim.withdrawTag() && addressTag != null && !addressTag.isBlank()) {
+            if (!LOCAL_MEMO_PATTERN.matcher(addressTag.trim()).matches()) {
+                throw new BusinessException(
+                        "INVALID_ADDRESS_TAG",
+                        "addressTag does not match network memoRegex",
+                        HttpStatus.BAD_REQUEST);
+            }
         }
     }
 
@@ -490,8 +525,8 @@ public class CapitalConfigService {
         n.put("specialWithdrawTips", "");
         n.put("name", "Local Simulated Network");
         n.put("resetAddressStatus", false);
-        n.put("addressRegex", "^LOCAL-[A-Z0-9]+-[a-f0-9]{16}$");
-        n.put("memoRegex", lim.withdrawTag() ? "^[0-9A-Za-z\\-_]{1,120}$" : "");
+        n.put("addressRegex", LOCAL_ADDRESS_REGEX);
+        n.put("memoRegex", lim.withdrawTag() ? LOCAL_MEMO_REGEX : "");
         n.put("withdrawFee", plain(lim.withdrawFee()));
         n.put("withdrawMin", plain(lim.withdrawMin()));
         n.put("withdrawMax", plain(lim.withdrawMax()));

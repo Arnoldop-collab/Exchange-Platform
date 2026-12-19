@@ -242,6 +242,33 @@ class CapitalConfigServiceTest {
     }
 
     @Test
+    void assertAddressFormatRejectsBadAddressAndMemo() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("withdraw_tag")).thenReturn(true);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException badAddr = assertThrows(
+                BusinessException.class,
+                () -> svc.assertAddressFormat("USDT", "not-a-local-address", "ok-memo"));
+        assertEquals("INVALID_ADDRESS", badAddr.getCode());
+        BusinessException badMemo = assertThrows(
+                BusinessException.class,
+                () -> svc.assertAddressFormat(
+                        "USDT",
+                        "LOCAL-USDT-0123456789abcdef",
+                        "bad memo with spaces!!!"));
+        assertEquals("INVALID_ADDRESS_TAG", badMemo.getCode());
+        svc.assertAddressFormat("USDT", "LOCAL-USDT-0123456789abcdef", "memo-1");
+        svc.assertAddressFormat("USDT", null, null);
+    }
+
+    @Test
     void assertAddressTagRejectsWhenUnsupportedOrRequired() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))

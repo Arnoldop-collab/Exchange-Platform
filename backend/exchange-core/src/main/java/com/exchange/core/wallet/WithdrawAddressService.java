@@ -21,9 +21,11 @@ public class WithdrawAddressService {
     public static final String NETWORK_LOCAL = "LOCAL";
 
     private final JdbcTemplate jdbc;
+    private final CapitalConfigService capitalConfigService;
 
-    public WithdrawAddressService(JdbcTemplate jdbc) {
+    public WithdrawAddressService(JdbcTemplate jdbc, CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
+        this.capitalConfigService = capitalConfigService;
     }
 
     /** Binance Spot {@code GET /sapi/v1/capital/withdraw/address/list}. */
@@ -89,6 +91,8 @@ public class WithdrawAddressService {
         if (addr.length() > 256) {
             throw new BusinessException("INVALID_ADDRESS", "address too long", HttpStatus.BAD_REQUEST);
         }
+        capitalConfigService.assertAddressTag(asset, addressTag);
+        capitalConfigService.assertAddressFormat(asset, addr, addressTag);
         String tag = addressTag == null ? "" : addressTag.trim();
         String label = name == null ? "" : name.trim();
         if (label.length() > 64) {

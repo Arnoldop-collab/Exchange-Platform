@@ -22,7 +22,7 @@ class WithdrawAddressServiceTest {
         UUID accountId = UUID.randomUUID();
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(accountId), eq("USDT")))
                 .thenReturn(0);
-        WithdrawAddressService svc = new WithdrawAddressService(jdbc);
+        WithdrawAddressService svc = new WithdrawAddressService(jdbc, mock(CapitalConfigService.class));
         assertDoesNotThrow(() -> svc.assertWithdrawAllowed(accountId, "USDT", null, null, null));
     }
 
@@ -32,7 +32,7 @@ class WithdrawAddressServiceTest {
         UUID accountId = UUID.randomUUID();
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(accountId), eq("USDT")))
                 .thenReturn(1);
-        WithdrawAddressService svc = new WithdrawAddressService(jdbc);
+        WithdrawAddressService svc = new WithdrawAddressService(jdbc, mock(CapitalConfigService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.assertWithdrawAllowed(accountId, "USDT", null, null, null));
@@ -40,7 +40,8 @@ class WithdrawAddressServiceTest {
 
     @Test
     void addRejectsNonLocalNetwork() {
-        WithdrawAddressService svc = new WithdrawAddressService(mock(JdbcTemplate.class));
+        WithdrawAddressService svc =
+                new WithdrawAddressService(mock(JdbcTemplate.class), mock(CapitalConfigService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.add(

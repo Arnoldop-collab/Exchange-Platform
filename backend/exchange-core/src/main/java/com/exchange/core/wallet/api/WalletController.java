@@ -84,6 +84,7 @@ public class WalletController {
         String asset = request.assetCode().toUpperCase();
         capitalConfigService.assertWithdrawAmount(asset, request.amount());
         capitalConfigService.assertAddressTag(asset, request.addressTag());
+        capitalConfigService.assertAddressFormat(asset, request.address(), request.addressTag());
         // When whitelist exists for the asset, address must match a whiteStatus entry.
         withdrawAddressService.assertWithdrawAllowed(
                 accountId, asset, request.address(), request.network(), request.addressTag());

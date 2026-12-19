@@ -81,6 +81,7 @@ public class WithdrawApplyService {
         String asset = coin.trim().toUpperCase();
         capitalConfigService.assertWithdrawAmount(asset, amount);
         capitalConfigService.assertAddressTag(asset, addressTag);
+        capitalConfigService.assertAddressFormat(asset, address, addressTag);
         String net = (network == null || network.isBlank())
                 ? WithdrawAddressService.NETWORK_LOCAL
                 : network.trim().toUpperCase();
