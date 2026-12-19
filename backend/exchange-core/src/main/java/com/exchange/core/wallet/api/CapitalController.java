@@ -302,7 +302,7 @@ public class CapitalController {
     }
 
     /**
-     * LOCAL ops: update network depositEnable / withdrawEnable / busy for maintenance drills.
+     * LOCAL ops: update network depositEnable / withdrawEnable / busy / withdrawTag for maintenance drills.
      */
     @PostMapping({"/ops/capital/network/flags", "/capital/network/flags"})
     public ApiResponse<Map<String, Object>> updateNetworkFlags(
@@ -312,7 +312,11 @@ public class CapitalController {
         }
         return ApiResponse.ok(
                 capitalConfigService.updateNetworkFlags(
-                        body.coin(), body.depositEnable(), body.withdrawEnable(), body.busy()),
+                        body.coin(),
+                        body.depositEnable(),
+                        body.withdrawEnable(),
+                        body.busy(),
+                        body.withdrawTag()),
                 UUID.randomUUID().toString());
     }
 
@@ -395,7 +399,11 @@ public class CapitalController {
     public record WithdrawCancelRequest(String id) {}
 
     public record NetworkFlagsRequest(
-            String coin, Boolean depositEnable, Boolean withdrawEnable, Boolean busy) {}
+            String coin,
+            Boolean depositEnable,
+            Boolean withdrawEnable,
+            Boolean busy,
+            Boolean withdrawTag) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
 

@@ -128,7 +128,8 @@
 | M102 | Spot 提现历史 withdrawOrderId/fee | 完成验收 | 见 `docs/development/M102-ACCEPTANCE.md` |
 | M103 | Spot 网络 busy/启停闸门 | 完成验收 | 见 `docs/development/M103-ACCEPTANCE.md` |
 | M104 | Spot 提现步长 withdrawIntegerMultiple | 完成验收 | 见 `docs/development/M104-ACCEPTANCE.md` |
-| M105+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M105 | Spot 提现 Tag/Memo withdrawTag | 完成验收 | 见 `docs/development/M105-ACCEPTANCE.md` |
+| M106+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

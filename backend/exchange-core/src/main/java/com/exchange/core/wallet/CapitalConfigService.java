@@ -181,11 +181,35 @@ public class CapitalConfigService {
     }
 
     /**
-     * LOCAL ops: update network enable/busy flags for smoke and maintenance drills.
+     * Gate addressTag against Binance {@code withdrawTag}:
+     * true → tag required; false → non-empty tag rejected ({@code TAG_NOT_SUPPORTED}).
+     */
+    public void assertAddressTag(String coin, String addressTag) {
+        NetworkLimits lim = networkLimits(normalizeCoin(coin));
+        boolean hasTag = addressTag != null && !addressTag.isBlank();
+        if (lim.withdrawTag()) {
+            if (!hasTag) {
+                throw new BusinessException(
+                        "TAG_REQUIRED", "addressTag/memo is required for this network", HttpStatus.BAD_REQUEST);
+            }
+        } else if (hasTag) {
+            throw new BusinessException(
+                    "TAG_NOT_SUPPORTED",
+                    "addressTag not supported for this network; omit addressTag",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * LOCAL ops: update network enable/busy/withdrawTag flags for smoke and maintenance drills.
      */
     @Transactional
     public Map<String, Object> updateNetworkFlags(
-            String coin, Boolean depositEnable, Boolean withdrawEnable, Boolean busy) {
+            String coin,
+            Boolean depositEnable,
+            Boolean withdrawEnable,
+            Boolean busy,
+            Boolean withdrawTag) {
         String asset = normalizeCoin(coin);
         Integer exists = jdbc.query(
                 "SELECT 1 FROM capital_network_limits WHERE asset_code = ? AND network = 'LOCAL'",
@@ -198,15 +222,17 @@ public class CapitalConfigService {
         boolean dep = depositEnable == null ? cur.depositEnable() : depositEnable;
         boolean wd = withdrawEnable == null ? cur.withdrawEnable() : withdrawEnable;
         boolean isBusy = busy == null ? cur.busy() : busy;
+        boolean tag = withdrawTag == null ? cur.withdrawTag() : withdrawTag;
         jdbc.update(
                 """
                 UPDATE capital_network_limits
-                SET deposit_enable = ?, withdraw_enable = ?, busy = ?, updated_at = NOW()
+                SET deposit_enable = ?, withdraw_enable = ?, busy = ?, withdraw_tag = ?, updated_at = NOW()
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
                 dep,
                 wd,
                 isBusy,
+                tag,
                 asset);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("coin", asset);
@@ -214,6 +240,8 @@ public class CapitalConfigService {
         out.put("depositEnable", dep);
         out.put("withdrawEnable", wd);
         out.put("busy", isBusy);
+        out.put("withdrawTag", tag);
+        out.put("sameAddress", tag);
         return out;
     }
 
@@ -410,7 +438,7 @@ public class CapitalConfigService {
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
                        min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time,
                        deposit_enable, withdraw_enable, busy,
-                       withdraw_integer_multiple, denomination
+                       withdraw_integer_multiple, denomination, withdraw_tag
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -431,7 +459,8 @@ public class CapitalConfigService {
                             rs.getBoolean("withdraw_enable"),
                             rs.getBoolean("busy"),
                             rs.getBigDecimal("withdraw_integer_multiple"),
-                            rs.getLong("denomination"));
+                            rs.getLong("denomination"),
+                            rs.getBoolean("withdraw_tag"));
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -462,7 +491,7 @@ public class CapitalConfigService {
         n.put("name", "Local Simulated Network");
         n.put("resetAddressStatus", false);
         n.put("addressRegex", "^LOCAL-[A-Z0-9]+-[a-f0-9]{16}$");
-        n.put("memoRegex", "");
+        n.put("memoRegex", lim.withdrawTag() ? "^[0-9A-Za-z\\-_]{1,120}$" : "");
         n.put("withdrawFee", plain(lim.withdrawFee()));
         n.put("withdrawMin", plain(lim.withdrawMin()));
         n.put("withdrawMax", plain(lim.withdrawMax()));
@@ -470,8 +499,9 @@ public class CapitalConfigService {
         n.put("depositDust", plain(lim.depositDust()));
         n.put("minConfirm", lim.minConfirm());
         n.put("unLockConfirm", lim.unLockConfirm());
-        n.put("sameAddress", false);
-        n.put("withdrawTag", false);
+        // Binance: sameAddress obsolete; keep mirrored with withdrawTag.
+        n.put("sameAddress", lim.withdrawTag());
+        n.put("withdrawTag", lim.withdrawTag());
         n.put("estimatedArrivalTime", lim.estimatedArrivalTime());
         n.put("busy", lim.busy());
         n.put("contractAddressUrl", "");
@@ -493,7 +523,8 @@ public class CapitalConfigService {
             boolean withdrawEnable,
             boolean busy,
             BigDecimal withdrawIntegerMultiple,
-            long denomination) {
+            long denomination,
+            boolean withdrawTag) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -507,7 +538,8 @@ public class CapitalConfigService {
                 true,
                 false,
                 BigDecimal.ZERO,
-                1L);
+                1L,
+                false);
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {

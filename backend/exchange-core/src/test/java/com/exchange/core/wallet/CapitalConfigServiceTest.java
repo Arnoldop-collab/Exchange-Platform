@@ -77,6 +77,9 @@ class CapitalConfigServiceTest {
         assertEquals(false, nets.get(0).get("busy"));
         assertEquals("0.01", nets.get(0).get("withdrawIntegerMultiple"));
         assertEquals(1L, nets.get(0).get("denomination"));
+        assertEquals(false, nets.get(0).get("withdrawTag"));
+        assertEquals(false, nets.get(0).get("sameAddress"));
+        assertEquals("", nets.get(0).get("memoRegex"));
     }
 
     @Test
@@ -133,6 +136,7 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("busy")).thenReturn(false);
                     when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
                     when(rs.getLong("denomination")).thenReturn(1L);
+                    when(rs.getBoolean("withdraw_tag")).thenReturn(false);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -157,6 +161,7 @@ class CapitalConfigServiceTest {
         when(rs.getBoolean("busy")).thenReturn(false);
         when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.01"));
         when(rs.getLong("denomination")).thenReturn(1L);
+        when(rs.getBoolean("withdraw_tag")).thenReturn(false);
     }
 
     @Test
@@ -228,10 +233,70 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("busy")).thenReturn(false);
                     when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
                     when(rs.getLong("denomination")).thenReturn(1L);
+                    when(rs.getBoolean("withdraw_tag")).thenReturn(false);
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
         BusinessException ex = assertThrows(BusinessException.class, () -> svc.assertWithdrawAllowed("BTC"));
         assertEquals("WITHDRAW_DISABLED", ex.getCode());
+    }
+
+    @Test
+    void assertAddressTagRejectsWhenUnsupportedOrRequired() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException unsupported = assertThrows(
+                BusinessException.class, () -> svc.assertAddressTag("USDT", "memo-1"));
+        assertEquals("TAG_NOT_SUPPORTED", unsupported.getCode());
+        svc.assertAddressTag("USDT", null);
+        svc.assertAddressTag("USDT", "  ");
+
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("withdraw_tag")).thenReturn(true);
+                    return ex.extractData(rs);
+                });
+        BusinessException required =
+                assertThrows(BusinessException.class, () -> svc.assertAddressTag("USDT", null));
+        assertEquals("TAG_REQUIRED", required.getCode());
+        svc.assertAddressTag("USDT", "123456");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configGetAllProjectsMemoRegexWhenWithdrawTag() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", "USDT");
+            m.put("name", "Tether USD");
+            return List.of(m);
+        });
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("withdraw_tag")).thenReturn(true);
+                    return ex.extractData(rs);
+                });
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(any())).thenReturn(List.of());
+        CapitalConfigService svc = new CapitalConfigService(jdbc, ledger);
+        List<Map<String, Object>> nets =
+                (List<Map<String, Object>>) svc.configGetAll(UUID.randomUUID()).get(0).get("networkList");
+        assertEquals(true, nets.get(0).get("withdrawTag"));
+        assertEquals(true, nets.get(0).get("sameAddress"));
+        assertTrue(((String) nets.get(0).get("memoRegex")).contains("0-9"));
     }
 }
