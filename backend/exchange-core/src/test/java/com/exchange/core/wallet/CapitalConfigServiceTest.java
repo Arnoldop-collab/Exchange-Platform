@@ -124,6 +124,8 @@ class CapitalConfigServiceTest {
         assertEquals(false, nets.get(0).get("withdrawTag"));
         assertEquals(false, nets.get(0).get("sameAddress"));
         assertEquals("", nets.get(0).get("memoRegex"));
+        assertEquals("LOCAL-USDT-CONTRACT", nets.get(0).get("contractAddress"));
+        assertEquals("local://explorer/token/", nets.get(0).get("contractAddressUrl"));
     }
 
     @Test
@@ -217,6 +219,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
                     when(rs.getLong("denomination")).thenReturn(1L);
                     when(rs.getBoolean("withdraw_tag")).thenReturn(false);
+                    when(rs.getString("contract_address")).thenReturn("");
+                    when(rs.getString("contract_address_url")).thenReturn("");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -242,6 +246,8 @@ class CapitalConfigServiceTest {
         when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.01"));
         when(rs.getLong("denomination")).thenReturn(1L);
         when(rs.getBoolean("withdraw_tag")).thenReturn(false);
+        when(rs.getString("contract_address")).thenReturn("LOCAL-USDT-CONTRACT");
+        when(rs.getString("contract_address_url")).thenReturn("local://explorer/token/");
     }
 
     @Test
@@ -314,6 +320,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBigDecimal("withdraw_integer_multiple")).thenReturn(new BigDecimal("0.00000001"));
                     when(rs.getLong("denomination")).thenReturn(1L);
                     when(rs.getBoolean("withdraw_tag")).thenReturn(false);
+                    when(rs.getString("contract_address")).thenReturn("");
+                    when(rs.getString("contract_address_url")).thenReturn("");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -406,5 +414,27 @@ class CapitalConfigServiceTest {
         assertEquals(true, nets.get(0).get("withdrawTag"));
         assertEquals(true, nets.get(0).get("sameAddress"));
         assertTrue(((String) nets.get(0).get("memoRegex")).contains("0-9"));
+    }
+
+    @Test
+    void updateNetworkContractWritesAndRejectsMissing() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("NOSUCH"))).thenReturn(null);
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException missing =
+                assertThrows(BusinessException.class, () -> svc.updateNetworkContract("NOSUCH", "x", "y"));
+        assertEquals("ASSET_NOT_FOUND", missing.getCode());
+
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        when(jdbc.update(anyString(), any(), any(), eq("USDT"))).thenReturn(1);
+        Map<String, Object> out = svc.updateNetworkContract("USDT", " 0xabc ", " https://x/ ");
+        assertEquals("0xabc", out.get("contractAddress"));
+        assertEquals("https://x/", out.get("contractAddressUrl"));
     }
 }

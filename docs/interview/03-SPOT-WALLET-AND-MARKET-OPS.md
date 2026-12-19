@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M113 |
+| 覆盖 | M73–M114 |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
 
 | 表 | 里程碑 | 作用 |
 |----|--------|------|
-| `capital_network_limits` | M95–M106 | 门槛/确认/fee/busy/step/tag；addressRegex/memoRegex 闸门 |
+| `capital_network_limits` | M95–M106/M114 | 门槛/确认/fee/busy/step/tag；contractAddress；addressRegex/memoRegex 闸门 |
 | `capital_deposit_arrivals` | M94/M107 | status 0/1/2/6/7/8；7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
@@ -95,11 +95,12 @@ flowchart TB
 
 | 能力 | 路径 | 里程碑 |
 |------|------|--------|
-| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112 |
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112/M114 |
 | 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
+| 合约地址 ops | `POST /ops/capital/network/contract` | M114 |
 | 充值历史 | `GET /capital/deposit/hisrec` | M73/M89/M94/M99/M107 |
 | 一键上账 | `POST /capital/deposit/credit-apply` | M94 |
 | 粉尘门槛 | simulate / credit-apply → `DEPOSIT_DUST` | M97 |
@@ -195,6 +196,7 @@ dribblet 按对应 account_id 过滤历史
 | addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
 | withdrawing 投影 | status=7 提现额按 coin SUM（SPOT+FUNDING）；getall/getUserAsset 同源 |
 | asset tags | ENABLED 资产 + tags；`tag` 逗号 OR 过滤；trading 恒 true |
+| contractAddress | networkList 投影 DB 合约地址/URL；原生币可为空串 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -213,4 +215,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M113 验收：`docs/development/M7x`–`M113-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M114 验收：`docs/development/M7x`–`M114-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

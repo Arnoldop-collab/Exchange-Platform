@@ -324,6 +324,19 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
+    /** LOCAL ops: update networkList contractAddress / contractAddressUrl. */
+    @PostMapping({"/ops/capital/network/contract", "/capital/network/contract"})
+    public ApiResponse<Map<String, Object>> updateNetworkContract(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody NetworkContractRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                capitalConfigService.updateNetworkContract(
+                        body.coin(), body.contractAddress(), body.contractAddressUrl()),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: complete Pending Top-Up withdraw (status 7 → 6). */
     @PostMapping({"/ops/capital/withdraw/complete", "/capital/withdraw/complete"})
     public ApiResponse<Map<String, Object>> withdrawComplete(
@@ -422,6 +435,8 @@ public class CapitalController {
             Boolean withdrawEnable,
             Boolean busy,
             Boolean withdrawTag) {}
+
+    public record NetworkContractRequest(String coin, String contractAddress, String contractAddressUrl) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
 

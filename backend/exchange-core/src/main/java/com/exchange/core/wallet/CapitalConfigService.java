@@ -316,6 +316,49 @@ public class CapitalConfigService {
         return out;
     }
 
+    /**
+     * LOCAL ops: update networkList {@code contractAddress} / {@code contractAddressUrl}.
+     * Null fields leave existing values unchanged; blank string clears.
+     */
+    @Transactional
+    public Map<String, Object> updateNetworkContract(
+            String coin, String contractAddress, String contractAddressUrl) {
+        String asset = normalizeCoin(coin);
+        Integer exists = jdbc.query(
+                "SELECT 1 FROM capital_network_limits WHERE asset_code = ? AND network = 'LOCAL'",
+                rs -> rs.next() ? 1 : null,
+                asset);
+        if (exists == null) {
+            throw new BusinessException("ASSET_NOT_FOUND", "No network limits for " + asset, HttpStatus.BAD_REQUEST);
+        }
+        NetworkLimits cur = networkLimits(asset);
+        String addr = contractAddress == null ? cur.contractAddress() : contractAddress.trim();
+        String url = contractAddressUrl == null ? cur.contractAddressUrl() : contractAddressUrl.trim();
+        if (addr.length() > 128) {
+            throw new BusinessException(
+                    "INVALID_CONTRACT_ADDRESS", "contractAddress too long", HttpStatus.BAD_REQUEST);
+        }
+        if (url.length() > 256) {
+            throw new BusinessException(
+                    "INVALID_CONTRACT_URL", "contractAddressUrl too long", HttpStatus.BAD_REQUEST);
+        }
+        jdbc.update(
+                """
+                UPDATE capital_network_limits
+                SET contract_address = ?, contract_address_url = ?, updated_at = NOW()
+                WHERE asset_code = ? AND network = 'LOCAL'
+                """,
+                addr,
+                url,
+                asset);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coin", asset);
+        out.put("network", NETWORK_LOCAL);
+        out.put("contractAddress", addr);
+        out.put("contractAddressUrl", url);
+        return out;
+    }
+
     private static String normalizeCoin(String coin) {
         if (coin == null || coin.isBlank()) {
             throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
@@ -525,7 +568,8 @@ public class CapitalConfigService {
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
                        min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time,
                        deposit_enable, withdraw_enable, busy,
-                       withdraw_integer_multiple, denomination, withdraw_tag
+                       withdraw_integer_multiple, denomination, withdraw_tag,
+                       contract_address, contract_address_url
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -533,6 +577,8 @@ public class CapitalConfigService {
                     if (!rs.next()) {
                         return null;
                     }
+                    String ca = rs.getString("contract_address");
+                    String cu = rs.getString("contract_address_url");
                     return new NetworkLimits(
                             rs.getBigDecimal("withdraw_internal_min"),
                             rs.getBigDecimal("deposit_dust"),
@@ -547,7 +593,9 @@ public class CapitalConfigService {
                             rs.getBoolean("busy"),
                             rs.getBigDecimal("withdraw_integer_multiple"),
                             rs.getLong("denomination"),
-                            rs.getBoolean("withdraw_tag"));
+                            rs.getBoolean("withdraw_tag"),
+                            ca == null ? "" : ca,
+                            cu == null ? "" : cu);
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -591,8 +639,8 @@ public class CapitalConfigService {
         n.put("withdrawTag", lim.withdrawTag());
         n.put("estimatedArrivalTime", lim.estimatedArrivalTime());
         n.put("busy", lim.busy());
-        n.put("contractAddressUrl", "");
-        n.put("contractAddress", "");
+        n.put("contractAddressUrl", lim.contractAddressUrl());
+        n.put("contractAddress", lim.contractAddress());
         n.put("denomination", lim.denomination());
         return n;
     }
@@ -611,7 +659,9 @@ public class CapitalConfigService {
             boolean busy,
             BigDecimal withdrawIntegerMultiple,
             long denomination,
-            boolean withdrawTag) {
+            boolean withdrawTag,
+            String contractAddress,
+            String contractAddressUrl) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -626,7 +676,9 @@ public class CapitalConfigService {
                 false,
                 BigDecimal.ZERO,
                 1L,
-                false);
+                false,
+                "",
+                "");
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {
