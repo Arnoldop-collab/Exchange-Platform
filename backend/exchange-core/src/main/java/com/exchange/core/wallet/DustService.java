@@ -214,6 +214,87 @@ public class DustService {
         return resp;
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/dust-convert/query-convertible-assets}.
+     * LOCAL: {@code targetAsset}=BNB|BTC; settles only to BNB on convert.
+     */
+    public Map<String, Object> queryConvertibleAssets(UUID accountId, String targetAsset, String accountType) {
+        String type = normalizeAccountType(accountType);
+        String target = normalizeDustConvertTarget(targetAsset);
+        List<Convertible> convertibles = listConvertibles(accountId);
+        BigDecimal totalQuota = BigDecimal.ZERO;
+        BigDecimal totalTarget = BigDecimal.ZERO;
+        List<Map<String, Object>> details = new ArrayList<>();
+        for (Convertible c : convertibles) {
+            BigDecimal toTarget = "BTC".equals(target) ? c.toBtc() : c.toBnb();
+            BigDecimal fee = toTarget.multiply(DRIBBLET_PERCENTAGE).setScale(8, RoundingMode.HALF_UP);
+            BigDecimal off = toTarget.subtract(fee).max(BigDecimal.ZERO.setScale(8));
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("asset", c.asset());
+            d.put("assetFullName", c.assetFullName());
+            d.put("amountFree", plain(c.amountFree()));
+            d.put("exchange", plain(fee));
+            d.put("toQuotaAssetAmount", plain(toTarget));
+            d.put("toTargetAssetAmount", plain(toTarget));
+            d.put("toTargetAssetOffExchange", plain(off));
+            details.add(d);
+            totalQuota = totalQuota.add(toTarget);
+            totalTarget = totalTarget.add(toTarget);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dribbletPercentage", DRIBBLET_PERCENTAGE.stripTrailingZeros().toPlainString());
+        out.put("totalTransferQuotaAssetAmount", plain(totalQuota));
+        out.put("totalTransferTargetAssetAmount", plain(totalTarget));
+        out.put("dribbletBase", "10");
+        out.put("details", details);
+        out.put("accountType", type);
+        out.put("targetAsset", target);
+        return out;
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/dust-convert/convert}.
+     * LOCAL: only {@code targetAsset}=BNB (default); ledger settles to BNB like {@code /asset/dust}.
+     */
+    @Transactional
+    public Map<String, Object> dustConvert(
+            UUID accountId, String asset, String accountType, String clientId, String targetAsset) {
+        String target = normalizeDustConvertTarget(targetAsset == null || targetAsset.isBlank() ? "BNB" : targetAsset);
+        if (!"BNB".equals(target)) {
+            throw new BusinessException(
+                    "UNSUPPORTED_TARGET_ASSET",
+                    "LOCAL dust-convert settle supports targetAsset=BNB only",
+                    HttpStatus.BAD_REQUEST);
+        }
+        if (asset == null || asset.isBlank()) {
+            throw new BusinessException("INVALID_DUST", "asset is required", HttpStatus.BAD_REQUEST);
+        }
+        // Binance may pass a single asset or comma-separated list.
+        List<String> assets = new ArrayList<>();
+        for (String part : asset.split(",")) {
+            if (part != null && !part.isBlank()) {
+                assets.add(part.trim().toUpperCase());
+            }
+        }
+        String idem = (clientId == null || clientId.isBlank()) ? null : clientId.trim();
+        return dustTransfer(accountId, assets, idem, accountType);
+    }
+
+    static String normalizeDustConvertTarget(String targetAsset) {
+        if (targetAsset == null || targetAsset.isBlank()) {
+            throw new BusinessException(
+                    "TARGET_ASSET_REQUIRED", "targetAsset is required", HttpStatus.BAD_REQUEST);
+        }
+        String t = targetAsset.trim().toUpperCase();
+        if ("BNB".equals(t) || "BTC".equals(t)) {
+            return t;
+        }
+        throw new BusinessException(
+                "UNSUPPORTED_TARGET_ASSET",
+                "LOCAL dust-convert targetAsset must be BNB or BTC",
+                HttpStatus.BAD_REQUEST);
+    }
+
     /** Binance Spot {@code GET /sapi/v1/asset/dribblet}. */
     public Map<String, Object> dribblet(UUID accountId, Long startTime, Long endTime) {
         return dribblet(accountId, startTime, endTime, "SPOT");

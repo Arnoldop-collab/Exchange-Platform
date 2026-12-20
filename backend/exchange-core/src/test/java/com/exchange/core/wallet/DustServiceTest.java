@@ -95,4 +95,52 @@ class DustServiceTest {
                 BusinessException.class,
                 () -> svc.dustTransfer(accountId, List.of("USDT"), "idem"));
     }
+
+    @Test
+    void normalizeDustConvertTargetRequiresBnbOrBtc() {
+        assertEquals("BNB", DustService.normalizeDustConvertTarget("bnb"));
+        assertEquals("BTC", DustService.normalizeDustConvertTarget("BTC"));
+        BusinessException missing =
+                assertThrows(BusinessException.class, () -> DustService.normalizeDustConvertTarget(" "));
+        assertEquals("TARGET_ASSET_REQUIRED", missing.getCode());
+        BusinessException bad =
+                assertThrows(BusinessException.class, () -> DustService.normalizeDustConvertTarget("ETH"));
+        assertEquals("UNSUPPORTED_TARGET_ASSET", bad.getCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void queryConvertibleAssetsProjectsTargetFields() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        UUID accountId = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(accountId), eq("BNB"))).thenAnswer(inv -> {
+            RowMapper<Object> rm = inv.getArgument(1);
+            java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+            when(rs.getString("asset_code")).thenReturn("USDT");
+            when(rs.getString("asset_name")).thenReturn("Tether USD");
+            when(rs.getInt("precision_scale")).thenReturn(8);
+            when(rs.getBigDecimal("available")).thenReturn(new BigDecimal("10"));
+            when(rs.getBigDecimal("to_bnb_rate")).thenReturn(new BigDecimal("0.0015"));
+            when(rs.getBigDecimal("to_btc_rate")).thenReturn(new BigDecimal("0.00001"));
+            when(rs.getBigDecimal("max_dust_amount")).thenReturn(new BigDecimal("20"));
+            return List.of(rm.mapRow(rs, 0));
+        });
+        Map<String, Object> out = new DustService(jdbc, ledger).queryConvertibleAssets(accountId, "BNB", "SPOT");
+        assertEquals("BNB", out.get("targetAsset"));
+        assertEquals("0.02", out.get("dribbletPercentage"));
+        assertEquals("0.015", out.get("totalTransferTargetAssetAmount"));
+        List<Map<String, Object>> details = (List<Map<String, Object>>) out.get("details");
+        assertEquals("0.015", details.get(0).get("toTargetAssetAmount"));
+        assertEquals("0.0147", details.get(0).get("toTargetAssetOffExchange"));
+    }
+
+    @Test
+    void dustConvertRejectsNonBnbSettle() {
+        DustService svc = new DustService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.dustConvert(UUID.randomUUID(), "USDT", "SPOT", "c1", "BTC"));
+        assertEquals("UNSUPPORTED_TARGET_ASSET", ex.getCode());
+    }
 }

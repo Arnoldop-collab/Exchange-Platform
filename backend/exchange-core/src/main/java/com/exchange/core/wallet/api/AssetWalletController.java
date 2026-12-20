@@ -158,6 +158,72 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/dust-convert/query-convertible-assets}.
+     */
+    @PostMapping({
+        "/asset/dust-convert/query-convertible-assets",
+        "/sapi/asset/dust-convert/query-convertible-assets"
+    })
+    public ApiResponse<Map<String, Object>> dustConvertQuery(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String targetAsset,
+            @RequestParam(required = false) String accountType,
+            @RequestBody(required = false) DustConvertQueryRequest body) {
+        String target = targetAsset;
+        String type = accountType;
+        if (body != null) {
+            if ((target == null || target.isBlank()) && body.targetAsset() != null) {
+                target = body.targetAsset();
+            }
+            if ((type == null || type.isBlank()) && body.accountType() != null) {
+                type = body.accountType();
+            }
+        }
+        String normalized = DustService.normalizeAccountType(type);
+        UUID accountId = requireWalletAccount(principal.userId(), normalized);
+        return ApiResponse.ok(
+                dustService.queryConvertibleAssets(accountId, target, normalized),
+                UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/dust-convert/convert}.
+     * LOCAL: settles to BNB only (same ledger as {@code /asset/dust}).
+     */
+    @PostMapping({"/asset/dust-convert/convert", "/sapi/asset/dust-convert/convert"})
+    public ApiResponse<Map<String, Object>> dustConvert(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) String accountType,
+            @RequestParam(required = false) String clientId,
+            @RequestParam(required = false) String targetAsset,
+            @RequestBody(required = false) DustConvertRequest body) {
+        String a = asset;
+        String type = accountType;
+        String cid = clientId;
+        String target = targetAsset;
+        if (body != null) {
+            if ((a == null || a.isBlank()) && body.asset() != null) {
+                a = body.asset();
+            }
+            if ((type == null || type.isBlank()) && body.accountType() != null) {
+                type = body.accountType();
+            }
+            if ((cid == null || cid.isBlank()) && body.clientId() != null) {
+                cid = body.clientId();
+            }
+            if ((target == null || target.isBlank()) && body.targetAsset() != null) {
+                target = body.targetAsset();
+            }
+        }
+        String normalized = DustService.normalizeAccountType(type);
+        UUID accountId = requireWalletAccount(principal.userId(), normalized);
+        return ApiResponse.ok(
+                dustService.dustConvert(accountId, a, normalized, cid, target),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/asset/dribblet}. */
     @GetMapping({"/asset/dribblet", "/sapi/asset/dribblet"})
     public ApiResponse<Map<String, Object>> dribblet(
@@ -337,6 +403,10 @@ public class AssetWalletController {
     }
 
     public record DustRequest(List<String> asset, String idempotencyKey, String accountType) {}
+
+    public record DustConvertQueryRequest(String targetAsset, String accountType) {}
+
+    public record DustConvertRequest(String asset, String accountType, String clientId, String targetAsset) {}
 
     public record GetUserAssetRequest(String asset, Boolean needBtcValuation) {}
 

@@ -146,7 +146,8 @@
 | M120 | Spot getall depositDesc/withdrawDesc | 完成验收 | 见 `docs/development/M120-ACCEPTANCE.md` |
 | M121 | Spot accountSnapshot totalAssetOfBtc | 完成验收 | 见 `docs/development/M121-ACCEPTANCE.md` |
 | M122 | Spot get-funding-asset withdrawing/btcValuation | 完成验收 | 见 `docs/development/M122-ACCEPTANCE.md` |
-| M123+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M123 | Spot dust-convert query/convert | 完成验收 | 见 `docs/development/M123-ACCEPTANCE.md` |
+| M124+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

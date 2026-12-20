@@ -135,9 +135,10 @@
 | M120 | Spot getall Desc 条件投影 | depositDesc/withdrawDesc 仅禁用时有文案 | 见 M120-ACCEPTANCE |
 | M121 | Spot accountSnapshot 估值 | totalAssetOfBtc 同源 dust 汇率 | 见 M121-ACCEPTANCE |
 | M122 | Spot get-funding-asset 增强 | withdrawing + needBtcValuation | 见 M122-ACCEPTANCE |
-| M123 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M124 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M125 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M123 | Spot dust-convert API | query-convertible-assets + convert | 见 M123-ACCEPTANCE |
+| M124 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M125 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M126 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

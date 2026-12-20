@@ -161,7 +161,17 @@ public class RateLimitService {
         if ("POST".equals(m) && p.contains("/asset/dust-btc")) {
             return 1;
         }
-        if ("POST".equals(m) && (p.contains("/asset/dust") && !p.contains("/asset/dust-btc"))) {
+        // Binance Spot POST dust-convert/query weight(IP)=1; convert weight(UID)=10
+        if ("POST".equals(m) && p.contains("/asset/dust-convert/query-convertible-assets")) {
+            return 1;
+        }
+        if ("POST".equals(m) && p.contains("/asset/dust-convert/convert")) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
+        if ("POST".equals(m)
+                && p.contains("/asset/dust")
+                && !p.contains("/asset/dust-btc")
+                && !p.contains("/asset/dust-convert")) {
             return Math.max(props.getDefaultWeight(), 10);
         }
         // Binance Spot GET /sapi/v1/capital/deposit/address/list weight = 10
