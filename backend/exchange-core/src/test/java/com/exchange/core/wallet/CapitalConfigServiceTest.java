@@ -1,6 +1,7 @@
 package com.exchange.core.wallet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -126,6 +127,11 @@ class CapitalConfigServiceTest {
         assertEquals("", nets.get(0).get("memoRegex"));
         assertEquals("LOCAL-USDT-CONTRACT", nets.get(0).get("contractAddress"));
         assertEquals("local://explorer/token/", nets.get(0).get("contractAddressUrl"));
+        assertEquals(
+                "LOCAL USDT: memo not required unless withdrawTag is enabled",
+                nets.get(0).get("specialTips"));
+        assertEquals("Mainnet signing disabled; LOCAL apply only", nets.get(0).get("specialWithdrawTips"));
+        assertFalse(nets.get(0).containsKey("resetAddressStatus"));
     }
 
     @Test
@@ -221,6 +227,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("withdraw_tag")).thenReturn(false);
                     when(rs.getString("contract_address")).thenReturn("");
                     when(rs.getString("contract_address_url")).thenReturn("");
+                    when(rs.getString("special_tips")).thenReturn("LOCAL simulated network only");
+                    when(rs.getString("special_withdraw_tips")).thenReturn("");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -248,6 +256,10 @@ class CapitalConfigServiceTest {
         when(rs.getBoolean("withdraw_tag")).thenReturn(false);
         when(rs.getString("contract_address")).thenReturn("LOCAL-USDT-CONTRACT");
         when(rs.getString("contract_address_url")).thenReturn("local://explorer/token/");
+        when(rs.getString("special_tips"))
+                .thenReturn("LOCAL USDT: memo not required unless withdrawTag is enabled");
+        when(rs.getString("special_withdraw_tips"))
+                .thenReturn("Mainnet signing disabled; LOCAL apply only");
     }
 
     @Test
@@ -322,6 +334,8 @@ class CapitalConfigServiceTest {
                     when(rs.getBoolean("withdraw_tag")).thenReturn(false);
                     when(rs.getString("contract_address")).thenReturn("");
                     when(rs.getString("contract_address_url")).thenReturn("");
+                    when(rs.getString("special_tips")).thenReturn("");
+                    when(rs.getString("special_withdraw_tips")).thenReturn("");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -436,5 +450,27 @@ class CapitalConfigServiceTest {
         Map<String, Object> out = svc.updateNetworkContract("USDT", " 0xabc ", " https://x/ ");
         assertEquals("0xabc", out.get("contractAddress"));
         assertEquals("https://x/", out.get("contractAddressUrl"));
+    }
+
+    @Test
+    void updateNetworkTipsWritesAndRejectsMissing() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("NOSUCH"))).thenReturn(null);
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        BusinessException missing =
+                assertThrows(BusinessException.class, () -> svc.updateNetworkTips("NOSUCH", "a", "b"));
+        assertEquals("ASSET_NOT_FOUND", missing.getCode());
+
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        when(jdbc.update(anyString(), any(), any(), eq("USDT"))).thenReturn(1);
+        Map<String, Object> out = svc.updateNetworkTips("USDT", " tip-a ", " tip-b ");
+        assertEquals("tip-a", out.get("specialTips"));
+        assertEquals("tip-b", out.get("specialWithdrawTips"));
     }
 }

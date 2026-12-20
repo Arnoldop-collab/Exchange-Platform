@@ -359,6 +359,47 @@ public class CapitalConfigService {
         return out;
     }
 
+    /**
+     * LOCAL ops: update networkList {@code specialTips} / {@code specialWithdrawTips}.
+     * Null fields leave existing values unchanged; blank string clears.
+     */
+    @Transactional
+    public Map<String, Object> updateNetworkTips(String coin, String specialTips, String specialWithdrawTips) {
+        String asset = normalizeCoin(coin);
+        Integer exists = jdbc.query(
+                "SELECT 1 FROM capital_network_limits WHERE asset_code = ? AND network = 'LOCAL'",
+                rs -> rs.next() ? 1 : null,
+                asset);
+        if (exists == null) {
+            throw new BusinessException("ASSET_NOT_FOUND", "No network limits for " + asset, HttpStatus.BAD_REQUEST);
+        }
+        NetworkLimits cur = networkLimits(asset);
+        String tips = specialTips == null ? cur.specialTips() : specialTips.trim();
+        String wdTips = specialWithdrawTips == null ? cur.specialWithdrawTips() : specialWithdrawTips.trim();
+        if (tips.length() > 512) {
+            throw new BusinessException("INVALID_SPECIAL_TIPS", "specialTips too long", HttpStatus.BAD_REQUEST);
+        }
+        if (wdTips.length() > 512) {
+            throw new BusinessException(
+                    "INVALID_SPECIAL_WITHDRAW_TIPS", "specialWithdrawTips too long", HttpStatus.BAD_REQUEST);
+        }
+        jdbc.update(
+                """
+                UPDATE capital_network_limits
+                SET special_tips = ?, special_withdraw_tips = ?, updated_at = NOW()
+                WHERE asset_code = ? AND network = 'LOCAL'
+                """,
+                tips,
+                wdTips,
+                asset);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coin", asset);
+        out.put("network", NETWORK_LOCAL);
+        out.put("specialTips", tips);
+        out.put("specialWithdrawTips", wdTips);
+        return out;
+    }
+
     private static String normalizeCoin(String coin) {
         if (coin == null || coin.isBlank()) {
             throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
@@ -569,7 +610,8 @@ public class CapitalConfigService {
                        min_confirm, unlock_confirm, withdraw_fee, estimated_arrival_time,
                        deposit_enable, withdraw_enable, busy,
                        withdraw_integer_multiple, denomination, withdraw_tag,
-                       contract_address, contract_address_url
+                       contract_address, contract_address_url,
+                       special_tips, special_withdraw_tips
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -579,6 +621,8 @@ public class CapitalConfigService {
                     }
                     String ca = rs.getString("contract_address");
                     String cu = rs.getString("contract_address_url");
+                    String tips = rs.getString("special_tips");
+                    String wdTips = rs.getString("special_withdraw_tips");
                     return new NetworkLimits(
                             rs.getBigDecimal("withdraw_internal_min"),
                             rs.getBigDecimal("deposit_dust"),
@@ -595,7 +639,9 @@ public class CapitalConfigService {
                             rs.getLong("denomination"),
                             rs.getBoolean("withdraw_tag"),
                             ca == null ? "" : ca,
-                            cu == null ? "" : cu);
+                            cu == null ? "" : cu,
+                            tips == null ? "" : tips,
+                            wdTips == null ? "" : wdTips);
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -621,10 +667,10 @@ public class CapitalConfigService {
                         : (lim.withdrawEnable()
                                 ? "Mainnet signing disabled; LOCAL simulate/apply only"
                                 : "Withdraw suspended"));
-        n.put("specialTips", "LOCAL simulated network only");
-        n.put("specialWithdrawTips", "");
+        n.put("specialTips", lim.specialTips());
+        n.put("specialWithdrawTips", lim.specialWithdrawTips());
         n.put("name", "Local Simulated Network");
-        n.put("resetAddressStatus", false);
+        // Binance 2024-04-08: resetAddressStatus removed from getall; do not project.
         n.put("addressRegex", LOCAL_ADDRESS_REGEX);
         n.put("memoRegex", lim.withdrawTag() ? LOCAL_MEMO_REGEX : "");
         n.put("withdrawFee", plain(lim.withdrawFee()));
@@ -661,7 +707,9 @@ public class CapitalConfigService {
             long denomination,
             boolean withdrawTag,
             String contractAddress,
-            String contractAddressUrl) {
+            String contractAddressUrl,
+            String specialTips,
+            String specialWithdrawTips) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -677,6 +725,8 @@ public class CapitalConfigService {
                 BigDecimal.ZERO,
                 1L,
                 false,
+                "",
+                "",
                 "",
                 "");
     }

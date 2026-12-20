@@ -337,6 +337,19 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
+    /** LOCAL ops: update networkList specialTips / specialWithdrawTips. */
+    @PostMapping({"/ops/capital/network/tips", "/capital/network/tips"})
+    public ApiResponse<Map<String, Object>> updateNetworkTips(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody NetworkTipsRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                capitalConfigService.updateNetworkTips(
+                        body.coin(), body.specialTips(), body.specialWithdrawTips()),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: complete Pending Top-Up withdraw (status 7 → 6). */
     @PostMapping({"/ops/capital/withdraw/complete", "/capital/withdraw/complete"})
     public ApiResponse<Map<String, Object>> withdrawComplete(
@@ -437,6 +450,8 @@ public class CapitalController {
             Boolean withdrawTag) {}
 
     public record NetworkContractRequest(String coin, String contractAddress, String contractAddressUrl) {}
+
+    public record NetworkTipsRequest(String coin, String specialTips, String specialWithdrawTips) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
 

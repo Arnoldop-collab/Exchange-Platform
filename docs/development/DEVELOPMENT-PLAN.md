@@ -127,9 +127,10 @@
 | M112 | Spot withdrawing 投影 | getall/getUserAsset 真实 status7 汇总 | 见 M112-ACCEPTANCE |
 | M113 | Spot asset tags | GET spot/asset/tags + tag OR 过滤 | 见 M113-ACCEPTANCE |
 | M114 | Spot 合约地址投影 | getall contractAddress/Url 配置化 | 见 M114-ACCEPTANCE |
-| M115 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M116 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M117 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M115 | Spot 网络提示文案 | specialTips/WithdrawTips；移除 resetAddressStatus | 见 M115-ACCEPTANCE |
+| M116 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M117 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M118 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

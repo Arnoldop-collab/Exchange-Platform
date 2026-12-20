@@ -138,7 +138,8 @@
 | M112 | Spot withdrawing 投影（getall/getUserAsset） | 完成验收 | 见 `docs/development/M112-ACCEPTANCE.md` |
 | M113 | Spot asset tags（MARKET_DATA） | 完成验收 | 见 `docs/development/M113-ACCEPTANCE.md` |
 | M114 | Spot getall contractAddress/Url | 完成验收 | 见 `docs/development/M114-ACCEPTANCE.md` |
-| M115+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M115 | Spot specialTips / 移除 resetAddressStatus | 完成验收 | 见 `docs/development/M115-ACCEPTANCE.md` |
+| M116+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
