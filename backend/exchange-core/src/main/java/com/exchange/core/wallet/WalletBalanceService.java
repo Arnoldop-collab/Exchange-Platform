@@ -7,8 +7,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +20,8 @@ import org.springframework.stereotype.Service;
  * Binance Spot {@code GET /sapi/v1/asset/wallet/balance} (LOCAL).
  *
  * <p>Wallet {@code balance} is USD-notional of free+locked using LOCAL reference rates.
+ * When {@code needBalanceDetail}, {@code assetBalances.withdrawing} is Pending Top-Up (status 7)
+ * for that wallet account.
  */
 @Service
 public class WalletBalanceService {
@@ -25,12 +29,17 @@ public class WalletBalanceService {
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
     private final AssetTransferService assetTransferService;
+    private final CapitalConfigService capitalConfigService;
 
     public WalletBalanceService(
-            JdbcTemplate jdbc, LedgerService ledgerService, AssetTransferService assetTransferService) {
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            AssetTransferService assetTransferService,
+            CapitalConfigService capitalConfigService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
         this.assetTransferService = assetTransferService;
+        this.capitalConfigService = capitalConfigService;
     }
 
     public List<Map<String, Object>> balances(UUID userId, String quoteAsset, boolean needBalanceDetail) {
@@ -52,28 +61,39 @@ public class WalletBalanceService {
     private Map<String, Object> walletRow(
             String walletName, boolean activate, UUID accountId, boolean detail, String quote) {
         List<BalanceView> bals = ledgerService.listBalances(accountId);
+        Map<String, BigDecimal> withdrawingByCoin =
+                detail ? capitalConfigService.pendingWithdrawingByAccount(accountId) : Map.of();
         BigDecimal usd = BigDecimal.ZERO;
         List<Map<String, Object>> assetBalances = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
         for (BalanceView b : bals) {
             BigDecimal free = nz(b.available());
             BigDecimal locked = nz(b.frozen());
             BigDecimal total = free.add(locked);
-            if (total.signum() == 0) {
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(b.assetCode(), BigDecimal.ZERO);
+            if (total.signum() == 0 && withdrawing.signum() == 0) {
                 continue;
             }
             try {
-                usd = usd.add(WithdrawQuotaService.toUsd(b.assetCode(), total));
+                if (total.signum() != 0) {
+                    usd = usd.add(WithdrawQuotaService.toUsd(b.assetCode(), total));
+                }
             } catch (BusinessException ignored) {
                 // skip assets without LOCAL USD rate in aggregate
             }
             if (detail) {
-                Map<String, Object> ab = new LinkedHashMap<>();
-                ab.put("asset", b.assetCode());
-                ab.put("free", plain(free));
-                ab.put("locked", plain(locked));
-                ab.put("freeze", "0");
-                ab.put("withdrawing", "0");
-                assetBalances.add(ab);
+                assetBalances.add(assetBalanceRow(b.assetCode(), free, locked, withdrawing));
+                seen.add(b.assetCode());
+            }
+        }
+        if (detail) {
+            for (Map.Entry<String, BigDecimal> e : withdrawingByCoin.entrySet()) {
+                if (seen.contains(e.getKey()) || e.getValue() == null || e.getValue().signum() == 0) {
+                    continue;
+                }
+                // Pending withdraw with zero free/locked still appears in assetBalances.
+                assetBalances.add(
+                        assetBalanceRow(e.getKey(), BigDecimal.ZERO, BigDecimal.ZERO, e.getValue()));
             }
         }
         BigDecimal display;
@@ -90,6 +110,17 @@ public class WalletBalanceService {
             row.put("assetBalances", assetBalances);
         }
         return row;
+    }
+
+    private static Map<String, Object> assetBalanceRow(
+            String asset, BigDecimal free, BigDecimal locked, BigDecimal withdrawing) {
+        Map<String, Object> ab = new LinkedHashMap<>();
+        ab.put("asset", asset);
+        ab.put("free", plain(free));
+        ab.put("locked", plain(locked));
+        ab.put("freeze", "0");
+        ab.put("withdrawing", plain(nz(withdrawing)));
+        return ab;
     }
 
     private UUID requireSpot(UUID userId) {

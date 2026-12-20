@@ -118,10 +118,32 @@ public class CapitalConfigService {
     }
 
     /**
+     * Sum of Pending Top-Up withdraw amounts (status 7) for a single account.
+     * Used by {@code wallet/balance} assetBalances {@code withdrawing} (per wallet).
+     */
+    public Map<String, BigDecimal> pendingWithdrawingByAccount(UUID accountId) {
+        List<Map<String, Object>> rows = jdbc.query(
+                """
+                SELECT wa.coin, COALESCE(SUM(wa.amount), 0) AS qty
+                FROM capital_withdraw_applies wa
+                WHERE wa.status = 7 AND wa.account_id = ?
+                GROUP BY wa.coin
+                """,
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("coin", rs.getString("coin"));
+                    m.put("qty", rs.getBigDecimal("qty"));
+                    return m;
+                },
+                accountId);
+        return toWithdrawingMap(rows);
+    }
+
+    /**
      * Sum of Pending Top-Up withdraw amounts (status 7) for SPOT+FUNDING accounts of the same user.
      * Used by getall {@code withdrawing} projection.
      */
-    Map<String, BigDecimal> pendingWithdrawingByCoin(UUID spotAccountId) {
+    public Map<String, BigDecimal> pendingWithdrawingByCoin(UUID spotAccountId) {
         List<Map<String, Object>> rows = jdbc.query(
                 """
                 SELECT wa.coin, COALESCE(SUM(wa.amount), 0) AS qty
@@ -142,6 +164,10 @@ public class CapitalConfigService {
                     return m;
                 },
                 spotAccountId);
+        return toWithdrawingMap(rows);
+    }
+
+    private static Map<String, BigDecimal> toWithdrawingMap(List<Map<String, Object>> rows) {
         Map<String, BigDecimal> out = new LinkedHashMap<>();
         for (Map<String, Object> r : rows) {
             BigDecimal qty = (BigDecimal) r.get("qty");

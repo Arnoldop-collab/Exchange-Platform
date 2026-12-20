@@ -142,7 +142,8 @@
 | M116 | Spot networkList.name + isLegalMoney | 完成验收 | 见 `docs/development/M116-ACCEPTANCE.md` |
 | M117 | Spot getall `trading` 真实投影 | 完成验收 | 见 `docs/development/M117-ACCEPTANCE.md` |
 | M118 | Spot assetDetail 充提状态对齐 | 完成验收 | 见 `docs/development/M118-ACCEPTANCE.md` |
-| M119+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M119 | Spot wallet/balance withdrawing | 完成验收 | 见 `docs/development/M119-ACCEPTANCE.md` |
+| M120+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

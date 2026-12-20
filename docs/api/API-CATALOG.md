@@ -65,7 +65,7 @@
 | GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度（VIP 倍率） | M86/M91 |
 | POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
 | POST | `/api/v1/ops/capital/withdraw/reject` | LOCAL 驳回 Pending Top-Up（7→3 + 冲正） | M111 |
-| GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额投影 | M86 |
+| GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额；明细 withdrawing=status7 | M86/M119 |
 | GET | `/api/v1/spot/delist-schedule` | Spot 交易对下架计划 | M87 |
 | POST | `/api/v1/ops/spot/delist-schedule` | LOCAL 登记下架（到期 BREAK+撤单） | M87 |
 | GET | `/api/v1/spot/open-symbol-list` | Spot 新币开盘日程 | M98 |

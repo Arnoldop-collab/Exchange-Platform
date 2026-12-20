@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M118 |
+| 覆盖 | M73–M119 |
 
 ---
 
@@ -100,6 +100,7 @@ flowchart TB
 | 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112/M114–M117 |
 | 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
 | 资产详情 | `GET /asset/assetDetail` | M75/M101/M118 |
+| 钱包余额 | `GET /asset/wallet/balance` | M86/M119 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
@@ -199,7 +200,7 @@ dribblet 按对应 account_id 过滤历史
 | 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
 | withdrawTag / sameAddress | withdrawTag 驱动 memoRegex；sameAddress 与之镜像；地址 Tag 闸门见上 |
 | addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
-| withdrawing 投影 | status=7 提现额按 coin SUM（SPOT+FUNDING）；getall/getUserAsset 同源 |
+| withdrawing 投影 | status=7：getall/getUserAsset 跨 SPOT+FUNDING；wallet/balance 按钱包账户 |
 | asset tags | ENABLED 资产 + tags；`tag` 逗号 OR 过滤；trading 恒 true |
 | contractAddress | networkList 投影 DB 合约地址/URL；原生币可为空串 |
 | specialTips | DB 配置化；不再投影 resetAddressStatus（币安 2024-04-08 删除） |
@@ -213,6 +214,7 @@ dribblet 按对应 account_id 过滤历史
 ## 8. 代码地图
 
 - [`CapitalConfigService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalConfigService.java)  
+- [`WalletBalanceService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/WalletBalanceService.java)  
 - [`CapitalHistoryService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalHistoryService.java)  
 - [`DepositCreditApplyService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DepositCreditApplyService.java)  
 - [`OpenSymbolListService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/OpenSymbolListService.java)  
@@ -224,4 +226,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M118 验收：`docs/development/M7x`–`M118-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M119 验收：`docs/development/M7x`–`M119-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
