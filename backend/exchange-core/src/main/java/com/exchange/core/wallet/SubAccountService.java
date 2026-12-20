@@ -1,9 +1,13 @@
 package com.exchange.core.wallet;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,7 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Binance Spot sub-account slice (LOCAL): virtualSubAccount + deposit subAddress / subHisrec.
+ * Binance Spot sub-account slice (LOCAL): virtualSubAccount + deposit subAddress / subHisrec
+ * + list / spotSummary.
  *
  * <p>Futures/margin sub-account APIs remain out of scope. Virtual subs cannot login.
  */
@@ -32,16 +37,19 @@ public class SubAccountService {
     private final CapitalConfigService capitalConfigService;
     private final CapitalHistoryService capitalHistoryService;
     private final LedgerService ledgerService;
+    private final AssetWalletService assetWalletService;
 
     public SubAccountService(
             JdbcTemplate jdbc,
             CapitalConfigService capitalConfigService,
             CapitalHistoryService capitalHistoryService,
-            LedgerService ledgerService) {
+            LedgerService ledgerService,
+            AssetWalletService assetWalletService) {
         this.jdbc = jdbc;
         this.capitalConfigService = capitalConfigService;
         this.capitalHistoryService = capitalHistoryService;
         this.ledgerService = ledgerService;
+        this.assetWalletService = assetWalletService;
     }
 
     /**
@@ -152,6 +160,117 @@ public class SubAccountService {
         return rows.stream().map(this::projectSubHisrec).toList();
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/sub-account/list}.
+     * {@code page} default 1; {@code limit} default 1 max 200.
+     */
+    public Map<String, Object> list(
+            UUID masterUserId, String email, String isFreeze, Integer page, Integer limit) {
+        requireMasterSpot(masterUserId);
+        Boolean freezeFilter = parseFreeze(isFreeze);
+        String emailNorm = (email == null || email.isBlank()) ? null : email.trim().toLowerCase(Locale.ROOT);
+        int p = page == null || page < 1 ? 1 : page;
+        int lim = limit == null ? 1 : Math.min(200, Math.max(1, limit));
+        int offset = (p - 1) * lim;
+
+        StringBuilder where = new StringBuilder("WHERE master_user_id = ?");
+        List<Object> args = new ArrayList<>();
+        args.add(masterUserId);
+        if (emailNorm != null) {
+            where.append(" AND lower(email) = ?");
+            args.add(emailNorm);
+        }
+        if (freezeFilter != null) {
+            where.append(freezeFilter ? " AND status = 'DISABLED'" : " AND status = 'ACTIVE'");
+        }
+
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(lim);
+        pageArgs.add(offset);
+        List<Map<String, Object>> rows = jdbc.query(
+                """
+                SELECT email, status, created_at
+                FROM sub_accounts
+                """
+                        + where
+                        + " ORDER BY created_at DESC, email ASC LIMIT ? OFFSET ?",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("email", rs.getString("email"));
+                    m.put("isFreeze", "DISABLED".equals(rs.getString("status")));
+                    OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    m.put("createTime", created.toInstant().toEpochMilli());
+                    m.put("isManagedSubAccount", false);
+                    m.put("isAssetManagementSubAccount", false);
+                    return m;
+                },
+                pageArgs.toArray());
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("subAccounts", rows);
+        return out;
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/sub-account/spotSummary}.
+     * BTC valuation uses dust_asset_rates (same as getUserAsset).
+     */
+    public Map<String, Object> spotSummary(
+            UUID masterUserId, String email, Integer page, Integer size) {
+        UUID masterSpotId = requireMasterSpotAccount(masterUserId);
+        String emailNorm = (email == null || email.isBlank()) ? null : email.trim().toLowerCase(Locale.ROOT);
+        int p = page == null || page < 1 ? 1 : page;
+        int pageSize = size == null ? 10 : Math.min(20, Math.max(1, size));
+        int offset = (p - 1) * pageSize;
+
+        StringBuilder where = new StringBuilder("WHERE master_user_id = ? AND status = 'ACTIVE'");
+        List<Object> args = new ArrayList<>();
+        args.add(masterUserId);
+        if (emailNorm != null) {
+            where.append(" AND lower(email) = ?");
+            args.add(emailNorm);
+        }
+
+        Integer total = jdbc.query(
+                "SELECT COUNT(*) FROM sub_accounts " + where,
+                rs -> rs.next() ? rs.getInt(1) : 0,
+                args.toArray());
+
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(pageSize);
+        pageArgs.add(offset);
+        List<Map<String, Object>> subs = jdbc.query(
+                """
+                SELECT email, spot_account_id
+                FROM sub_accounts
+                """
+                        + where
+                        + " ORDER BY created_at DESC, email ASC LIMIT ? OFFSET ?",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("email", rs.getString("email"));
+                    m.put("spotAccountId", (UUID) rs.getObject("spot_account_id"));
+                    return m;
+                },
+                pageArgs.toArray());
+
+        Map<String, BigDecimal> rates = assetWalletService.btcValuationRates();
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Map<String, Object> sub : subs) {
+            UUID acct = (UUID) sub.get("spotAccountId");
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("email", sub.get("email"));
+            row.put("totalAsset", plainBtc(totalAssetBtc(acct, rates)));
+            list.add(row);
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("totalCount", total == null ? 0 : total.longValue());
+        out.put("masterAccountTotalAsset", plainBtc(totalAssetBtc(masterSpotId, rates)));
+        out.put("spotSubUserAssetBtcVoList", list);
+        return out;
+    }
+
     /** LOCAL ops: simulate deposit into virtual sub Spot account. */
     @Transactional
     public Map<String, Object> opsDeposit(
@@ -234,16 +353,57 @@ public class SubAccountService {
     }
 
     private void requireMasterSpot(UUID userId) {
-        Integer ok = jdbc.query(
+        requireMasterSpotAccount(userId);
+    }
+
+    private UUID requireMasterSpotAccount(UUID userId) {
+        UUID accountId = jdbc.query(
                 """
-                SELECT 1 FROM accounts
+                SELECT id FROM accounts
                 WHERE user_id = ? AND account_type = 'SPOT' AND mode = 'LOCAL' AND status = 'ACTIVE'
                 LIMIT 1
                 """,
-                rs -> rs.next() ? 1 : null,
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
                 userId);
-        if (ok == null) {
+        if (accountId == null) {
             throw new BusinessException("ACCOUNT_MISSING", "Spot account missing", HttpStatus.NOT_FOUND);
         }
+        return accountId;
+    }
+
+    private BigDecimal totalAssetBtc(UUID accountId, Map<String, BigDecimal> rates) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (BalanceView b : ledgerService.listBalances(accountId)) {
+            BigDecimal qty = nz(b.available()).add(nz(b.frozen()));
+            if (qty.signum() == 0) {
+                continue;
+            }
+            BigDecimal rate = rates.getOrDefault(b.assetCode(), BigDecimal.ZERO);
+            total = total.add(qty.multiply(rate));
+        }
+        return total.setScale(8, RoundingMode.HALF_UP);
+    }
+
+    private static Boolean parseFreeze(String isFreeze) {
+        if (isFreeze == null || isFreeze.isBlank()) {
+            return null;
+        }
+        String v = isFreeze.trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(v)) {
+            return true;
+        }
+        if ("false".equals(v)) {
+            return false;
+        }
+        throw new BusinessException(
+                "INVALID_IS_FREEZE", "isFreeze must be true or false", HttpStatus.BAD_REQUEST);
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static String plainBtc(BigDecimal v) {
+        return v.stripTrailingZeros().toPlainString();
     }
 }

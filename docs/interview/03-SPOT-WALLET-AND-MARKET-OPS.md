@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M128 |
+| 覆盖 | M73–M129 |
 
 ---
 
@@ -128,6 +128,7 @@ flowchart TB
 | convertible-coins | 自动兑换偏好 GET/POST | M126 |
 | custody transfer-history | email + Delegate/Undelegate | M127 |
 | 虚拟子账户充值 | virtualSub + subAddress/subHisrec | M128 |
+| 子账户 list/summary | list + spotSummary BTC | M129 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -229,6 +230,7 @@ dribblet 按对应 account_id 过滤历史
 | convertible-coins | 偏好开关；汇率投影 1；不移动余额 |
 | custody 委托 | master 按 email 查历史；ops Delegate/Undelegate 走 ledger sim |
 | 虚拟子账户 | master 创建 virtual email；subAddress/subHisrec 映射子 Spot 账户 |
+| 子账户汇总 | list 投影 isFreeze；spotSummary 同源 dust BTC 估值 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -253,4 +255,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M128 验收：`docs/development/M7x`–`M128-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M129 验收：`docs/development/M7x`–`M129-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

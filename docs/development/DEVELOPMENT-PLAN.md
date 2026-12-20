@@ -141,9 +141,10 @@
 | M126 | Spot convertible-coins | 稳定币自动兑换偏好 GET/POST | 见 M126-ACCEPTANCE |
 | M127 | Spot custody 委托历史 | transfer-history + LOCAL ops seed | 见 M127-ACCEPTANCE |
 | M128 | Spot 虚拟子账户充值 | virtualSub + subAddress/subHisrec | 见 M128-ACCEPTANCE |
-| M129 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M130 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M131 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M129 | Spot 子账户列表/汇总 | list + spotSummary（BTC 估值） | 见 M129-ACCEPTANCE |
+| M130 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M131 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M132 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

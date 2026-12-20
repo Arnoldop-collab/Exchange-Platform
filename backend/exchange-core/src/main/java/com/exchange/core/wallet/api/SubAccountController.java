@@ -44,6 +44,31 @@ public class SubAccountController {
                 subAccountService.createVirtual(principal.userId(), s), UUID.randomUUID().toString());
     }
 
+    /** Binance Spot {@code GET /sapi/v1/sub-account/list}. */
+    @GetMapping({"/sub-account/list", "/sapi/sub-account/list"})
+    public ApiResponse<Map<String, Object>> list(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String isFreeze,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer limit) {
+        return ApiResponse.ok(
+                subAccountService.list(principal.userId(), email, isFreeze, page, limit),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/sub-account/spotSummary}. */
+    @GetMapping({"/sub-account/spotSummary", "/sapi/sub-account/spotSummary"})
+    public ApiResponse<Map<String, Object>> spotSummary(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ApiResponse.ok(
+                subAccountService.spotSummary(principal.userId(), email, page, size),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/capital/deposit/subAddress}. */
     @GetMapping({
         "/capital/deposit/subAddress",

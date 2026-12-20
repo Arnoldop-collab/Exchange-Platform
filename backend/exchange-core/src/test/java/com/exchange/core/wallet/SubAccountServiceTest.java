@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,9 +23,8 @@ class SubAccountServiceTest {
     @Test
     void createVirtualRejectsBadString() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any())).thenReturn(1);
-        SubAccountService svc = new SubAccountService(
-                jdbc, mock(CapitalConfigService.class), mock(CapitalHistoryService.class), mock(LedgerService.class));
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), any())).thenReturn(UUID.randomUUID());
+        SubAccountService svc = newSvc(jdbc);
         assertThrows(
                 BusinessException.class, () -> svc.createVirtual(UUID.randomUUID(), "ab"));
         assertThrows(
@@ -36,7 +36,7 @@ class SubAccountServiceTest {
     void createVirtualReusesExisting() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID master = UUID.randomUUID();
-        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(1);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master), anyString()))
                 .thenAnswer(inv -> {
                     Map<String, Object> m = new java.util.LinkedHashMap<>();
@@ -44,8 +44,7 @@ class SubAccountServiceTest {
                     m.put("spotAccountId", UUID.randomUUID());
                     return m;
                 });
-        SubAccountService svc = new SubAccountService(
-                jdbc, mock(CapitalConfigService.class), mock(CapitalHistoryService.class), mock(LedgerService.class));
+        SubAccountService svc = newSvc(jdbc);
         Map<String, Object> out = svc.createVirtual(master, "alice");
         assertEquals("alice_virtual@local-sub.invalid", out.get("email"));
         assertEquals(true, out.get("reused"));
@@ -57,8 +56,7 @@ class SubAccountServiceTest {
         UUID master = UUID.randomUUID();
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master), anyString()))
                 .thenReturn(null);
-        SubAccountService svc = new SubAccountService(
-                jdbc, mock(CapitalConfigService.class), mock(CapitalHistoryService.class), mock(LedgerService.class));
+        SubAccountService svc = newSvc(jdbc);
         BusinessException ex = assertThrows(
                 BusinessException.class,
                 () -> svc.depositSubAddress(master, "missing@x", "USDT", "LOCAL"));
@@ -72,12 +70,44 @@ class SubAccountServiceTest {
         UUID account = UUID.randomUUID();
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master), anyString()))
                 .thenReturn(account);
-        SubAccountService svc = new SubAccountService(
-                jdbc, mock(CapitalConfigService.class), mock(CapitalHistoryService.class), mock(LedgerService.class));
+        SubAccountService svc = newSvc(jdbc);
         BusinessException ex = assertThrows(
                 BusinessException.class,
                 () -> svc.depositSubHistory(master, "a@b", null, 2, null, null, 10, 0));
         assertEquals("INVALID_STATUS", ex.getCode());
         assertTrue(ex.getMessage().contains("0, 1 or 6") || "INVALID_STATUS".equals(ex.getCode()));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listMapsSubAccounts() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    var rm = inv.getArgument(1, org.springframework.jdbc.core.RowMapper.class);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getString("email")).thenReturn("alice_virtual@local-sub.invalid");
+                    when(rs.getString("status")).thenReturn("ACTIVE");
+                    when(rs.getObject(eq("created_at"), eq(java.time.OffsetDateTime.class)))
+                            .thenReturn(java.time.OffsetDateTime.parse("2026-01-01T00:00:00Z"));
+                    return java.util.List.of(rm.mapRow(rs, 0));
+                });
+        SubAccountService svc = newSvc(jdbc);
+        Map<String, Object> out = svc.list(master, null, "false", 1, 10);
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) out.get("subAccounts");
+        assertEquals(1, rows.size());
+        assertEquals(false, rows.get(0).get("isFreeze"));
+        assertEquals("alice_virtual@local-sub.invalid", rows.get(0).get("email"));
+    }
+
+    private static SubAccountService newSvc(JdbcTemplate jdbc) {
+        return new SubAccountService(
+                jdbc,
+                mock(CapitalConfigService.class),
+                mock(CapitalHistoryService.class),
+                mock(LedgerService.class),
+                mock(AssetWalletService.class));
     }
 }
