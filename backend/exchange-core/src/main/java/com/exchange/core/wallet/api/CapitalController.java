@@ -6,6 +6,7 @@ import com.exchange.core.identity.security.UserPrincipal;
 import com.exchange.core.wallet.AccountSnapshotService;
 import com.exchange.core.wallet.CapitalConfigService;
 import com.exchange.core.wallet.CapitalHistoryService;
+import com.exchange.core.wallet.ConvertibleCoinsService;
 import com.exchange.core.wallet.DepositCreditApplyService;
 import com.exchange.core.wallet.SystemStatusService;
 import com.exchange.core.wallet.WithdrawAddressService;
@@ -41,6 +42,7 @@ public class CapitalController {
     private final WithdrawApplyService withdrawApplyService;
     private final WithdrawQuotaService withdrawQuotaService;
     private final DepositCreditApplyService depositCreditApplyService;
+    private final ConvertibleCoinsService convertibleCoinsService;
     private final JdbcTemplate jdbc;
 
     public CapitalController(
@@ -52,6 +54,7 @@ public class CapitalController {
             WithdrawApplyService withdrawApplyService,
             WithdrawQuotaService withdrawQuotaService,
             DepositCreditApplyService depositCreditApplyService,
+            ConvertibleCoinsService convertibleCoinsService,
             JdbcTemplate jdbc) {
         this.capitalHistoryService = capitalHistoryService;
         this.systemStatusService = systemStatusService;
@@ -61,6 +64,7 @@ public class CapitalController {
         this.withdrawApplyService = withdrawApplyService;
         this.withdrawQuotaService = withdrawQuotaService;
         this.depositCreditApplyService = depositCreditApplyService;
+        this.convertibleCoinsService = convertibleCoinsService;
         this.jdbc = jdbc;
     }
 
@@ -166,6 +170,45 @@ public class CapitalController {
         return ApiResponse.ok(
                 capitalHistoryService.withdrawHistory(
                         accountId, coin, withdrawOrderId, status, startTime, endTime, offset, limit, idList),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/capital/contract/convertible-coins}. */
+    @GetMapping({
+        "/capital/contract/convertible-coins",
+        "/sapi/capital/contract/convertible-coins"
+    })
+    public ApiResponse<Map<String, Object>> convertibleCoins(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(
+                convertibleCoinsService.query(principal.userId()), UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code POST /sapi/v1/capital/contract/convertible-coins}.
+     * Switch auto-conversion for USDC/TUSD/USDP (preference only).
+     */
+    @PostMapping({
+        "/capital/contract/convertible-coins",
+        "/sapi/capital/contract/convertible-coins"
+    })
+    public ApiResponse<Map<String, Object>> switchConvertibleCoin(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String coin,
+            @RequestParam(required = false) Boolean enable,
+            @RequestBody(required = false) ConvertibleCoinRequest body) {
+        String c = coin;
+        Boolean en = enable;
+        if (body != null) {
+            if (c == null || c.isBlank()) {
+                c = body.coin();
+            }
+            if (en == null) {
+                en = body.enable();
+            }
+        }
+        return ApiResponse.ok(
+                convertibleCoinsService.switchCoin(principal.userId(), c, en),
                 UUID.randomUUID().toString());
     }
 
@@ -482,6 +525,8 @@ public class CapitalController {
     public record LegalMoneyRequest(String coin, Boolean isLegalMoney) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
+
+    public record ConvertibleCoinRequest(String coin, Boolean enable) {}
 
     public record DepositArrivalRequest(
             String coin,

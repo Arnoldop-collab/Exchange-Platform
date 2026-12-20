@@ -63,6 +63,8 @@
 | POST | `/api/v1/account/disableFastWithdrawSwitch` | 关闭 Fast Withdraw | M92 |
 | GET | `/api/v1/ops/account/fastWithdrawSwitch` | LOCAL 读取 Fast Withdraw 状态 | M92 |
 | GET | `/api/v1/capital/withdraw/quota` | 24h 提现额度（VIP 倍率） | M86/M91 |
+| GET | `/api/v1/capital/contract/convertible-coins` | 稳定币自动兑换偏好查询 | M126 |
+| POST | `/api/v1/capital/contract/convertible-coins` | 开关 USDC/TUSD/USDP 自动兑换偏好 | M126 |
 | POST | `/api/v1/ops/capital/withdraw/complete` | LOCAL 完成 Pending Top-Up（7→6） | M91 |
 | POST | `/api/v1/ops/capital/withdraw/reject` | LOCAL 驳回 Pending Top-Up（7→3 + 冲正） | M111 |
 | GET | `/api/v1/asset/wallet/balance` | Spot/Funding 钱包余额；明细 withdrawing=status7 | M86/M119 |

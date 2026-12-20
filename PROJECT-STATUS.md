@@ -149,7 +149,8 @@
 | M123 | Spot dust-convert query/convert | 完成验收 | 见 `docs/development/M123-ACCEPTANCE.md` |
 | M124 | Spot Convert tradeFlow 合并限价 SUCCESS | 完成验收 | 见 `docs/development/M124-ACCEPTANCE.md` |
 | M125 | Spot convert-transfer USDT↔USDC | 完成验收 | 见 `docs/development/M125-ACCEPTANCE.md` |
-| M126+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M126 | Spot convertible-coins 自动兑换偏好 | 完成验收 | 见 `docs/development/M126-ACCEPTANCE.md` |
+| M127+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

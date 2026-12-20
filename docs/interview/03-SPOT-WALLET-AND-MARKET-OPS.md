@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M125 |
+| 覆盖 | M73–M126 |
 
 ---
 
@@ -89,6 +89,7 @@ flowchart TB
 | `asset_cloud_mining_transfers` | M96 | type 248/249 支付/退款 |
 | `convert_limit_orders` | M93 | Convert 限价冻结/成交 |
 | `asset_convert_transfers` | M125 | 稳定币 convert-transfer（type 244） |
+| `account_convertible_coins` | M126 | 稳定币自动兑换偏好（USDC/TUSD/USDP） |
 | `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
 | `dust_asset_rates` | M76/M121 | dust 兑换与 accountSnapshot `totalAssetOfBtc` |
 | `ledger_tx` / `ledger_entry` / `balances` | M2+ | 资金权威（复式） |
@@ -122,6 +123,7 @@ flowchart TB
 | dust accountType | dust / dust-btc / dribblet（SPOT\|FUNDING） | M76/M100 |
 | Convert tradeFlow | 市价 + 限价 SUCCESS 合并 | M81/M124 |
 | convert-transfer | USDT↔USDC 1:1 + queryByPage | M125 |
+| convertible-coins | 自动兑换偏好 GET/POST | M126 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -220,6 +222,7 @@ dribblet 按对应 account_id 过滤历史
 | dust-convert | query 支持 BNB/BTC 预览；convert 结算仅 BNB（同源 dust 账本） |
 | Convert tradeFlow | UNION 市价 `convert_orders` + 限价 SUCCESS；限价 quoteId=`LIMIT:`+orderId |
 | convert-transfer | `clientTranId` 幂等；MAIN/CARD；type=244；LOCAL 仅 USDT↔USDC 1:1 |
+| convertible-coins | 偏好开关；汇率投影 1；不移动余额 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -236,9 +239,10 @@ dribblet 按对应 account_id 过滤历史
 - [`DelistScheduleService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/DelistScheduleService.java)  
 - [`DustService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DustService.java)  
 - [`ConvertTransferService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/ConvertTransferService.java)  
+- [`ConvertibleCoinsService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/ConvertibleCoinsService.java)  
 
 ---
 
 ## 9. 里程碑索引
 
-M73–M125 验收：`docs/development/M7x`–`M125-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M126 验收：`docs/development/M7x`–`M126-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
