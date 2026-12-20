@@ -89,7 +89,7 @@
 | POST | `/api/v1/ops/capital/asset/legal-money` | LOCAL 设置 isLegalMoney | M116 |
 | GET | `/api/v1/capital/deposit/address` | 充值地址（url；depositEnable 闸门；可选 amount） | M74/M109 |
 | GET | `/api/v1/capital/deposit/address/list` | 充值地址列表（coin 必填；isDefault 0/1；url；ensure） | M77/M109/M110 |
-| GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL：当前 SPOT 余额） | M74 |
+| GET | `/api/v1/accountSnapshot` | 账户快照（LOCAL live SPOT；totalAssetOfBtc） | M74/M121 |
 | GET | `/api/v1/system/status` | 系统状态（0 normal / 1 maintenance） | M73 |
 | POST | `/api/v1/system/status` | LOCAL 切换维护模式 | M73 |
 | POST | `/api/v1/ledger/reservations` | 冻结（幂等） | M2 |

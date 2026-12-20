@@ -201,6 +201,13 @@ public class AssetWalletService {
         return out;
     }
 
+    /**
+     * LOCAL BTC valuation rates for getUserAsset / accountSnapshot (dust_asset_rates + BTC=1 + BNB).
+     */
+    public Map<String, BigDecimal> btcValuationRates() {
+        return loadBtcRates();
+    }
+
     private Map<String, BigDecimal> loadBtcRates() {
         Map<String, BigDecimal> rates = new HashMap<>();
         rates.put("BTC", BigDecimal.ONE);

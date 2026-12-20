@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M120 |
+| 覆盖 | M73–M121 |
 
 ---
 
@@ -89,6 +89,7 @@ flowchart TB
 | `asset_cloud_mining_transfers` | M96 | type 248/249 支付/退款 |
 | `convert_limit_orders` | M93 | Convert 限价冻结/成交 |
 | `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
+| `dust_asset_rates` | M76/M121 | dust 兑换与 accountSnapshot `totalAssetOfBtc` |
 | `ledger_tx` / `ledger_entry` / `balances` | M2+ | 资金权威（复式） |
 
 ---
@@ -101,6 +102,7 @@ flowchart TB
 | 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
 | 资产详情 | `GET /asset/assetDetail` | M75/M101/M118 |
 | 钱包余额 | `GET /asset/wallet/balance` | M86/M119 |
+| 账户快照 | `GET /accountSnapshot` | M74/M121 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
@@ -208,6 +210,7 @@ dribblet 按对应 account_id 过滤历史
 | getall trading | 资产为 TRADING 交易对 base/quote 则为 true（下架后可 false） |
 | assetDetail 充提状态 | deposit/withdrawStatus 同源网络启停+busy；depositTip 仅暂停时投影 |
 | getall Desc | depositDesc/withdrawDesc 仅对应 Enable=false 时有文案；启用为空串 |
+| accountSnapshot 估值 | totalAssetOfBtc = Σ(free+locked)×dust to_btc_rate（live 一条） |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -216,6 +219,7 @@ dribblet 按对应 account_id 过滤历史
 
 - [`CapitalConfigService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalConfigService.java)  
 - [`WalletBalanceService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/WalletBalanceService.java)  
+- [`AccountSnapshotService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/AccountSnapshotService.java)  
 - [`CapitalHistoryService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CapitalHistoryService.java)  
 - [`DepositCreditApplyService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/DepositCreditApplyService.java)  
 - [`OpenSymbolListService`](../../backend/exchange-core/src/main/java/com/exchange/core/market/OpenSymbolListService.java)  
@@ -227,4 +231,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M120 验收：`docs/development/M7x`–`M120-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M121 验收：`docs/development/M7x`–`M121-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
