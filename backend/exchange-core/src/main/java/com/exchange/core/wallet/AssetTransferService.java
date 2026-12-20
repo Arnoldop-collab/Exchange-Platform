@@ -6,6 +6,7 @@ import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.Money;
 import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,10 +33,18 @@ public class AssetTransferService {
 
     private final JdbcTemplate jdbc;
     private final LedgerService ledgerService;
+    private final CapitalConfigService capitalConfigService;
+    private final AssetWalletService assetWalletService;
 
-    public AssetTransferService(JdbcTemplate jdbc, LedgerService ledgerService) {
+    public AssetTransferService(
+            JdbcTemplate jdbc,
+            LedgerService ledgerService,
+            CapitalConfigService capitalConfigService,
+            AssetWalletService assetWalletService) {
         this.jdbc = jdbc;
         this.ledgerService = ledgerService;
+        this.capitalConfigService = capitalConfigService;
+        this.assetWalletService = assetWalletService;
     }
 
     /** Ensure LOCAL FUNDING account exists for the user (lazy create). */
@@ -238,8 +247,13 @@ public class AssetTransferService {
         return out;
     }
 
-    /** Binance Spot {@code POST /sapi/v1/asset/get-funding-asset}. */
-    public List<Map<String, Object>> getFundingAsset(UUID userId, String asset) {
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/get-funding-asset}.
+     *
+     * <p>{@code withdrawing} is Pending Top-Up (status 7) for the Funding account.
+     * {@code btcValuation} uses the same LOCAL rates as getUserAsset when requested.
+     */
+    public List<Map<String, Object>> getFundingAsset(UUID userId, String asset, boolean needBtcValuation) {
         UUID fundingId = ensureFundingAccount(userId);
         String filter = asset == null || asset.isBlank() ? null : asset.trim().toUpperCase();
         if (filter != null) {
@@ -251,6 +265,8 @@ public class AssetTransferService {
                 throw new BusinessException("ASSET_NOT_FOUND", "Unknown asset: " + filter, HttpStatus.BAD_REQUEST);
             }
         }
+        Map<String, BigDecimal> withdrawingByCoin = capitalConfigService.pendingWithdrawingByAccount(fundingId);
+        Map<String, BigDecimal> btcRates = needBtcValuation ? assetWalletService.btcValuationRates() : Map.of();
         List<Map<String, Object>> out = new ArrayList<>();
         for (BalanceView b : ledgerService.listBalances(fundingId)) {
             if (filter != null && !filter.equals(b.assetCode())) {
@@ -258,29 +274,67 @@ public class AssetTransferService {
             }
             BigDecimal free = nz(b.available());
             BigDecimal locked = nz(b.frozen());
-            if (filter == null && free.signum() == 0 && locked.signum() == 0) {
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(b.assetCode(), BigDecimal.ZERO);
+            if (filter == null
+                    && free.signum() == 0
+                    && locked.signum() == 0
+                    && withdrawing.signum() == 0) {
                 continue;
             }
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("asset", b.assetCode());
-            row.put("free", plain(free));
-            row.put("locked", plain(locked));
-            row.put("freeze", "0");
-            row.put("withdrawing", "0");
-            row.put("btcValuation", "0");
-            out.add(row);
+            out.add(fundingRow(b.assetCode(), free, locked, withdrawing, needBtcValuation, btcRates));
         }
         if (filter != null && out.isEmpty()) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("asset", filter);
-            row.put("free", "0");
-            row.put("locked", "0");
-            row.put("freeze", "0");
-            row.put("withdrawing", "0");
-            row.put("btcValuation", "0");
-            out.add(row);
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(filter, BigDecimal.ZERO);
+            out.add(fundingRow(filter, BigDecimal.ZERO, BigDecimal.ZERO, withdrawing, needBtcValuation, btcRates));
+        } else if (filter == null) {
+            for (Map.Entry<String, BigDecimal> e : withdrawingByCoin.entrySet()) {
+                if (e.getValue() == null || e.getValue().signum() == 0) {
+                    continue;
+                }
+                boolean seen = false;
+                for (Map<String, Object> row : out) {
+                    if (e.getKey().equals(row.get("asset"))) {
+                        seen = true;
+                        break;
+                    }
+                }
+                if (!seen) {
+                    out.add(
+                            fundingRow(
+                                    e.getKey(),
+                                    BigDecimal.ZERO,
+                                    BigDecimal.ZERO,
+                                    e.getValue(),
+                                    needBtcValuation,
+                                    btcRates));
+                }
+            }
         }
         return out;
+    }
+
+    private static Map<String, Object> fundingRow(
+            String asset,
+            BigDecimal free,
+            BigDecimal locked,
+            BigDecimal withdrawing,
+            boolean needBtcValuation,
+            Map<String, BigDecimal> btcRates) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("asset", asset);
+        row.put("free", plain(free));
+        row.put("locked", plain(locked));
+        row.put("freeze", "0");
+        row.put("withdrawing", plain(nz(withdrawing)));
+        // Binance schema always includes btcValuation; compute when requested else "0".
+        if (needBtcValuation) {
+            BigDecimal rate = btcRates.getOrDefault(asset, BigDecimal.ZERO);
+            BigDecimal valuation = free.add(locked).multiply(rate).setScale(8, RoundingMode.HALF_UP);
+            row.put("btcValuation", plain(valuation));
+        } else {
+            row.put("btcValuation", "0");
+        }
+        return row;
     }
 
     private UUID requireAccount(UUID userId, String accountType) {

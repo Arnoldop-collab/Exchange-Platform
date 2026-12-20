@@ -11,9 +11,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
 import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,10 +24,14 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 
 class AssetTransferServiceTest {
 
+    private static AssetTransferService svc(JdbcTemplate jdbc, LedgerService ledger) {
+        return new AssetTransferService(
+                jdbc, ledger, mock(CapitalConfigService.class), mock(AssetWalletService.class));
+    }
+
     @Test
     void rejectsUnsupportedTransferType() {
-        AssetTransferService svc =
-                new AssetTransferService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        AssetTransferService svc = svc(mock(JdbcTemplate.class), mock(LedgerService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.transfer(UUID.randomUUID(), "MAIN_UMFUTURE", "USDT", new BigDecimal("1"), "k"));
@@ -33,8 +39,7 @@ class AssetTransferServiceTest {
 
     @Test
     void requiresTypeForHistory() {
-        AssetTransferService svc =
-                new AssetTransferService(mock(JdbcTemplate.class), mock(LedgerService.class));
+        AssetTransferService svc = svc(mock(JdbcTemplate.class), mock(LedgerService.class));
         assertThrows(
                 BusinessException.class,
                 () -> svc.transferHistory(UUID.randomUUID(), null, null, null, 1, 10));
@@ -81,9 +86,9 @@ class AssetTransferServiceTest {
                         any()))
                 .thenReturn(42L);
 
-        AssetTransferService svc = new AssetTransferService(jdbc, ledger);
+        AssetTransferService transferSvc = svc(jdbc, ledger);
         Map<String, Object> result =
-                svc.transfer(userId, "MAIN_FUNDING", "USDT", new BigDecimal("1.5"), "idem-1");
+                transferSvc.transfer(userId, "MAIN_FUNDING", "USDT", new BigDecimal("1.5"), "idem-1");
         assertEquals(42L, result.get("tranId"));
         assertEquals(false, result.get("reused"));
         verify(ledger)
@@ -95,6 +100,30 @@ class AssetTransferServiceTest {
                         eq("WALLET_TRANSFER"),
                         eq("MAIN_FUNDING:USDT"),
                         eq("xfer:" + userId + ":idem-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getFundingAssetProjectsWithdrawingAndBtcValuation() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        AssetWalletService assets = mock(AssetWalletService.class);
+        UUID userId = UUID.randomUUID();
+        UUID fundingId = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(userId), eq("FUNDING")))
+                .thenReturn(fundingId);
+        when(ledger.listBalances(fundingId))
+                .thenReturn(List.of(new BalanceView("USDT", new BigDecimal("100"), BigDecimal.ZERO)));
+        when(capital.pendingWithdrawingByAccount(fundingId))
+                .thenReturn(Map.of("USDT", new BigDecimal("12.5")));
+        when(assets.btcValuationRates()).thenReturn(Map.of("USDT", new BigDecimal("0.00001")));
+
+        AssetTransferService transferSvc = new AssetTransferService(jdbc, ledger, capital, assets);
+        List<Map<String, Object>> rows = transferSvc.getFundingAsset(userId, null, true);
+        assertEquals(1, rows.size());
+        assertEquals("12.5", rows.get(0).get("withdrawing"));
+        assertEquals("0.001", rows.get(0).get("btcValuation"));
     }
 
     @Test

@@ -232,13 +232,20 @@ public class AssetWalletController {
     public ApiResponse<List<Map<String, Object>>> getFundingAsset(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String asset,
+            @RequestParam(required = false) Boolean needBtcValuation,
             @RequestBody(required = false) GetFundingAssetRequest body) {
         String filter = asset;
-        if ((filter == null || filter.isBlank()) && body != null && body.asset() != null) {
-            filter = body.asset();
+        boolean valuation = Boolean.TRUE.equals(needBtcValuation);
+        if (body != null) {
+            if ((filter == null || filter.isBlank()) && body.asset() != null) {
+                filter = body.asset();
+            }
+            if (needBtcValuation == null && body.needBtcValuation() != null) {
+                valuation = Boolean.TRUE.equals(body.needBtcValuation());
+            }
         }
         return ApiResponse.ok(
-                assetTransferService.getFundingAsset(principal.userId(), filter),
+                assetTransferService.getFundingAsset(principal.userId(), filter, valuation),
                 UUID.randomUUID().toString());
     }
 
@@ -335,7 +342,7 @@ public class AssetWalletController {
 
     public record TransferRequest(String type, String asset, BigDecimal amount, String idempotencyKey) {}
 
-    public record GetFundingAssetRequest(String asset) {}
+    public record GetFundingAssetRequest(String asset, Boolean needBtcValuation) {}
 
     public record DividendRequest(
             String asset, BigDecimal amount, Integer direction, String enInfo, String idempotencyKey) {}

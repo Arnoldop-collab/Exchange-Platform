@@ -149,7 +149,7 @@
 | POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值；withdrawing=status7） | M77/M112 |
 | POST | `/api/v1/asset/transfer` | Spot↔Funding 划转（MAIN_FUNDING/FUNDING_MAIN） | M78 |
 | GET | `/api/v1/asset/transfer` | 划转历史 | M78 |
-| POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产 | M78 |
+| POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产（withdrawing；可选 btcValuation） | M78/M122 |
 | GET | `/api/v1/asset/assetDividend` | 资产分红记录 | M79 |
 | GET | `/api/v1/asset/ledger-transfer/cloud-mining/queryByPage` | Cloud-Mining 支付/退款历史 | M96 |
 | POST | `/api/v1/ops/asset/ledger-transfer/cloud-mining` | LOCAL 播种 Cloud-Mining 248/249 | M96 |

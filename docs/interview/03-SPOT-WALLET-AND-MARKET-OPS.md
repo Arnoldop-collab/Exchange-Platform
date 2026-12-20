@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M121 |
+| 覆盖 | M73–M122 |
 
 ---
 
@@ -103,6 +103,7 @@ flowchart TB
 | 资产详情 | `GET /asset/assetDetail` | M75/M101/M118 |
 | 钱包余额 | `GET /asset/wallet/balance` | M86/M119 |
 | 账户快照 | `GET /accountSnapshot` | M74/M121 |
+| Funding 资产 | `POST /asset/get-funding-asset` | M78/M122 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
@@ -202,7 +203,7 @@ dribblet 按对应 account_id 过滤历史
 | 提现步长 | amount 须为 withdrawIntegerMultiple 整数倍；并校验 min/max |
 | withdrawTag / sameAddress | withdrawTag 驱动 memoRegex；sameAddress 与之镜像；地址 Tag 闸门见上 |
 | addressRegex / memoRegex | 非空地址须匹配 LOCAL 地址正则；tag 开启时 memo 须匹配 memoRegex |
-| withdrawing 投影 | status=7：getall/getUserAsset 跨 SPOT+FUNDING；wallet/balance 按钱包账户 |
+| withdrawing 投影 | status=7：getall/getUserAsset 跨 SPOT+FUNDING；wallet/balance 与 get-funding-asset 按钱包账户 |
 | asset tags | ENABLED 资产 + tags；`tag` 逗号 OR 过滤；trading 恒 true |
 | contractAddress | networkList 投影 DB 合约地址/URL；原生币可为空串 |
 | specialTips | DB 配置化；不再投影 resetAddressStatus（币安 2024-04-08 删除） |
@@ -211,6 +212,7 @@ dribblet 按对应 account_id 过滤历史
 | assetDetail 充提状态 | deposit/withdrawStatus 同源网络启停+busy；depositTip 仅暂停时投影 |
 | getall Desc | depositDesc/withdrawDesc 仅对应 Enable=false 时有文案；启用为空串 |
 | accountSnapshot 估值 | totalAssetOfBtc = Σ(free+locked)×dust to_btc_rate（live 一条） |
+| get-funding-asset | Funding withdrawing=status7；needBtcValuation 同源 dust 汇率 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -231,4 +233,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M121 验收：`docs/development/M7x`–`M121-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M122 验收：`docs/development/M7x`–`M122-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
