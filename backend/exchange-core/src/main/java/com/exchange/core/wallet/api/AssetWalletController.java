@@ -7,6 +7,7 @@ import com.exchange.core.wallet.AssetDividendService;
 import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
 import com.exchange.core.wallet.CloudMiningLedgerService;
+import com.exchange.core.wallet.ConvertTransferService;
 import com.exchange.core.wallet.DustService;
 import com.exchange.core.wallet.WalletBalanceService;
 import java.math.BigDecimal;
@@ -33,6 +34,7 @@ public class AssetWalletController {
     private final AssetTransferService assetTransferService;
     private final AssetDividendService assetDividendService;
     private final CloudMiningLedgerService cloudMiningLedgerService;
+    private final ConvertTransferService convertTransferService;
     private final WalletBalanceService walletBalanceService;
     private final JdbcTemplate jdbc;
 
@@ -42,6 +44,7 @@ public class AssetWalletController {
             AssetTransferService assetTransferService,
             AssetDividendService assetDividendService,
             CloudMiningLedgerService cloudMiningLedgerService,
+            ConvertTransferService convertTransferService,
             WalletBalanceService walletBalanceService,
             JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
@@ -49,6 +52,7 @@ public class AssetWalletController {
         this.assetTransferService = assetTransferService;
         this.assetDividendService = assetDividendService;
         this.cloudMiningLedgerService = cloudMiningLedgerService;
+        this.convertTransferService = convertTransferService;
         this.walletBalanceService = walletBalanceService;
         this.jdbc = jdbc;
     }
@@ -377,6 +381,67 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/asset/convert-transfer}.
+     * LOCAL: USDT↔USDC 1:1; {@code clientTranId} min length 20 (idempotent).
+     */
+    @PostMapping({"/asset/convert-transfer", "/sapi/asset/convert-transfer"})
+    public ApiResponse<Map<String, Object>> convertTransfer(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String clientTranId,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) BigDecimal amount,
+            @RequestParam(required = false) String targetAsset,
+            @RequestParam(required = false) String accountType,
+            @RequestBody(required = false) ConvertTransferRequest body) {
+        String client = clientTranId;
+        String from = asset;
+        BigDecimal amt = amount;
+        String to = targetAsset;
+        String acct = accountType;
+        if (body != null) {
+            if (client == null || client.isBlank()) {
+                client = body.clientTranId();
+            }
+            if (from == null || from.isBlank()) {
+                from = body.asset();
+            }
+            if (amt == null) {
+                amt = body.amount();
+            }
+            if (to == null || to.isBlank()) {
+                to = body.targetAsset();
+            }
+            if (acct == null || acct.isBlank()) {
+                acct = body.accountType();
+            }
+        }
+        return ApiResponse.ok(
+                convertTransferService.convertTransfer(
+                        principal.userId(), client, from, amt, to, acct),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/asset/convert-transfer/queryByPage}. */
+    @GetMapping({
+        "/asset/convert-transfer/queryByPage",
+        "/sapi/asset/convert-transfer/queryByPage"
+    })
+    public ApiResponse<Map<String, Object>> convertTransferQuery(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long tranId,
+            @RequestParam(required = false) String asset,
+            @RequestParam Long startTime,
+            @RequestParam Long endTime,
+            @RequestParam(required = false) String accountType,
+            @RequestParam(required = false) Integer current,
+            @RequestParam(required = false) Integer size) {
+        return ApiResponse.ok(
+                convertTransferService.queryByPage(
+                        principal.userId(), tranId, asset, startTime, endTime, accountType, current, size),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: seed Cloud-Mining payment(248) or refund(249). */
     @PostMapping({
         "/ops/asset/ledger-transfer/cloud-mining",
@@ -418,6 +483,9 @@ public class AssetWalletController {
             String asset, BigDecimal amount, Integer direction, String enInfo, String idempotencyKey) {}
 
     public record CloudMiningRequest(String asset, BigDecimal amount, Integer type, String clientTranId) {}
+
+    public record ConvertTransferRequest(
+            String clientTranId, String asset, BigDecimal amount, String targetAsset, String accountType) {}
 
     private UUID requireSpotAccount(UUID userId) {
         return requireWalletAccount(userId, "SPOT");

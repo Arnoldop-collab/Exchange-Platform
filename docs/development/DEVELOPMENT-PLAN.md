@@ -137,9 +137,10 @@
 | M122 | Spot get-funding-asset 增强 | withdrawing + needBtcValuation | 见 M122-ACCEPTANCE |
 | M123 | Spot dust-convert API | query-convertible-assets + convert | 见 M123-ACCEPTANCE |
 | M124 | Spot Convert tradeFlow 限价 | 合并 convert_limit_orders SUCCESS | 见 M124-ACCEPTANCE |
-| M125 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M126 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M127 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M125 | Spot convert-transfer | USDT↔USDC 1:1 + queryByPage | 见 M125-ACCEPTANCE |
+| M126 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M127 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M128 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

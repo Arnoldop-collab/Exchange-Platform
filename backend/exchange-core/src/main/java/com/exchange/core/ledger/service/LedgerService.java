@@ -270,7 +270,8 @@ public class LedgerService {
             String toAsset,
             BigDecimal toAmount,
             String idempotencyKey) {
-        assertAccountLocalSpot(accountId);
+        // SPOT Convert + convert-transfer CARD(FUNDING) share the same double-entry path.
+        assertAccountLocalSpotOrFunding(accountId);
         String from = fromAsset.trim().toUpperCase();
         String to = toAsset.trim().toUpperCase();
         if (from.equals(to)) {

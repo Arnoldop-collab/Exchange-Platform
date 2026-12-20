@@ -147,6 +147,8 @@
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB（accountType=SPOT\|FUNDING） | M76/M100 |
 | POST | `/api/v1/asset/dust-convert/query-convertible-assets` | dust-convert 可兑预览（targetAsset=BNB\|BTC） | M123 |
 | POST | `/api/v1/asset/dust-convert/convert` | dust-convert 兑换（LOCAL 结算 BNB） | M123 |
+| POST | `/api/v1/asset/convert-transfer` | 稳定币兑换划转（LOCAL USDT↔USDC 1:1） | M125 |
+| GET | `/api/v1/asset/convert-transfer/queryByPage` | convert-transfer 历史分页 | M125 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史（accountType 过滤钱包） | M76/M100 |
 | POST | `/api/v1/asset/getUserAsset` | 用户资产（可选 BTC 估值；withdrawing=status7） | M77/M112 |
 | POST | `/api/v1/asset/transfer` | Spot↔Funding 划转（MAIN_FUNDING/FUNDING_MAIN） | M78 |
