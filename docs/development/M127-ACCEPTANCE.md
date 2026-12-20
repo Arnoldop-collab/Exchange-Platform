@@ -33,5 +33,5 @@
 
 - 真实托管域 / 主网委托  
 - 子账户体系（virtualSubAccount 等）  
-- 合约模拟（继续延后至 M128+）  
+- 合约模拟（继续延后至 M129+）  
 - **不**标记 production-ready  

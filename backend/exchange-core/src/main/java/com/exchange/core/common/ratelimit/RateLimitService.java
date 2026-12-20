@@ -141,6 +141,12 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/asset/custody/transfer-history")) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot sub-account virtual + deposit sub* weight(IP)=1
+        if (p.contains("/sub-account/virtualSubAccount")
+                || p.contains("/capital/deposit/subAddress")
+                || p.contains("/capital/deposit/subHisrec")) {
+            return 1;
+        }
         // Binance Spot Convert getQuote UID 200 / acceptQuote 500 (LOCAL cap)
         if ("POST".equals(m) && p.contains("/convert/getQuote")) {
             return Math.max(props.getDefaultWeight(), 40);

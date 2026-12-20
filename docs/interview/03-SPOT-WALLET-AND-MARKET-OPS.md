@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M127 |
+| 覆盖 | M73–M128 |
 
 ---
 
@@ -91,6 +91,7 @@ flowchart TB
 | `asset_convert_transfers` | M125 | 稳定币 convert-transfer（type 244） |
 | `account_convertible_coins` | M126 | 稳定币自动兑换偏好（USDC/TUSD/USDP） |
 | `asset_custody_transfers` | M127 | 托管 Delegate/Undelegate 历史 |
+| `sub_accounts` | M128 | 虚拟子账户（充值地址/历史） |
 | `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
 | `dust_asset_rates` | M76/M121 | dust 兑换与 accountSnapshot `totalAssetOfBtc` |
 | `ledger_tx` / `ledger_entry` / `balances` | M2+ | 资金权威（复式） |
@@ -126,6 +127,7 @@ flowchart TB
 | convert-transfer | USDT↔USDC 1:1 + queryByPage | M125 |
 | convertible-coins | 自动兑换偏好 GET/POST | M126 |
 | custody transfer-history | email + Delegate/Undelegate | M127 |
+| 虚拟子账户充值 | virtualSub + subAddress/subHisrec | M128 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -226,6 +228,7 @@ dribblet 按对应 account_id 过滤历史
 | convert-transfer | `clientTranId` 幂等；MAIN/CARD；type=244；LOCAL 仅 USDT↔USDC 1:1 |
 | convertible-coins | 偏好开关；汇率投影 1；不移动余额 |
 | custody 委托 | master 按 email 查历史；ops Delegate/Undelegate 走 ledger sim |
+| 虚拟子账户 | master 创建 virtual email；subAddress/subHisrec 映射子 Spot 账户 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -244,9 +247,10 @@ dribblet 按对应 account_id 过滤历史
 - [`ConvertTransferService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/ConvertTransferService.java)  
 - [`ConvertibleCoinsService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/ConvertibleCoinsService.java)  
 - [`CustodyTransferService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/CustodyTransferService.java)  
+- [`SubAccountService`](../../backend/exchange-core/src/main/java/com/exchange/core/wallet/SubAccountService.java)  
 
 ---
 
 ## 9. 里程碑索引
 
-M73–M127 验收：`docs/development/M7x`–`M127-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M128 验收：`docs/development/M7x`–`M128-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

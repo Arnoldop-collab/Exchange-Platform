@@ -8,7 +8,7 @@
 | 更新日期 | 2026-12-19 |
 | 升级 | 生产级蓝图见 [PRODUCTION-ARCHITECTURE-BLUEPRINT](PRODUCTION-ARCHITECTURE-BLUEPRINT.md) |
 | 面试手册 | [docs/interview/01-EXCHANGE-CORE-ARCHITECTURE.md](../interview/01-EXCHANGE-CORE-ARCHITECTURE.md) |
-| 钱包切片 | [docs/interview/03-SPOT-WALLET-AND-MARKET-OPS.md](../interview/03-SPOT-WALLET-AND-MARKET-OPS.md)（M73–M127 capital/dust/Convert/custody/开盘下架/asset tags） |
+| 钱包切片 | [docs/interview/03-SPOT-WALLET-AND-MARKET-OPS.md](../interview/03-SPOT-WALLET-AND-MARKET-OPS.md)（M73–M128 capital/dust/Convert/custody/子账户充值/开盘下架/asset tags） |
 
 ---
 

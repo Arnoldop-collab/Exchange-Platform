@@ -160,6 +160,10 @@
 | GET | `/api/v1/asset/ledger-transfer/cloud-mining/queryByPage` | Cloud-Mining 支付/退款历史 | M96 |
 | GET | `/api/v1/asset/custody/transfer-history` | 托管委托历史（email 必填） | M127 |
 | POST | `/api/v1/ops/asset/custody/transfer` | LOCAL 播种 Delegate/Undelegate | M127 |
+| POST | `/api/v1/sub-account/virtualSubAccount` | 创建虚拟子账户（返回 email） | M128 |
+| GET | `/api/v1/capital/deposit/subAddress` | 子账户充值地址 | M128 |
+| GET | `/api/v1/capital/deposit/subHisrec` | 子账户充值历史 | M128 |
+| POST | `/api/v1/ops/sub-account/deposit` | LOCAL 子账户模拟入账 | M128 |
 | POST | `/api/v1/ops/asset/ledger-transfer/cloud-mining` | LOCAL 播种 Cloud-Mining 248/249 | M96 |
 | POST | `/api/v1/ops/asset/dividend` | LOCAL 分红发放/扣回 | M79 |
 | POST | `/api/v1/convert/getQuote` | Convert 报价 | M80 |
