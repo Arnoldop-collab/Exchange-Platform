@@ -35,7 +35,33 @@ class AssetWalletServiceTest {
         when(capital.withdrawMin(anyString())).thenReturn(BigDecimal.ZERO);
         when(capital.withdrawFee(anyString())).thenReturn(BigDecimal.ZERO);
         when(capital.pendingWithdrawingByCoin(any())).thenReturn(Map.of());
+        when(capital.networkLimits(anyString())).thenReturn(CapitalConfigService.NetworkLimits.DEFAULTS);
         return capital;
+    }
+
+    private static CapitalConfigService.NetworkLimits limits(
+            boolean depositEnable, boolean withdrawEnable, boolean busy, String specialTips) {
+        CapitalConfigService.NetworkLimits d = CapitalConfigService.NetworkLimits.DEFAULTS;
+        return new CapitalConfigService.NetworkLimits(
+                d.withdrawInternalMin(),
+                d.depositDust(),
+                new BigDecimal("0.0001"),
+                d.withdrawMax(),
+                d.minConfirm(),
+                d.unLockConfirm(),
+                new BigDecimal("0.0005"),
+                d.estimatedArrivalTime(),
+                depositEnable,
+                withdrawEnable,
+                busy,
+                d.withdrawIntegerMultiple(),
+                d.denomination(),
+                d.withdrawTag(),
+                d.contractAddress(),
+                d.contractAddressUrl(),
+                specialTips == null ? "" : specialTips,
+                d.specialWithdrawTips(),
+                d.networkName());
     }
 
     @Test
@@ -87,7 +113,7 @@ class AssetWalletServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void assetDetailWithdrawDisabled() throws Exception {
+    void assetDetailProjectsNetworkFlagsAndOmitsTipWhenDepositOk() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         LedgerService ledger = mock(LedgerService.class);
         when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
@@ -98,15 +124,60 @@ class AssetWalletServiceTest {
             return List.of(rm.mapRow(rs, 0));
         });
         CapitalConfigService capital = capital();
-        when(capital.withdrawMin("BTC")).thenReturn(new BigDecimal("0.0001"));
-        when(capital.withdrawFee("BTC")).thenReturn(new BigDecimal("0.0005"));
+        when(capital.networkLimits("BTC")).thenReturn(limits(true, true, false, ""));
         AssetWalletService svc = new AssetWalletService(jdbc, ledger, vip0(), capital);
         Map<String, Object> detail = svc.assetDetail("BTC");
         Map<String, Object> btc = (Map<String, Object>) detail.get("BTC");
-        assertFalse((Boolean) btc.get("withdrawStatus"));
         assertEquals(true, btc.get("depositStatus"));
+        assertEquals(true, btc.get("withdrawStatus"));
+        assertFalse(btc.containsKey("depositTip"));
         assertEquals("0.0001", btc.get("minWithdrawAmount"));
         assertEquals(0, ((BigDecimal) btc.get("withdrawFee")).compareTo(new BigDecimal("0.0005")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assetDetailDepositTipWhenSuspended() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+            RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+            java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+            when(rs.getString("code")).thenReturn("USDT");
+            when(rs.getString("name")).thenReturn("Tether");
+            return List.of(rm.mapRow(rs, 0));
+        });
+        CapitalConfigService capital = capital();
+        when(capital.networkLimits("USDT"))
+                .thenReturn(limits(false, true, false, "Delisted, Deposit Suspended"));
+        Map<String, Object> usdt =
+                (Map<String, Object>)
+                        new AssetWalletService(jdbc, ledger, vip0(), capital).assetDetail("USDT").get("USDT");
+        assertEquals(false, usdt.get("depositStatus"));
+        assertEquals(true, usdt.get("withdrawStatus"));
+        assertEquals("Delisted, Deposit Suspended", usdt.get("depositTip"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assetDetailBusyDisablesBothAndDefaultTip() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        LedgerService ledger = mock(LedgerService.class);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+            RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+            java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+            when(rs.getString("code")).thenReturn("ETH");
+            when(rs.getString("name")).thenReturn("Ethereum");
+            return List.of(rm.mapRow(rs, 0));
+        });
+        CapitalConfigService capital = capital();
+        when(capital.networkLimits("ETH")).thenReturn(limits(true, true, true, ""));
+        Map<String, Object> eth =
+                (Map<String, Object>)
+                        new AssetWalletService(jdbc, ledger, vip0(), capital).assetDetail("ETH").get("ETH");
+        assertEquals(false, eth.get("depositStatus"));
+        assertEquals(false, eth.get("withdrawStatus"));
+        assertEquals("Network busy", eth.get("depositTip"));
     }
 
     @Test

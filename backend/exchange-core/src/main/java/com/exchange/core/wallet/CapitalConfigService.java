@@ -686,7 +686,8 @@ public class CapitalConfigService {
         return networkLimits(coin.trim().toUpperCase()).withdrawMin();
     }
 
-    NetworkLimits networkLimits(String coin) {
+    /** LOCAL network limits for {@code assetDetail} / getall (single LOCAL network). */
+    public NetworkLimits networkLimits(String coin) {
         NetworkLimits row = jdbc.query(
                 """
                 SELECT withdraw_internal_min, deposit_dust, withdraw_min, withdraw_max,
@@ -778,7 +779,7 @@ public class CapitalConfigService {
         return n;
     }
 
-    record NetworkLimits(
+    public record NetworkLimits(
             BigDecimal withdrawInternalMin,
             BigDecimal depositDust,
             BigDecimal withdrawMin,

@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M117 |
+| 覆盖 | M73–M118 |
 
 ---
 
@@ -99,6 +99,7 @@ flowchart TB
 |------|------|--------|
 | 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112/M114–M117 |
 | 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
+| 资产详情 | `GET /asset/assetDetail` | M75/M101/M118 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
 | 网络启停 ops | `POST /ops/capital/network/flags` | M103/M105 |
@@ -204,6 +205,7 @@ dribblet 按对应 account_id 过滤历史
 | specialTips | DB 配置化；不再投影 resetAddressStatus（币安 2024-04-08 删除） |
 | networkList.name / isLegalMoney | network_name 与 assets.is_legal_money 投影 |
 | getall trading | 资产为 TRADING 交易对 base/quote 则为 true（下架后可 false） |
+| assetDetail 充提状态 | deposit/withdrawStatus 同源网络启停+busy；depositTip 仅暂停时投影 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -222,4 +224,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M117 验收：`docs/development/M7x`–`M117-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M118 验收：`docs/development/M7x`–`M118-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

@@ -142,7 +142,7 @@
 | POST | `/api/v1/ops/reconciliation/run` | LOCAL 对账并落库 | M5.1/M75 |
 | GET | `/api/v1/ops/reconciliation/latest` | LOCAL 最近对账 | M75 |
 | GET | `/api/v1/asset/tradeFee` | 交易对 maker/taker 费率 | M75 |
-| GET | `/api/v1/asset/assetDetail` | 资产充提能力详情（minWithdrawAmount/withdrawFee 来自网络限额） | M75/M101 |
+| GET | `/api/v1/asset/assetDetail` | 资产充提能力详情（status/tip/fee/min 同源网络限额） | M75/M101/M118 |
 | POST | `/api/v1/asset/dust-btc` | 可兑换小额资产预览（accountType=SPOT\|FUNDING） | M76/M100 |
 | POST | `/api/v1/asset/dust` | 小额资产兑换为 BNB（accountType=SPOT\|FUNDING） | M76/M100 |
 | GET | `/api/v1/asset/dribblet` | 小额兑换历史（accountType 过滤钱包） | M76/M100 |

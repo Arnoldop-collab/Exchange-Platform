@@ -130,9 +130,10 @@
 | M115 | Spot 网络提示文案 | specialTips/WithdrawTips；移除 resetAddressStatus | 见 M115-ACCEPTANCE |
 | M116 | Spot 网络名与法币标志 | networkList.name + isLegalMoney | 见 M116-ACCEPTANCE |
 | M117 | Spot getall trading 投影 | TRADING 交易对 base/quote | 见 M117-ACCEPTANCE |
-| M118 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M119 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M120 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M118 | Spot assetDetail 充提状态 | depositStatus/withdrawStatus/depositTip | 见 M118-ACCEPTANCE |
+| M119 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M120 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M121 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

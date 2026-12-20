@@ -366,7 +366,7 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 
 ## 12. 里程碑与债务（口述现状）
 
-已完成功能切片：**M0–M117**（交易主路径至 M62+；钱包/Convert/capital 至 M117；asset tags M113；dust accountType M100；开盘/下架 M87/M98）。  
+已完成功能切片：**M0–M118**（交易主路径至 M62+；钱包/Convert/capital 至 M118；asset tags M113；dust accountType M100；开盘/下架 M87/M98）。  
 **未达生产准入（ARCH-020）。**  
 下一 P1：secret KMS / 压测基线 / HA 演练；合约模拟延后；真实资金保持关闭。
 

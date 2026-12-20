@@ -108,17 +108,33 @@ public class AssetWalletService {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
             String code = (String) row.get("code");
+            CapitalConfigService.NetworkLimits lim = capitalConfigService.networkLimits(code);
+            // Binance: false only when ALL networks disabled; LOCAL has single LOCAL network.
+            boolean depositStatus = lim.depositEnable() && !lim.busy();
+            boolean withdrawStatus = lim.withdrawEnable() && !lim.busy();
             Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("minWithdrawAmount", plain(capitalConfigService.withdrawMin(code)));
-            detail.put("depositStatus", true);
+            detail.put("minWithdrawAmount", plain(lim.withdrawMin()));
+            detail.put("depositStatus", depositStatus);
             // Binance assetDetail withdrawFee is numeric; LOCAL from capital_network_limits.
-            detail.put("withdrawFee", capitalConfigService.withdrawFee(code));
-            // Mainnet withdraw disabled by platform policy; LOCAL sim withdraw is separate.
-            detail.put("withdrawStatus", false);
-            detail.put("depositTip", "");
+            detail.put("withdrawFee", lim.withdrawFee());
+            detail.put("withdrawStatus", withdrawStatus);
+            if (!depositStatus) {
+                detail.put("depositTip", depositTip(lim));
+            }
             out.put(code, detail);
         }
         return out;
+    }
+
+    /** Binance {@code depositTip}: reason when depositStatus is false. */
+    static String depositTip(CapitalConfigService.NetworkLimits lim) {
+        if (lim.specialTips() != null && !lim.specialTips().isBlank()) {
+            return lim.specialTips();
+        }
+        if (lim.busy()) {
+            return "Network busy";
+        }
+        return "Deposit suspended";
     }
 
     /**
