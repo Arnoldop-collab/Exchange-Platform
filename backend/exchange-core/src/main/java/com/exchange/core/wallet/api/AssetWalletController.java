@@ -8,6 +8,7 @@ import com.exchange.core.wallet.AssetTransferService;
 import com.exchange.core.wallet.AssetWalletService;
 import com.exchange.core.wallet.CloudMiningLedgerService;
 import com.exchange.core.wallet.ConvertTransferService;
+import com.exchange.core.wallet.CustodyTransferService;
 import com.exchange.core.wallet.DustService;
 import com.exchange.core.wallet.WalletBalanceService;
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ public class AssetWalletController {
     private final AssetDividendService assetDividendService;
     private final CloudMiningLedgerService cloudMiningLedgerService;
     private final ConvertTransferService convertTransferService;
+    private final CustodyTransferService custodyTransferService;
     private final WalletBalanceService walletBalanceService;
     private final JdbcTemplate jdbc;
 
@@ -45,6 +47,7 @@ public class AssetWalletController {
             AssetDividendService assetDividendService,
             CloudMiningLedgerService cloudMiningLedgerService,
             ConvertTransferService convertTransferService,
+            CustodyTransferService custodyTransferService,
             WalletBalanceService walletBalanceService,
             JdbcTemplate jdbc) {
         this.assetWalletService = assetWalletService;
@@ -53,6 +56,7 @@ public class AssetWalletController {
         this.assetDividendService = assetDividendService;
         this.cloudMiningLedgerService = cloudMiningLedgerService;
         this.convertTransferService = convertTransferService;
+        this.custodyTransferService = custodyTransferService;
         this.walletBalanceService = walletBalanceService;
         this.jdbc = jdbc;
     }
@@ -442,6 +446,46 @@ public class AssetWalletController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code GET /sapi/v1/asset/custody/transfer-history}.
+     * Master-style delegation history; {@code email} required.
+     */
+    @GetMapping({"/asset/custody/transfer-history", "/sapi/asset/custody/transfer-history"})
+    public ApiResponse<Map<String, Object>> custodyTransferHistory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String email,
+            @RequestParam Long startTime,
+            @RequestParam Long endTime,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) Integer current,
+            @RequestParam(required = false) Integer size) {
+        return ApiResponse.ok(
+                custodyTransferService.transferHistory(
+                        principal.userId(), email, startTime, endTime, type, asset, current, size),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: seed custody Delegate/Undelegate (ledger sim). */
+    @PostMapping({"/ops/asset/custody/transfer", "/ops/asset/custody/transfer-history"})
+    public ApiResponse<Map<String, Object>> opsCustodyTransfer(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody CustodyTransferRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        UUID accountId = requireSpotAccount(principal.userId());
+        return ApiResponse.ok(
+                custodyTransferService.apply(
+                        principal.userId(),
+                        accountId,
+                        body.email(),
+                        body.type(),
+                        body.asset(),
+                        body.amount(),
+                        body.clientTranId()),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: seed Cloud-Mining payment(248) or refund(249). */
     @PostMapping({
         "/ops/asset/ledger-transfer/cloud-mining",
@@ -486,6 +530,9 @@ public class AssetWalletController {
 
     public record ConvertTransferRequest(
             String clientTranId, String asset, BigDecimal amount, String targetAsset, String accountType) {}
+
+    public record CustodyTransferRequest(
+            String email, String type, String asset, BigDecimal amount, String clientTranId) {}
 
     private UUID requireSpotAccount(UUID userId) {
         return requireWalletAccount(userId, "SPOT");

@@ -139,9 +139,10 @@
 | M124 | Spot Convert tradeFlow 限价 | 合并 convert_limit_orders SUCCESS | 见 M124-ACCEPTANCE |
 | M125 | Spot convert-transfer | USDT↔USDC 1:1 + queryByPage | 见 M125-ACCEPTANCE |
 | M126 | Spot convertible-coins | 稳定币自动兑换偏好 GET/POST | 见 M126-ACCEPTANCE |
-| M127 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M128 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M129 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M127 | Spot custody 委托历史 | transfer-history + LOCAL ops seed | 见 M127-ACCEPTANCE |
+| M128 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M129 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M130 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

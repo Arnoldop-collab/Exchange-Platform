@@ -137,6 +137,10 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/ledger-transfer/cloud-mining/queryByPage")) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot GET custody/transfer-history weight(IP)=60 (LOCAL cap)
+        if ("GET".equals(m) && p.contains("/asset/custody/transfer-history")) {
+            return Math.max(props.getDefaultWeight(), 40);
+        }
         // Binance Spot Convert getQuote UID 200 / acceptQuote 500 (LOCAL cap)
         if ("POST".equals(m) && p.contains("/convert/getQuote")) {
             return Math.max(props.getDefaultWeight(), 40);

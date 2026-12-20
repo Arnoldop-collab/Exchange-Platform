@@ -158,6 +158,8 @@
 | POST | `/api/v1/asset/get-funding-asset` | Funding 钱包资产（withdrawing；可选 btcValuation） | M78/M122 |
 | GET | `/api/v1/asset/assetDividend` | 资产分红记录 | M79 |
 | GET | `/api/v1/asset/ledger-transfer/cloud-mining/queryByPage` | Cloud-Mining 支付/退款历史 | M96 |
+| GET | `/api/v1/asset/custody/transfer-history` | 托管委托历史（email 必填） | M127 |
+| POST | `/api/v1/ops/asset/custody/transfer` | LOCAL 播种 Delegate/Undelegate | M127 |
 | POST | `/api/v1/ops/asset/ledger-transfer/cloud-mining` | LOCAL 播种 Cloud-Mining 248/249 | M96 |
 | POST | `/api/v1/ops/asset/dividend` | LOCAL 分红发放/扣回 | M79 |
 | POST | `/api/v1/convert/getQuote` | Convert 报价 | M80 |
