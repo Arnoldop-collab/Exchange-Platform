@@ -350,6 +350,30 @@ public class CapitalController {
                 UUID.randomUUID().toString());
     }
 
+    /** LOCAL ops: update networkList name display label. */
+    @PostMapping({"/ops/capital/network/name", "/capital/network/name"})
+    public ApiResponse<Map<String, Object>> updateNetworkName(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody NetworkNameRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                capitalConfigService.updateNetworkName(body.coin(), body.networkName()),
+                UUID.randomUUID().toString());
+    }
+
+    /** LOCAL ops: set coin isLegalMoney on getall. */
+    @PostMapping({"/ops/capital/asset/legal-money", "/capital/asset/legal-money"})
+    public ApiResponse<Map<String, Object>> updateAssetLegalMoney(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestBody LegalMoneyRequest body) {
+        if (body == null) {
+            throw new BusinessException("BODY_REQUIRED", "request body required", HttpStatus.BAD_REQUEST);
+        }
+        return ApiResponse.ok(
+                capitalConfigService.updateAssetLegalMoney(body.coin(), body.isLegalMoney()),
+                UUID.randomUUID().toString());
+    }
+
     /** LOCAL ops: complete Pending Top-Up withdraw (status 7 → 6). */
     @PostMapping({"/ops/capital/withdraw/complete", "/capital/withdraw/complete"})
     public ApiResponse<Map<String, Object>> withdrawComplete(
@@ -452,6 +476,10 @@ public class CapitalController {
     public record NetworkContractRequest(String coin, String contractAddress, String contractAddressUrl) {}
 
     public record NetworkTipsRequest(String coin, String specialTips, String specialWithdrawTips) {}
+
+    public record NetworkNameRequest(String coin, String networkName) {}
+
+    public record LegalMoneyRequest(String coin, Boolean isLegalMoney) {}
 
     public record DepositCreditApplyRequest(Long depositId, String txId) {}
 

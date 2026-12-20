@@ -53,7 +53,7 @@ public class CapitalConfigService {
         Map<String, BigDecimal> withdrawingByCoin = pendingWithdrawingByCoin(accountId);
         List<Map<String, Object>> assets = jdbc.query(
                 """
-                SELECT code, name, status
+                SELECT code, name, status, is_legal_money
                 FROM assets
                 WHERE status = 'ENABLED'
                 ORDER BY code
@@ -62,6 +62,7 @@ public class CapitalConfigService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("code", rs.getString("code"));
                     m.put("name", rs.getString("name"));
+                    m.put("isLegalMoney", rs.getBoolean("is_legal_money"));
                     return m;
                 });
         List<Map<String, Object>> out = new ArrayList<>(assets.size());
@@ -86,7 +87,7 @@ public class CapitalConfigService {
             row.put("ipoing", "0");
             row.put("ipoable", "0");
             row.put("storage", "0");
-            row.put("isLegalMoney", false);
+            row.put("isLegalMoney", Boolean.TRUE.equals(a.get("isLegalMoney")));
             row.put("trading", true);
             row.put("networkList", List.of(localNetwork(coin, lim)));
             out.add(row);
@@ -400,6 +401,66 @@ public class CapitalConfigService {
         return out;
     }
 
+    /**
+     * LOCAL ops: update networkList {@code name} display label.
+     * Null leaves existing; blank rejected.
+     */
+    @Transactional
+    public Map<String, Object> updateNetworkName(String coin, String networkName) {
+        String asset = normalizeCoin(coin);
+        Integer exists = jdbc.query(
+                "SELECT 1 FROM capital_network_limits WHERE asset_code = ? AND network = 'LOCAL'",
+                rs -> rs.next() ? 1 : null,
+                asset);
+        if (exists == null) {
+            throw new BusinessException("ASSET_NOT_FOUND", "No network limits for " + asset, HttpStatus.BAD_REQUEST);
+        }
+        if (networkName == null || networkName.isBlank()) {
+            throw new BusinessException(
+                    "NETWORK_NAME_REQUIRED", "networkName is required", HttpStatus.BAD_REQUEST);
+        }
+        String name = networkName.trim();
+        if (name.length() > 128) {
+            throw new BusinessException("INVALID_NETWORK_NAME", "networkName too long", HttpStatus.BAD_REQUEST);
+        }
+        jdbc.update(
+                """
+                UPDATE capital_network_limits
+                SET network_name = ?, updated_at = NOW()
+                WHERE asset_code = ? AND network = 'LOCAL'
+                """,
+                name,
+                asset);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coin", asset);
+        out.put("network", NETWORK_LOCAL);
+        out.put("name", name);
+        return out;
+    }
+
+    /**
+     * LOCAL ops: set coin-level {@code isLegalMoney} (fiat flag on getall).
+     */
+    @Transactional
+    public Map<String, Object> updateAssetLegalMoney(String coin, Boolean isLegalMoney) {
+        String asset = normalizeCoin(coin);
+        if (isLegalMoney == null) {
+            throw new BusinessException(
+                    "IS_LEGAL_MONEY_REQUIRED", "isLegalMoney is required", HttpStatus.BAD_REQUEST);
+        }
+        int n = jdbc.update(
+                "UPDATE assets SET is_legal_money = ? WHERE code = ? AND status = 'ENABLED'",
+                isLegalMoney,
+                asset);
+        if (n == 0) {
+            throw new BusinessException("ASSET_NOT_FOUND", "Unknown asset: " + asset, HttpStatus.BAD_REQUEST);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("coin", asset);
+        out.put("isLegalMoney", isLegalMoney);
+        return out;
+    }
+
     private static String normalizeCoin(String coin) {
         if (coin == null || coin.isBlank()) {
             throw new BusinessException("COIN_REQUIRED", "coin is required", HttpStatus.BAD_REQUEST);
@@ -611,7 +672,7 @@ public class CapitalConfigService {
                        deposit_enable, withdraw_enable, busy,
                        withdraw_integer_multiple, denomination, withdraw_tag,
                        contract_address, contract_address_url,
-                       special_tips, special_withdraw_tips
+                       special_tips, special_withdraw_tips, network_name
                 FROM capital_network_limits
                 WHERE asset_code = ? AND network = 'LOCAL'
                 """,
@@ -623,6 +684,7 @@ public class CapitalConfigService {
                     String cu = rs.getString("contract_address_url");
                     String tips = rs.getString("special_tips");
                     String wdTips = rs.getString("special_withdraw_tips");
+                    String netName = rs.getString("network_name");
                     return new NetworkLimits(
                             rs.getBigDecimal("withdraw_internal_min"),
                             rs.getBigDecimal("deposit_dust"),
@@ -641,7 +703,10 @@ public class CapitalConfigService {
                             ca == null ? "" : ca,
                             cu == null ? "" : cu,
                             tips == null ? "" : tips,
-                            wdTips == null ? "" : wdTips);
+                            wdTips == null ? "" : wdTips,
+                            (netName == null || netName.isBlank())
+                                    ? "Local Simulated Network"
+                                    : netName);
                 },
                 coin);
         return row == null ? NetworkLimits.DEFAULTS : row;
@@ -669,7 +734,7 @@ public class CapitalConfigService {
                                 : "Withdraw suspended"));
         n.put("specialTips", lim.specialTips());
         n.put("specialWithdrawTips", lim.specialWithdrawTips());
-        n.put("name", "Local Simulated Network");
+        n.put("name", lim.networkName());
         // Binance 2024-04-08: resetAddressStatus removed from getall; do not project.
         n.put("addressRegex", LOCAL_ADDRESS_REGEX);
         n.put("memoRegex", lim.withdrawTag() ? LOCAL_MEMO_REGEX : "");
@@ -709,7 +774,8 @@ public class CapitalConfigService {
             String contractAddress,
             String contractAddressUrl,
             String specialTips,
-            String specialWithdrawTips) {
+            String specialWithdrawTips,
+            String networkName) {
         static final NetworkLimits DEFAULTS = new NetworkLimits(
                 BigDecimal.ZERO,
                 BigDecimal.ZERO,
@@ -728,7 +794,8 @@ public class CapitalConfigService {
                 "",
                 "",
                 "",
-                "");
+                "",
+                "Local Simulated Network");
     }
 
     static String synthesizeAddress(UUID accountId, String asset, String network) {

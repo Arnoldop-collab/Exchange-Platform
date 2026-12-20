@@ -92,6 +92,7 @@ class CapitalConfigServiceTest {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("code", "USDT");
             m.put("name", "Tether USD");
+            m.put("isLegalMoney", false);
             return List.of(m);
         });
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
@@ -109,8 +110,10 @@ class CapitalConfigServiceTest {
         assertEquals(1, rows.size());
         assertEquals("USDT", rows.get(0).get("coin"));
         assertEquals("0", rows.get(0).get("withdrawing"));
+        assertEquals(false, rows.get(0).get("isLegalMoney"));
         List<Map<String, Object>> nets = (List<Map<String, Object>>) rows.get(0).get("networkList");
         assertEquals("LOCAL", nets.get(0).get("network"));
+        assertEquals("Local Simulated Network (USDT)", nets.get(0).get("name"));
         assertEquals("1", nets.get(0).get("withdrawInternalMin"));
         assertEquals("0.01", nets.get(0).get("depositDust"));
         assertEquals(1, nets.get(0).get("minConfirm"));
@@ -229,6 +232,7 @@ class CapitalConfigServiceTest {
                     when(rs.getString("contract_address_url")).thenReturn("");
                     when(rs.getString("special_tips")).thenReturn("LOCAL simulated network only");
                     when(rs.getString("special_withdraw_tips")).thenReturn("");
+                    when(rs.getString("network_name")).thenReturn("Local Simulated Network");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -260,6 +264,7 @@ class CapitalConfigServiceTest {
                 .thenReturn("LOCAL USDT: memo not required unless withdrawTag is enabled");
         when(rs.getString("special_withdraw_tips"))
                 .thenReturn("Mainnet signing disabled; LOCAL apply only");
+        when(rs.getString("network_name")).thenReturn("Local Simulated Network (USDT)");
     }
 
     @Test
@@ -336,6 +341,7 @@ class CapitalConfigServiceTest {
                     when(rs.getString("contract_address_url")).thenReturn("");
                     when(rs.getString("special_tips")).thenReturn("");
                     when(rs.getString("special_withdraw_tips")).thenReturn("");
+                    when(rs.getString("network_name")).thenReturn("Local Simulated Network");
                     return ex.extractData(rs);
                 });
         CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
@@ -472,5 +478,28 @@ class CapitalConfigServiceTest {
         Map<String, Object> out = svc.updateNetworkTips("USDT", " tip-a ", " tip-b ");
         assertEquals("tip-a", out.get("specialTips"));
         assertEquals("tip-b", out.get("specialWithdrawTips"));
+    }
+
+    @Test
+    void updateNetworkNameAndLegalMoney() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    // exists check returns 1
+                    when(rs.next()).thenReturn(true);
+                    return 1;
+                });
+        when(jdbc.update(anyString(), eq("Local USDT Net"), eq("USDT"))).thenReturn(1);
+        when(jdbc.update(anyString(), eq(true), eq("USDT"))).thenReturn(1);
+        CapitalConfigService svc = new CapitalConfigService(jdbc, mock(LedgerService.class));
+        Map<String, Object> name = svc.updateNetworkName("USDT", " Local USDT Net ");
+        assertEquals("Local USDT Net", name.get("name"));
+        Map<String, Object> legal = svc.updateAssetLegalMoney("USDT", true);
+        assertEquals(true, legal.get("isLegalMoney"));
+        BusinessException blank =
+                assertThrows(BusinessException.class, () -> svc.updateNetworkName("USDT", "  "));
+        assertEquals("NETWORK_NAME_REQUIRED", blank.getCode());
     }
 }
