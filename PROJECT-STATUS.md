@@ -155,7 +155,8 @@
 | M129 | Spot 子账户 list / spotSummary | 完成验收 | 见 `docs/development/M129-ACCEPTANCE.md` |
 | M130 | Spot 子账户 SPOT universalTransfer | 完成验收 | 见 `docs/development/M130-ACCEPTANCE.md` |
 | M131 | Spot 子账户 status / 冻结闸门 | 完成验收 | 见 `docs/development/M131-ACCEPTANCE.md` |
-| M132+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M132 | Spot 子账户 assets v3/v4 | 完成验收 | 见 `docs/development/M132-ACCEPTANCE.md` |
+| M133+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

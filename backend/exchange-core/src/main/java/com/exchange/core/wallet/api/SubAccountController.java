@@ -67,6 +67,32 @@ public class SubAccountController {
     }
 
     /**
+     * Binance Spot {@code GET /sapi/v3/sub-account/assets} — numeric free/locked/freeze/withdrawing.
+     */
+    @GetMapping({
+        "/sub-account/assets",
+        "/sapi/sub-account/assets",
+        "/sapi/v3/sub-account/assets"
+    })
+    public ApiResponse<Map<String, Object>> assetsV3(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestParam String email) {
+        return ApiResponse.ok(
+                subAccountService.assets(principal.userId(), email, false),
+                UUID.randomUUID().toString());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v4/sub-account/assets} — string amounts.
+     */
+    @GetMapping({"/sapi/v4/sub-account/assets"})
+    public ApiResponse<Map<String, Object>> assetsV4(
+            @AuthenticationPrincipal UserPrincipal principal, @RequestParam String email) {
+        return ApiResponse.ok(
+                subAccountService.assets(principal.userId(), email, true),
+                UUID.randomUUID().toString());
+    }
+
+    /**
      * LOCAL ops: freeze/unfreeze virtual sub-account.
      * Maps to {@code sub_accounts.status} DISABLED/ACTIVE (list {@code isFreeze}).
      */

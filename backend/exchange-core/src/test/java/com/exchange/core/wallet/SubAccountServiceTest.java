@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
+import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -112,6 +113,66 @@ class SubAccountServiceTest {
         SubAccountService svc = newSvc(jdbc);
         BusinessException ex =
                 assertThrows(BusinessException.class, () -> svc.setFreeze(master, " ", true));
+        assertEquals("EMAIL_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assetsV3ReturnsNumericAmounts() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        UUID spot = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master), anyString()))
+                .thenReturn(spot);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.pendingWithdrawingByCoin(spot)).thenReturn(Map.of());
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(spot))
+                .thenReturn(List.of(new BalanceView("USDT", new BigDecimal("10.50"), BigDecimal.ZERO)));
+        SubAccountService svc =
+                new SubAccountService(
+                        jdbc, capital, mock(CapitalHistoryService.class), ledger, mock(AssetWalletService.class));
+        Map<String, Object> out = svc.assets(master, "alice_virtual@local-sub.invalid", false);
+        List<Map<String, Object>> balances = (List<Map<String, Object>>) out.get("balances");
+        assertEquals(1, balances.size());
+        assertEquals("USDT", balances.get(0).get("asset"));
+        assertTrue(balances.get(0).get("free") instanceof BigDecimal);
+        assertEquals(0, new BigDecimal("10.50").compareTo((BigDecimal) balances.get(0).get("free")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void assetsV4ReturnsStringAmounts() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        UUID spot = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master), anyString()))
+                .thenReturn(spot);
+        CapitalConfigService capital = mock(CapitalConfigService.class);
+        when(capital.pendingWithdrawingByCoin(spot)).thenReturn(Map.of("USDT", new BigDecimal("1")));
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(spot))
+                .thenReturn(List.of(new BalanceView("USDT", new BigDecimal("2"), BigDecimal.ZERO)));
+        SubAccountService svc =
+                new SubAccountService(
+                        jdbc, capital, mock(CapitalHistoryService.class), ledger, mock(AssetWalletService.class));
+        Map<String, Object> out = svc.assets(master, "alice_virtual@local-sub.invalid", true);
+        List<Map<String, Object>> balances = (List<Map<String, Object>>) out.get("balances");
+        assertEquals("2", balances.get(0).get("free"));
+        assertEquals("1", balances.get(0).get("withdrawing"));
+        assertEquals("0", balances.get(0).get("freeze"));
+    }
+
+    @Test
+    void assetsRequiresEmail() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        SubAccountService svc = newSvc(jdbc);
+        BusinessException ex =
+                assertThrows(BusinessException.class, () -> svc.assets(master, " ", false));
         assertEquals("EMAIL_REQUIRED", ex.getCode());
     }
 

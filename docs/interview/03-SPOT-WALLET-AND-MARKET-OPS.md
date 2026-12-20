@@ -1,12 +1,12 @@
-# Spot 钱包 / 市场运营切片手册（M73–M131）
+# Spot 钱包 / 市场运营切片手册（M73–M132）
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | 1.2.0 |
+| 版本 | 1.2.1 |
 | 日期 | 2026-12-21 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M131 |
+| 覆盖 | M73–M132 |
 
 ---
 
@@ -137,6 +137,7 @@ flowchart TB
 | 子账户 list/summary | list + spotSummary BTC | M129 |
 | 子账户划转 | universalTransfer SPOT + history | M130 |
 | 子账户 status/冻结 | status 投影；LOCAL freeze→DISABLED | M131 |
+| 子账户 assets | v3 数值 / v4 字符串 balances | M132 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -203,6 +204,15 @@ ops/freeze email+freeze=true
 ops/freeze freeze=false → ACTIVE；划转恢复
 ```
 
+### 5.6 子账户 assets（M132）
+
+```text
+GET /sapi/v3|v4/sub-account/assets?email=
+  → 解析子账户 spot_account_id（含 DISABLED）
+  → ledger.listBalances + pendingWithdrawingByCoin(status7)
+  → v3：数值；v4：字符串；freeze 恒 0
+```
+
 ---
 
 ## 6. 核心原理 / 思想
@@ -255,6 +265,7 @@ ops/freeze freeze=false → ACTIVE；划转恢复
 | 子账户汇总 | list 投影 isFreeze；spotSummary 同源 dust BTC 估值 |
 | 子账户划转 | SPOT↔SPOT walletTransfer；clientTranId 幂等；history 默认 from=master |
 | 子账户冻结 | status DISABLED；划转/入账仅 ACTIVE；margin/futures 状态恒 false |
+| 子账户 assets | ledger 余额 + status7 withdrawing；v3 数 / v4 串；冻结仍可查 |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -279,4 +290,4 @@ ops/freeze freeze=false → ACTIVE；划转恢复
 
 ## 9. 里程碑索引
 
-M73–M131 验收：`docs/development/M7x`–`M131-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M132 验收：`docs/development/M7x`–`M132-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

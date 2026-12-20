@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Binance Spot sub-account slice (LOCAL): virtualSubAccount + deposit subAddress / subHisrec
- * + list / spotSummary + Spot universalTransfer / transfer history.
+ * + list / spotSummary / status / assets + Spot universalTransfer / transfer history.
  *
  * <p>Futures/margin sub-account APIs remain out of scope. Virtual subs cannot login.
  */
@@ -248,6 +248,32 @@ public class SubAccountService {
                     return m;
                 },
                 args.toArray());
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v3/sub-account/assets} (numeric) and
+     * {@code GET /sapi/v4/sub-account/assets} (string amounts).
+     *
+     * <p>Frozen ({@code DISABLED}) subs remain queryable for master visibility.
+     */
+    public Map<String, Object> assets(UUID masterUserId, String email, boolean stringAmounts) {
+        requireMasterSpot(masterUserId);
+        UUID accountId = requireSubSpotAccountAnyStatus(masterUserId, email);
+        Map<String, BigDecimal> withdrawingByCoin =
+                capitalConfigService.pendingWithdrawingByCoin(accountId);
+        List<Map<String, Object>> balances = new ArrayList<>();
+        for (BalanceView b : ledgerService.listBalances(accountId)) {
+            BigDecimal free = nz(b.available());
+            BigDecimal locked = nz(b.frozen());
+            BigDecimal withdrawing = withdrawingByCoin.getOrDefault(b.assetCode(), BigDecimal.ZERO);
+            if (free.signum() == 0 && locked.signum() == 0 && withdrawing.signum() == 0) {
+                continue;
+            }
+            balances.add(assetRow(b.assetCode(), free, locked, withdrawing, stringAmounts));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("balances", balances);
+        return out;
     }
 
     /**
@@ -576,6 +602,46 @@ public class SubAccountService {
                     "SUB_ACCOUNT_NOT_FOUND", "Virtual sub-account not found", HttpStatus.NOT_FOUND);
         }
         return accountId;
+    }
+
+    /** Assets query allows DISABLED (frozen) subs so master can still inspect balances. */
+    private UUID requireSubSpotAccountAnyStatus(UUID masterUserId, String email) {
+        if (email == null || email.isBlank()) {
+            throw new BusinessException(
+                    "EMAIL_REQUIRED", "email is required", HttpStatus.BAD_REQUEST);
+        }
+        String emailNorm = email.trim().toLowerCase(Locale.ROOT);
+        UUID accountId = jdbc.query(
+                """
+                SELECT spot_account_id FROM sub_accounts
+                WHERE master_user_id = ? AND lower(email) = ?
+                """,
+                rs -> rs.next() ? (UUID) rs.getObject(1) : null,
+                masterUserId,
+                emailNorm);
+        if (accountId == null) {
+            throw new BusinessException(
+                    "SUB_ACCOUNT_NOT_FOUND", "Virtual sub-account not found", HttpStatus.NOT_FOUND);
+        }
+        return accountId;
+    }
+
+    private static Map<String, Object> assetRow(
+            String asset, BigDecimal free, BigDecimal locked, BigDecimal withdrawing, boolean asString) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("asset", asset);
+        if (asString) {
+            row.put("free", plainBtc(nz(free)));
+            row.put("locked", plainBtc(nz(locked)));
+            row.put("freeze", "0");
+            row.put("withdrawing", plainBtc(nz(withdrawing)));
+        } else {
+            row.put("free", free);
+            row.put("locked", locked);
+            row.put("freeze", BigDecimal.ZERO);
+            row.put("withdrawing", withdrawing);
+        }
+        return row;
     }
 
     private Map<String, Object> findByMasterEmail(UUID masterUserId, String email) {
