@@ -32,5 +32,5 @@
 ## 范围外
 
 - USDT_FUTURE / MARGIN 等账户类型  
-- 合约模拟（继续延后至 M131+）  
+- 合约模拟（继续延后至 M132+）  
 - **不**标记 production-ready  

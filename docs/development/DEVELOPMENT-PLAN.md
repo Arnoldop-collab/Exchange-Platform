@@ -143,9 +143,10 @@
 | M128 | Spot 虚拟子账户充值 | virtualSub + subAddress/subHisrec | 见 M128-ACCEPTANCE |
 | M129 | Spot 子账户列表/汇总 | list + spotSummary（BTC 估值） | 见 M129-ACCEPTANCE |
 | M130 | Spot 子账户 SPOT 划转 | universalTransfer + transfer history | 见 M130-ACCEPTANCE |
-| M131 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M132 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M133 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M131 | Spot 子账户 status/冻结 | status 投影 + LOCAL freeze 闸门 | 见 M131-ACCEPTANCE |
+| M132 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M133 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M134 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

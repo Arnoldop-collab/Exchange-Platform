@@ -80,6 +80,42 @@ class SubAccountServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void statusProjectsFlags() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq(master)))
+                .thenAnswer(inv -> {
+                    var rm = inv.getArgument(1, org.springframework.jdbc.core.RowMapper.class);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getString("email")).thenReturn("alice_virtual@local-sub.invalid");
+                    when(rs.getString("status")).thenReturn("ACTIVE");
+                    when(rs.getObject(eq("created_at"), eq(java.time.OffsetDateTime.class)))
+                            .thenReturn(java.time.OffsetDateTime.parse("2026-01-01T00:00:00Z"));
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        SubAccountService svc = newSvc(jdbc);
+        List<Map<String, Object>> rows = svc.status(master, null);
+        assertEquals(1, rows.size());
+        assertEquals(true, rows.get(0).get("isSubUserEnabled"));
+        assertEquals(false, rows.get(0).get("isMarginEnabled"));
+        assertEquals(false, rows.get(0).get("isFutureEnabled"));
+        assertEquals(0L, rows.get(0).get("mobile"));
+    }
+
+    @Test
+    void setFreezeRequiresEmail() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master))).thenReturn(UUID.randomUUID());
+        SubAccountService svc = newSvc(jdbc);
+        BusinessException ex =
+                assertThrows(BusinessException.class, () -> svc.setFreeze(master, " ", true));
+        assertEquals("EMAIL_REQUIRED", ex.getCode());
+    }
+
+    @Test
     void universalTransferRejectsNonSpot() {
         SubAccountService svc = newSvc(mock(JdbcTemplate.class));
         BusinessException ex = assertThrows(

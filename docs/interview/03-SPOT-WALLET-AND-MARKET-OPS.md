@@ -1,12 +1,12 @@
-# Spot 钱包 / 市场运营切片手册（M73–M99）
+# Spot 钱包 / 市场运营切片手册（M73–M131）
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | 1.1.0 |
-| 日期 | 2026-12-19 |
+| 版本 | 1.2.0 |
+| 日期 | 2026-12-21 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M130 |
+| 覆盖 | M73–M131 |
 
 ---
 
@@ -38,6 +38,7 @@ flowchart TB
     Convert[ConvertService]
     Dust[DustService]
     Cloud[CloudMiningLedgerService]
+    SubAcct[SubAccountService]
   end
 
   subgraph marketops [Market_Ops]
@@ -50,12 +51,14 @@ flowchart TB
   LIMITS[(capital_network_limits)]
   SYM[(symbols)]
   ARR[(capital_deposit_arrivals)]
+  SUB[(sub_accounts)]
 
   REST --> CapCfg
   REST --> CapHist
   REST --> DepCredit
   REST --> WdApply
   REST --> Convert
+  REST --> SubAcct
   REST --> Delist
   REST --> OpenSym
   CapCfg --> LIMITS
@@ -67,6 +70,8 @@ flowchart TB
   DepCredit --> CapCfg
   WdApply --> LEDGER
   Cloud --> LEDGER
+  SubAcct --> SUB
+  SubAcct --> LEDGER
   Delist --> SYM
   OpenSym --> SYM
   Catalog --> SYM
@@ -131,6 +136,7 @@ flowchart TB
 | 虚拟子账户充值 | virtualSub + subAddress/subHisrec | M128 |
 | 子账户 list/summary | list + spotSummary BTC | M129 |
 | 子账户划转 | universalTransfer SPOT + history | M130 |
+| 子账户 status/冻结 | status 投影；LOCAL freeze→DISABLED | M131 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -184,6 +190,19 @@ accountType=MARGIN → UNSUPPORTED_ACCOUNT_TYPE（延后）
 dribblet 按对应 account_id 过滤历史
 ```
 
+### 5.5 子账户 status / 冻结（M131）
+
+```text
+GET status → 投影 isSubUserEnabled / isUserActive / insertTime
+  → isMarginEnabled=false；isFutureEnabled=false；mobile=0
+
+ops/freeze email+freeze=true
+  → sub_accounts.status=DISABLED；list.isFreeze=true
+  → universalTransfer / ops deposit 因 ACTIVE 过滤失败
+
+ops/freeze freeze=false → ACTIVE；划转恢复
+```
+
 ---
 
 ## 6. 核心原理 / 思想
@@ -192,7 +211,8 @@ dribblet 按对应 account_id 过滤历史
 2. **历史是投影**：hisrec 不另建「真链」；由 ledger / arrivals 投影 Binance 字段形。  
 3. **内部冲正豁免粉尘**：提现 cancel、Cloud-Mining refund 走复式冲正，不得被 depositDust 挡死。  
 4. **市场状态与交易闸门一体**：PRE_TRADING/BREAK 统一经 `SymbolCatalog.requireTrading`。  
-5. **LOCAL 无主网**：地址合成、确认数字段仅为 API 兼容；真实链上确认状态机未接。
+5. **LOCAL 无主网**：地址合成、确认数字段仅为 API 兼容；真实链上确认状态机未接。  
+6. **子账户冻结闸门**：冻结映射 `DISABLED`；资金路径只认 `ACTIVE`，避免旁路入账。
 
 ---
 
@@ -234,6 +254,7 @@ dribblet 按对应 account_id 过滤历史
 | 虚拟子账户 | master 创建 virtual email；subAddress/subHisrec 映射子 Spot 账户 |
 | 子账户汇总 | list 投影 isFreeze；spotSummary 同源 dust BTC 估值 |
 | 子账户划转 | SPOT↔SPOT walletTransfer；clientTranId 幂等；history 默认 from=master |
+| 子账户冻结 | status DISABLED；划转/入账仅 ACTIVE；margin/futures 状态恒 false |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -258,4 +279,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M130 验收：`docs/development/M7x`–`M130-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M131 验收：`docs/development/M7x`–`M131-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

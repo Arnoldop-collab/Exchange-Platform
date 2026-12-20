@@ -141,6 +141,10 @@ public class RateLimitService {
         if ("GET".equals(m) && p.contains("/asset/custody/transfer-history")) {
             return Math.max(props.getDefaultWeight(), 40);
         }
+        // Binance Spot sub-account status weight(IP)=10
+        if ("GET".equals(m) && p.contains("/sub-account/status")) {
+            return Math.max(props.getDefaultWeight(), 10);
+        }
         // Binance Spot sub-account virtual/list/spotSummary/transfer + deposit sub* weight(IP)=1
         if (p.contains("/sub-account/virtualSubAccount")
                 || p.contains("/sub-account/list")

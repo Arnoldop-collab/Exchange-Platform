@@ -162,6 +162,8 @@
 | POST | `/api/v1/ops/asset/custody/transfer` | LOCAL 播种 Delegate/Undelegate | M127 |
 | POST | `/api/v1/sub-account/virtualSubAccount` | 创建虚拟子账户（返回 email） | M128 |
 | GET | `/api/v1/sub-account/list` | 子账户列表 | M129 |
+| GET | `/api/v1/sub-account/status` | 子账户启用/杠杆合约状态投影 | M131 |
+| POST | `/api/v1/ops/sub-account/freeze` | LOCAL 冻结/解冻子账户 | M131 |
 | GET | `/api/v1/sub-account/spotSummary` | 子账户 Spot BTC 资产汇总 | M129 |
 | POST | `/api/v1/sub-account/universalTransfer` | 子账户 SPOT↔SPOT 划转（LOCAL） | M130 |
 | GET | `/api/v1/sub-account/sub/transfer/history` | 子账户 Spot 划转历史 | M130 |

@@ -214,6 +214,78 @@ public class SubAccountService {
     }
 
     /**
+     * Binance Spot {@code GET /sapi/v1/sub-account/status}.
+     * LOCAL: margin/futures always false; freeze maps to isSubUserEnabled=false.
+     */
+    public List<Map<String, Object>> status(UUID masterUserId, String email) {
+        requireMasterSpot(masterUserId);
+        String emailNorm = (email == null || email.isBlank()) ? null : email.trim().toLowerCase(Locale.ROOT);
+        StringBuilder where = new StringBuilder("WHERE master_user_id = ?");
+        List<Object> args = new ArrayList<>();
+        args.add(masterUserId);
+        if (emailNorm != null) {
+            where.append(" AND lower(email) = ?");
+            args.add(emailNorm);
+        }
+        return jdbc.query(
+                """
+                SELECT email, status, created_at
+                FROM sub_accounts
+                """
+                        + where
+                        + " ORDER BY created_at DESC, email ASC",
+                (rs, i) -> {
+                    boolean active = "ACTIVE".equals(rs.getString("status"));
+                    OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("email", rs.getString("email"));
+                    m.put("isSubUserEnabled", active);
+                    m.put("isUserActive", active);
+                    m.put("insertTime", created.toInstant().toEpochMilli());
+                    m.put("isMarginEnabled", false);
+                    m.put("isFutureEnabled", false);
+                    m.put("mobile", 0L);
+                    return m;
+                },
+                args.toArray());
+    }
+
+    /**
+     * LOCAL ops: freeze/unfreeze virtual sub-account ({@code DISABLED}/{@code ACTIVE}).
+     * Frozen subs cannot receive universalTransfer or deposit ops.
+     */
+    @Transactional
+    public Map<String, Object> setFreeze(UUID masterUserId, String email, Boolean freeze) {
+        requireMasterSpot(masterUserId);
+        if (email == null || email.isBlank()) {
+            throw new BusinessException("EMAIL_REQUIRED", "email is required", HttpStatus.BAD_REQUEST);
+        }
+        if (freeze == null) {
+            throw new BusinessException("FREEZE_REQUIRED", "freeze is required", HttpStatus.BAD_REQUEST);
+        }
+        String emailNorm = email.trim().toLowerCase(Locale.ROOT);
+        String status = freeze ? "DISABLED" : "ACTIVE";
+        int n = jdbc.update(
+                """
+                UPDATE sub_accounts
+                SET status = ?
+                WHERE master_user_id = ? AND lower(email) = ?
+                """,
+                status,
+                masterUserId,
+                emailNorm);
+        if (n < 1) {
+            throw new BusinessException(
+                    "SUB_ACCOUNT_NOT_FOUND", "Virtual sub-account not found", HttpStatus.NOT_FOUND);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("email", emailNorm);
+        out.put("isFreeze", freeze);
+        out.put("status", status);
+        return out;
+    }
+
+    /**
      * Binance Spot {@code GET /sapi/v1/sub-account/spotSummary}.
      * BTC valuation uses dust_asset_rates (same as getUserAsset).
      */

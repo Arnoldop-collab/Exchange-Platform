@@ -57,6 +57,39 @@ public class SubAccountController {
                 UUID.randomUUID().toString());
     }
 
+    /** Binance Spot {@code GET /sapi/v1/sub-account/status}. */
+    @GetMapping({"/sub-account/status", "/sapi/sub-account/status"})
+    public ApiResponse<List<Map<String, Object>>> status(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String email) {
+        return ApiResponse.ok(
+                subAccountService.status(principal.userId(), email), UUID.randomUUID().toString());
+    }
+
+    /**
+     * LOCAL ops: freeze/unfreeze virtual sub-account.
+     * Maps to {@code sub_accounts.status} DISABLED/ACTIVE (list {@code isFreeze}).
+     */
+    @PostMapping({"/ops/sub-account/freeze", "/ops/sub-account/setFreeze"})
+    public ApiResponse<Map<String, Object>> setFreeze(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) Boolean freeze,
+            @RequestBody(required = false) FreezeRequest body) {
+        String em = email;
+        Boolean fr = freeze;
+        if (body != null) {
+            if (em == null || em.isBlank()) {
+                em = body.email();
+            }
+            if (fr == null) {
+                fr = body.freeze();
+            }
+        }
+        return ApiResponse.ok(
+                subAccountService.setFreeze(principal.userId(), em, fr), UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/sub-account/spotSummary}. */
     @GetMapping({"/sub-account/spotSummary", "/sapi/sub-account/spotSummary"})
     public ApiResponse<Map<String, Object>> spotSummary(
@@ -200,6 +233,8 @@ public class SubAccountController {
             String asset,
             BigDecimal amount,
             String clientTranId) {}
+
+    public record FreezeRequest(String email, Boolean freeze) {}
 
     private static String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) {
