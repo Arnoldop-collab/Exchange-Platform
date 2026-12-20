@@ -9,8 +9,10 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
@@ -51,6 +53,7 @@ public class CapitalConfigService {
             bal.put(b.assetCode(), b);
         }
         Map<String, BigDecimal> withdrawingByCoin = pendingWithdrawingByCoin(accountId);
+        Set<String> tradingAssets = tradingAssetCodes();
         List<Map<String, Object>> assets = jdbc.query(
                 """
                 SELECT code, name, status, is_legal_money
@@ -88,11 +91,30 @@ public class CapitalConfigService {
             row.put("ipoable", "0");
             row.put("storage", "0");
             row.put("isLegalMoney", Boolean.TRUE.equals(a.get("isLegalMoney")));
-            row.put("trading", true);
+            // Binance: tradable on Spot when asset appears on a TRADING symbol (base or quote).
+            row.put("trading", tradingAssets.contains(coin));
             row.put("networkList", List.of(localNetwork(coin, lim)));
             out.add(row);
         }
         return out;
+    }
+
+    /**
+     * Assets that appear as base or quote on at least one {@code symbols.status=TRADING} market.
+     * Used by getall {@code trading} projection.
+     */
+    Set<String> tradingAssetCodes() {
+        List<String> rows = jdbc.query(
+                """
+                SELECT DISTINCT asset_code
+                FROM (
+                    SELECT base_asset AS asset_code FROM symbols WHERE status = 'TRADING'
+                    UNION
+                    SELECT quote_asset AS asset_code FROM symbols WHERE status = 'TRADING'
+                ) t
+                """,
+                (rs, i) -> rs.getString("asset_code"));
+        return new LinkedHashSet<>(rows);
     }
 
     /**

@@ -81,20 +81,7 @@ class CapitalConfigServiceTest {
     @SuppressWarnings("unchecked")
     void configGetAllIncludesLocalNetwork() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenAnswer(inv -> {
-            String sql = inv.getArgument(0);
-            if (sql.contains("capital_withdraw_applies")) {
-                return List.of();
-            }
-            throw new AssertionError("unexpected parameterized query: " + sql);
-        });
-        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", "USDT");
-            m.put("name", "Tether USD");
-            m.put("isLegalMoney", false);
-            return List.of(m);
-        });
+        stubGetAllQueries(jdbc, List.of(assetRow("USDT", "Tether USD", false)), List.of("USDT"), List.of());
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
                 .thenAnswer(inv -> {
                     ResultSetExtractor<?> ex = inv.getArgument(1);
@@ -111,6 +98,7 @@ class CapitalConfigServiceTest {
         assertEquals("USDT", rows.get(0).get("coin"));
         assertEquals("0", rows.get(0).get("withdrawing"));
         assertEquals(false, rows.get(0).get("isLegalMoney"));
+        assertEquals(true, rows.get(0).get("trading"));
         List<Map<String, Object>> nets = (List<Map<String, Object>>) rows.get(0).get("networkList");
         assertEquals("LOCAL", nets.get(0).get("network"));
         assertEquals("Local Simulated Network (USDT)", nets.get(0).get("name"));
@@ -142,22 +130,10 @@ class CapitalConfigServiceTest {
     void configGetAllProjectsPendingWithdrawing() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         UUID accountId = UUID.randomUUID();
-        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenAnswer(inv -> {
-            String sql = inv.getArgument(0);
-            if (sql.contains("capital_withdraw_applies")) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("coin", "USDT");
-                w.put("qty", new BigDecimal("12.5"));
-                return List.of(w);
-            }
-            throw new AssertionError("unexpected parameterized query: " + sql);
-        });
-        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", "USDT");
-            m.put("name", "Tether USD");
-            return List.of(m);
-        });
+        Map<String, Object> w = new LinkedHashMap<>();
+        w.put("coin", "USDT");
+        w.put("qty", new BigDecimal("12.5"));
+        stubGetAllQueries(jdbc, List.of(assetRow("USDT", "Tether USD", false)), List.of("USDT"), List.of(w));
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
                 .thenAnswer(inv -> {
                     ResultSetExtractor<?> ex = inv.getArgument(1);
@@ -171,6 +147,32 @@ class CapitalConfigServiceTest {
         CapitalConfigService svc = new CapitalConfigService(jdbc, ledger);
         List<Map<String, Object>> rows = svc.configGetAll(accountId);
         assertEquals("12.5", rows.get(0).get("withdrawing"));
+    }
+
+    @Test
+    void configGetAllProjectsTradingFromTradableSymbols() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        stubGetAllQueries(
+                jdbc,
+                List.of(
+                        assetRow("BTC", "Bitcoin", false),
+                        assetRow("ORPHAN", "Orphan Coin", false)),
+                List.of("BTC"),
+                List.of());
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), anyString()))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    stubUsdtLimits(rs);
+                    return ex.extractData(rs);
+                });
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(any())).thenReturn(List.of());
+        CapitalConfigService svc = new CapitalConfigService(jdbc, ledger);
+        List<Map<String, Object>> rows = svc.configGetAll(UUID.randomUUID());
+        assertEquals(true, rows.get(0).get("trading"));
+        assertEquals(false, rows.get(1).get("trading"));
     }
 
     @Test
@@ -265,6 +267,39 @@ class CapitalConfigServiceTest {
         when(rs.getString("special_withdraw_tips"))
                 .thenReturn("Mainnet signing disabled; LOCAL apply only");
         when(rs.getString("network_name")).thenReturn("Local Simulated Network (USDT)");
+    }
+
+    private static Map<String, Object> assetRow(String code, String name, boolean legalMoney) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", code);
+        m.put("name", name);
+        m.put("isLegalMoney", legalMoney);
+        return m;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void stubGetAllQueries(
+            JdbcTemplate jdbc,
+            List<Map<String, Object>> assets,
+            List<String> tradingAssets,
+            List<Map<String, Object>> withdrawingRows) {
+        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("capital_withdraw_applies")) {
+                return withdrawingRows;
+            }
+            throw new AssertionError("unexpected parameterized query: " + sql);
+        });
+        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
+            String sql = inv.getArgument(0);
+            if (sql.contains("symbols") && sql.contains("TRADING")) {
+                return tradingAssets;
+            }
+            if (sql.contains("FROM assets") || sql.contains("from assets")) {
+                return assets;
+            }
+            throw new AssertionError("unexpected query: " + sql);
+        });
     }
 
     @Test
@@ -411,13 +446,7 @@ class CapitalConfigServiceTest {
     @SuppressWarnings("unchecked")
     void configGetAllProjectsMemoRegexWhenWithdrawTag() throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        when(jdbc.query(any(String.class), any(RowMapper.class), any())).thenReturn(List.of());
-        when(jdbc.query(any(String.class), any(RowMapper.class))).thenAnswer(inv -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("code", "USDT");
-            m.put("name", "Tether USD");
-            return List.of(m);
-        });
+        stubGetAllQueries(jdbc, List.of(assetRow("USDT", "Tether USD", false)), List.of("USDT"), List.of());
         when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
                 .thenAnswer(inv -> {
                     ResultSetExtractor<?> ex = inv.getArgument(1);

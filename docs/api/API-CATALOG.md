@@ -81,7 +81,7 @@
 | POST | `/api/v1/capital/deposit/credit-apply` | 一键上账（过期/错误地址充值） | M94 |
 | POST | `/api/v1/ops/capital/deposit/arrival` | LOCAL 播种充值 arrival（status 0/2/6/7/8） | M94/M107 |
 | GET | `/api/v1/capital/withdraw/history` | 提现历史（addressTag；status 0/1/2/3/4/6/7；completeTime；fee） | M73/M90/M102/M108 |
-| GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 name/tips/contract/isLegalMoney；withdrawing） | M74–M106/M112/M114–M116 |
+| GET | `/api/v1/capital/config/getall` | 币种/网络配置（含 name/tips/contract/isLegalMoney/trading；withdrawing） | M74–M106/M112/M114–M117 |
 | POST | `/api/v1/ops/capital/network/flags` | LOCAL 更新 depositEnable/withdrawEnable/busy/withdrawTag | M103/M105 |
 | POST | `/api/v1/ops/capital/network/contract` | LOCAL 更新 contractAddress/contractAddressUrl | M114 |
 | POST | `/api/v1/ops/capital/network/tips` | LOCAL 更新 specialTips/specialWithdrawTips | M115 |

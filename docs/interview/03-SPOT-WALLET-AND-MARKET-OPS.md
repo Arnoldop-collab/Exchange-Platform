@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M116 |
+| 覆盖 | M73–M117 |
 
 ---
 
@@ -80,6 +80,7 @@ flowchart TB
 |----|--------|------|
 | `capital_network_limits` | M95–M106/M114–M116 | 门槛/fee/busy/tag/contract/tips/network_name；addressRegex 闸门 |
 | `assets.is_legal_money` | M116 | getall `isLegalMoney` |
+| `symbols` (status) | M117 | getall `trading`：TRADING 对的 base/quote |
 | `capital_deposit_arrivals` | M94/M107 | status 0/1/2/6/7/8；7/8 → credit-apply |
 | `capital_deposit_addresses` | M74/M77 | LOCAL 确定性充值地址 |
 | `spot_delist_schedules` (+ `_symbols`) | M87 | 下架日程；到期 BREAK + 撤单 |
@@ -96,7 +97,7 @@ flowchart TB
 
 | 能力 | 路径 | 里程碑 |
 |------|------|--------|
-| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112/M114–M116 |
+| 币种网络配置 | `GET /capital/config/getall` | M74/M95/M97/M99/M101/M103/M105/M106/M112/M114–M117 |
 | 用户资产 | `POST /asset/getUserAsset` | M77/M112 |
 | 充值地址 | `GET /capital/deposit/address` | M74/M109 |
 | 充值地址列表 | `GET /capital/deposit/address/list` | M77/M109/M110 |
@@ -202,6 +203,7 @@ dribblet 按对应 account_id 过滤历史
 | contractAddress | networkList 投影 DB 合约地址/URL；原生币可为空串 |
 | specialTips | DB 配置化；不再投影 resetAddressStatus（币安 2024-04-08 删除） |
 | networkList.name / isLegalMoney | network_name 与 assets.is_legal_money 投影 |
+| getall trading | 资产为 TRADING 交易对 base/quote 则为 true（下架后可 false） |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -220,4 +222,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M116 验收：`docs/development/M7x`–`M116-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M117 验收：`docs/development/M7x`–`M117-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

@@ -140,7 +140,8 @@
 | M114 | Spot getall contractAddress/Url | 完成验收 | 见 `docs/development/M114-ACCEPTANCE.md` |
 | M115 | Spot specialTips / 移除 resetAddressStatus | 完成验收 | 见 `docs/development/M115-ACCEPTANCE.md` |
 | M116 | Spot networkList.name + isLegalMoney | 完成验收 | 见 `docs/development/M116-ACCEPTANCE.md` |
-| M117+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M117 | Spot getall `trading` 真实投影 | 完成验收 | 见 `docs/development/M117-ACCEPTANCE.md` |
+| M118+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 

@@ -227,7 +227,7 @@ sequenceDiagram
 | API Key HMAC + IP + 限频 | **M9 / M14 / M52** |
 | LIMIT IOC/FOK / MARKET / quoteOrderQty | **M10–M12 / M25** |
 | STOP/TP LIMIT + MARKET | **M18 / M26** |
-| `capital/config/getall` + depositDust/minConfirm / withdrawing | **M74 / M95 / M97 / M99 / M112** |
+| `capital/config/getall` + depositDust/minConfirm / withdrawing / trading | **M74 / M95 / M97 / M99 / M112 / M117** |
 | `deposit/hisrec` + credit-apply | **M73 / M89 / M94 / M99 / M107** |
 | withdraw apply/cancel/quota + Fast Withdraw | **M83–M92** |
 | Convert quote/limit | **M80 / M81 / M93** |
@@ -366,7 +366,7 @@ Clearing 同事务 INSERT outbox(TRADE_SETTLED)
 
 ## 12. 里程碑与债务（口述现状）
 
-已完成功能切片：**M0–M116**（交易主路径至 M62+；钱包/Convert/capital 至 M116；asset tags M113；dust accountType M100；开盘/下架 M87/M98）。  
+已完成功能切片：**M0–M117**（交易主路径至 M62+；钱包/Convert/capital 至 M117；asset tags M113；dust accountType M100；开盘/下架 M87/M98）。  
 **未达生产准入（ARCH-020）。**  
 下一 P1：secret KMS / 压测基线 / HA 演练；合约模拟延后；真实资金保持关闭。
 
