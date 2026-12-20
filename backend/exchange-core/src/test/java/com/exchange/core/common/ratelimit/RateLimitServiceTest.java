@@ -60,6 +60,8 @@ class RateLimitServiceTest {
         assertEquals(1, svc.weightFor("POST", "/api/v1/sub-account/virtualSubAccount"));
         assertEquals(1, svc.weightFor("GET", "/api/v1/sub-account/list"));
         assertEquals(1, svc.weightFor("GET", "/api/v1/sub-account/spotSummary"));
+        assertEquals(1, svc.weightFor("POST", "/api/v1/sub-account/universalTransfer"));
+        assertEquals(1, svc.weightFor("GET", "/api/v1/sub-account/sub/transfer/history"));
         assertEquals(1, svc.weightFor("GET", "/api/v1/capital/deposit/subAddress"));
         assertEquals(1, svc.weightFor("GET", "/api/v1/capital/deposit/subHisrec"));
     }

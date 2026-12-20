@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M129 |
+| 覆盖 | M73–M130 |
 
 ---
 
@@ -92,6 +92,7 @@ flowchart TB
 | `account_convertible_coins` | M126 | 稳定币自动兑换偏好（USDC/TUSD/USDP） |
 | `asset_custody_transfers` | M127 | 托管 Delegate/Undelegate 历史 |
 | `sub_accounts` | M128 | 虚拟子账户（充值地址/历史） |
+| `sub_account_transfers` | M130 | 子账户 SPOT 万能划转 |
 | `account_fast_withdraw_switch` | M92 | Fast Withdraw 偏好 |
 | `dust_asset_rates` | M76/M121 | dust 兑换与 accountSnapshot `totalAssetOfBtc` |
 | `ledger_tx` / `ledger_entry` / `balances` | M2+ | 资金权威（复式） |
@@ -129,6 +130,7 @@ flowchart TB
 | custody transfer-history | email + Delegate/Undelegate | M127 |
 | 虚拟子账户充值 | virtualSub + subAddress/subHisrec | M128 |
 | 子账户 list/summary | list + spotSummary BTC | M129 |
+| 子账户划转 | universalTransfer SPOT + history | M130 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -231,6 +233,7 @@ dribblet 按对应 account_id 过滤历史
 | custody 委托 | master 按 email 查历史；ops Delegate/Undelegate 走 ledger sim |
 | 虚拟子账户 | master 创建 virtual email；subAddress/subHisrec 映射子 Spot 账户 |
 | 子账户汇总 | list 投影 isFreeze；spotSummary 同源 dust BTC 估值 |
+| 子账户划转 | SPOT↔SPOT walletTransfer；clientTranId 幂等；history 默认 from=master |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -255,4 +258,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M129 验收：`docs/development/M7x`–`M129-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M130 验收：`docs/development/M7x`–`M130-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。

@@ -69,6 +69,76 @@ public class SubAccountController {
                 UUID.randomUUID().toString());
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/sub-account/universalTransfer}.
+     * LOCAL: SPOT↔SPOT only (master↔sub / sub↔sub).
+     */
+    @PostMapping({"/sub-account/universalTransfer", "/sapi/sub-account/universalTransfer"})
+    public ApiResponse<Map<String, Object>> universalTransfer(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String fromEmail,
+            @RequestParam(required = false) String toEmail,
+            @RequestParam(required = false) String fromAccountType,
+            @RequestParam(required = false) String toAccountType,
+            @RequestParam(required = false) String asset,
+            @RequestParam(required = false) BigDecimal amount,
+            @RequestParam(required = false) String clientTranId,
+            @RequestBody(required = false) UniversalTransferRequest body) {
+        String from = fromEmail;
+        String to = toEmail;
+        String fromType = fromAccountType;
+        String toType = toAccountType;
+        String a = asset;
+        BigDecimal amt = amount;
+        String client = clientTranId;
+        if (body != null) {
+            if (from == null || from.isBlank()) {
+                from = body.fromEmail();
+            }
+            if (to == null || to.isBlank()) {
+                to = body.toEmail();
+            }
+            if (fromType == null || fromType.isBlank()) {
+                fromType = body.fromAccountType();
+            }
+            if (toType == null || toType.isBlank()) {
+                toType = body.toAccountType();
+            }
+            if (a == null || a.isBlank()) {
+                a = body.asset();
+            }
+            if (amt == null) {
+                amt = body.amount();
+            }
+            if (client == null || client.isBlank()) {
+                client = body.clientTranId();
+            }
+        }
+        return ApiResponse.ok(
+                subAccountService.universalTransfer(
+                        principal.userId(), from, to, fromType, toType, a, amt, client),
+                UUID.randomUUID().toString());
+    }
+
+    /** Binance Spot {@code GET /sapi/v1/sub-account/sub/transfer/history}. */
+    @GetMapping({
+        "/sub-account/sub/transfer/history",
+        "/sapi/sub-account/sub/transfer/history"
+    })
+    public ApiResponse<List<Map<String, Object>>> transferHistory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String fromEmail,
+            @RequestParam(required = false) String toEmail,
+            @RequestParam(required = false) Long startTime,
+            @RequestParam(required = false) Long endTime,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer limit) {
+        return ApiResponse.ok(
+                subAccountService.transferHistory(
+                        principal.userId(), fromEmail, toEmail, startTime, endTime, page, limit),
+                UUID.randomUUID().toString());
+    }
+
     /** Binance Spot {@code GET /sapi/v1/capital/deposit/subAddress}. */
     @GetMapping({
         "/capital/deposit/subAddress",
@@ -121,6 +191,15 @@ public class SubAccountController {
     public record VirtualSubRequest(String subAccountString) {}
 
     public record SubDepositRequest(String email, String asset, BigDecimal amount, String idempotencyKey) {}
+
+    public record UniversalTransferRequest(
+            String fromEmail,
+            String toEmail,
+            String fromAccountType,
+            String toAccountType,
+            String asset,
+            BigDecimal amount,
+            String clientTranId) {}
 
     private static String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) {

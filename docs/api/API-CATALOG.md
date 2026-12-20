@@ -163,6 +163,8 @@
 | POST | `/api/v1/sub-account/virtualSubAccount` | 创建虚拟子账户（返回 email） | M128 |
 | GET | `/api/v1/sub-account/list` | 子账户列表 | M129 |
 | GET | `/api/v1/sub-account/spotSummary` | 子账户 Spot BTC 资产汇总 | M129 |
+| POST | `/api/v1/sub-account/universalTransfer` | 子账户 SPOT↔SPOT 划转（LOCAL） | M130 |
+| GET | `/api/v1/sub-account/sub/transfer/history` | 子账户 Spot 划转历史 | M130 |
 | GET | `/api/v1/capital/deposit/subAddress` | 子账户充值地址 | M128 |
 | GET | `/api/v1/capital/deposit/subHisrec` | 子账户充值历史 | M128 |
 | POST | `/api/v1/ops/sub-account/deposit` | LOCAL 子账户模拟入账 | M128 |

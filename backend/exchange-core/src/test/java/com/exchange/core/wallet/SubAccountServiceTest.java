@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.service.LedgerService;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -76,6 +77,36 @@ class SubAccountServiceTest {
                 () -> svc.depositSubHistory(master, "a@b", null, 2, null, null, 10, 0));
         assertEquals("INVALID_STATUS", ex.getCode());
         assertTrue(ex.getMessage().contains("0, 1 or 6") || "INVALID_STATUS".equals(ex.getCode()));
+    }
+
+    @Test
+    void universalTransferRejectsNonSpot() {
+        SubAccountService svc = newSvc(mock(JdbcTemplate.class));
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.universalTransfer(
+                        UUID.randomUUID(),
+                        null,
+                        "sub@x",
+                        "USDT_FUTURE",
+                        "SPOT",
+                        "USDT",
+                        new BigDecimal("1"),
+                        "cid"));
+        assertEquals("ACCOUNT_TYPE_UNSUPPORTED", ex.getCode());
+    }
+
+    @Test
+    void transferHistoryRejectsBothEmails() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID master = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq(master)))
+                .thenReturn(UUID.randomUUID(), "master@test.local");
+        SubAccountService svc = newSvc(jdbc);
+        BusinessException ex = assertThrows(
+                BusinessException.class,
+                () -> svc.transferHistory(master, "a@b", "c@d", null, null, 1, 10));
+        assertEquals("INVALID_EMAIL_FILTER", ex.getCode());
     }
 
     @Test

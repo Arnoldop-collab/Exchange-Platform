@@ -3,6 +3,7 @@ package com.exchange.core.wallet;
 import com.exchange.core.common.api.BusinessException;
 import com.exchange.core.ledger.LedgerModels.BalanceView;
 import com.exchange.core.ledger.LedgerModels.LedgerTxResult;
+import com.exchange.core.ledger.Money;
 import com.exchange.core.ledger.service.LedgerService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Binance Spot sub-account slice (LOCAL): virtualSubAccount + deposit subAddress / subHisrec
- * + list / spotSummary.
+ * + list / spotSummary + Spot universalTransfer / transfer history.
  *
  * <p>Futures/margin sub-account APIs remain out of scope. Virtual subs cannot login.
  */
@@ -32,6 +33,7 @@ public class SubAccountService {
     private static final String VIRTUAL_EMAIL_SUFFIX = "_virtual@local-sub.invalid";
     private static final String DISABLED_PASSWORD_HASH = "{disabled}VIRTUAL_SUB_NO_LOGIN";
     private static final Pattern SUB_STRING = Pattern.compile("^[A-Za-z0-9_]{3,32}$");
+    private static final long TRANSFER_MAX_WINDOW_MS = 30L * 24 * 60 * 60 * 1000;
 
     private final JdbcTemplate jdbc;
     private final CapitalConfigService capitalConfigService;
@@ -271,6 +273,177 @@ public class SubAccountService {
         return out;
     }
 
+    /**
+     * Binance Spot {@code POST /sapi/v1/sub-account/universalTransfer} (LOCAL SPOT↔SPOT only).
+     * Blank from/to email defaults to master email.
+     */
+    @Transactional
+    public Map<String, Object> universalTransfer(
+            UUID masterUserId,
+            String fromEmail,
+            String toEmail,
+            String fromAccountType,
+            String toAccountType,
+            String asset,
+            BigDecimal amount,
+            String clientTranId) {
+        assertSpotOnly(fromAccountType, toAccountType);
+        if (asset == null || asset.isBlank()) {
+            throw new BusinessException("ASSET_REQUIRED", "asset is required", HttpStatus.BAD_REQUEST);
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new BusinessException("INVALID_AMOUNT", "amount must be positive", HttpStatus.BAD_REQUEST);
+        }
+        String masterEmail = masterEmail(masterUserId);
+        String from = resolvePartyEmail(masterUserId, masterEmail, fromEmail);
+        String to = resolvePartyEmail(masterUserId, masterEmail, toEmail);
+        if (from.equals(to)) {
+            throw new BusinessException(
+                    "INVALID_TRANSFER", "fromEmail and toEmail must differ", HttpStatus.BAD_REQUEST);
+        }
+        String assetCode = asset.trim().toUpperCase(Locale.ROOT);
+        String clientId = (clientTranId == null || clientTranId.isBlank())
+                ? "subut:" + UUID.randomUUID().toString().replace("-", "")
+                : clientTranId.trim();
+        if (clientId.length() > 128) {
+            throw new BusinessException("INVALID_CLIENT_TRAN_ID", "clientTranId too long", HttpStatus.BAD_REQUEST);
+        }
+
+        Map<String, Object> existing = loadTransferByClient(masterUserId, clientId);
+        if (existing != null) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("tranId", existing.get("tranId"));
+            out.put("clientTranId", clientId);
+            out.put("reused", true);
+            return out;
+        }
+
+        UUID fromAccount = resolveSpotAccount(masterUserId, masterEmail, from);
+        UUID toAccount = resolveSpotAccount(masterUserId, masterEmail, to);
+        int scale = scaleOf(assetCode);
+        BigDecimal qty = Money.normalize(amount, scale);
+        String idem = "sub-ut:" + masterUserId + ":" + clientId;
+        LedgerTxResult tx = ledgerService.walletTransfer(
+                fromAccount, toAccount, assetCode, qty, "SUB_UNIVERSAL", clientId, idem);
+
+        long now = System.currentTimeMillis();
+        Long tranId;
+        try {
+            tranId = jdbc.query(
+                    """
+                    INSERT INTO sub_account_transfers (
+                        master_user_id, from_email, to_email, asset_code, amount,
+                        from_account_type, to_account_type, status, client_tran_id,
+                        ledger_tx_id, create_time_ms)
+                    VALUES (?, ?, ?, ?, ?, 'SPOT', 'SPOT', 'SUCCESS', ?, ?, ?)
+                    RETURNING id
+                    """,
+                    rs -> rs.next() ? rs.getLong(1) : null,
+                    masterUserId,
+                    from,
+                    to,
+                    assetCode,
+                    qty,
+                    clientId,
+                    tx.txId(),
+                    now);
+        } catch (DuplicateKeyException ex) {
+            Map<String, Object> raced = loadTransferByClient(masterUserId, clientId);
+            if (raced != null) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("tranId", raced.get("tranId"));
+                out.put("clientTranId", clientId);
+                out.put("reused", true);
+                return out;
+            }
+            throw ex;
+        }
+        if (tranId == null) {
+            throw new IllegalStateException("Failed to persist sub-account transfer");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("tranId", tranId);
+        out.put("clientTranId", clientId);
+        return out;
+    }
+
+    /**
+     * Binance Spot {@code GET /sapi/v1/sub-account/sub/transfer/history}.
+     * fromEmail and toEmail cannot both be set; default fromEmail = master.
+     */
+    public List<Map<String, Object>> transferHistory(
+            UUID masterUserId,
+            String fromEmail,
+            String toEmail,
+            Long startTime,
+            Long endTime,
+            Integer page,
+            Integer limit) {
+        String masterEmail = masterEmail(masterUserId);
+        boolean hasFrom = fromEmail != null && !fromEmail.isBlank();
+        boolean hasTo = toEmail != null && !toEmail.isBlank();
+        if (hasFrom && hasTo) {
+            throw new BusinessException(
+                    "INVALID_EMAIL_FILTER",
+                    "fromEmail and toEmail cannot be sent at the same time",
+                    HttpStatus.BAD_REQUEST);
+        }
+        long end = endTime == null ? System.currentTimeMillis() : endTime;
+        long start = startTime == null ? end - TRANSFER_MAX_WINDOW_MS : startTime;
+        if (start > end) {
+            throw new BusinessException(
+                    "INVALID_TIME", "startTime must be <= endTime", HttpStatus.BAD_REQUEST);
+        }
+        if (end - start > TRANSFER_MAX_WINDOW_MS) {
+            throw new BusinessException(
+                    "INVALID_TIME_RANGE", "time range must be <= 30 days", HttpStatus.BAD_REQUEST);
+        }
+        int p = page == null || page < 1 ? 1 : page;
+        int lim = limit == null ? 1 : Math.min(200, Math.max(1, limit));
+        int offset = (p - 1) * lim;
+
+        StringBuilder where = new StringBuilder(
+                """
+                WHERE master_user_id = ?
+                  AND create_time_ms >= ?
+                  AND create_time_ms <= ?
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(masterUserId);
+        args.add(start);
+        args.add(end);
+        if (hasTo) {
+            where.append(" AND lower(to_email) = ?");
+            args.add(toEmail.trim().toLowerCase(Locale.ROOT));
+        } else {
+            String from = hasFrom ? fromEmail.trim().toLowerCase(Locale.ROOT) : masterEmail;
+            where.append(" AND lower(from_email) = ?");
+            args.add(from);
+        }
+        args.add(lim);
+        args.add(offset);
+
+        return jdbc.query(
+                """
+                SELECT id, from_email, to_email, asset_code, amount, status, create_time_ms
+                FROM sub_account_transfers
+                """
+                        + where
+                        + " ORDER BY create_time_ms DESC, id DESC LIMIT ? OFFSET ?",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("from", rs.getString("from_email"));
+                    m.put("to", rs.getString("to_email"));
+                    m.put("asset", rs.getString("asset_code"));
+                    m.put("qty", rs.getBigDecimal("amount").stripTrailingZeros().toPlainString());
+                    m.put("status", rs.getString("status"));
+                    m.put("tranId", rs.getLong("id"));
+                    m.put("time", rs.getLong("create_time_ms"));
+                    return m;
+                },
+                args.toArray());
+    }
+
     /** LOCAL ops: simulate deposit into virtual sub Spot account. */
     @Transactional
     public Map<String, Object> opsDeposit(
@@ -354,6 +527,97 @@ public class SubAccountService {
 
     private void requireMasterSpot(UUID userId) {
         requireMasterSpotAccount(userId);
+    }
+
+    private String masterEmail(UUID masterUserId) {
+        requireMasterSpotAccount(masterUserId);
+        String email = jdbc.query(
+                "SELECT lower(email) FROM users WHERE id = ?",
+                rs -> rs.next() ? rs.getString(1) : null,
+                masterUserId);
+        if (email == null || email.isBlank()) {
+            throw new BusinessException("ACCOUNT_MISSING", "Master user missing", HttpStatus.NOT_FOUND);
+        }
+        return email;
+    }
+
+    private static void assertSpotOnly(String fromAccountType, String toAccountType) {
+        if (fromAccountType == null
+                || fromAccountType.isBlank()
+                || toAccountType == null
+                || toAccountType.isBlank()) {
+            throw new BusinessException(
+                    "ACCOUNT_TYPE_REQUIRED",
+                    "fromAccountType and toAccountType are required",
+                    HttpStatus.BAD_REQUEST);
+        }
+        String from = fromAccountType.trim().toUpperCase(Locale.ROOT);
+        String to = toAccountType.trim().toUpperCase(Locale.ROOT);
+        if (!"SPOT".equals(from) || !"SPOT".equals(to)) {
+            throw new BusinessException(
+                    "ACCOUNT_TYPE_UNSUPPORTED",
+                    "LOCAL universalTransfer supports SPOT↔SPOT only",
+                    HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private String resolvePartyEmail(UUID masterUserId, String masterEmail, String emailOrBlank) {
+        if (emailOrBlank == null || emailOrBlank.isBlank()) {
+            return masterEmail;
+        }
+        String email = emailOrBlank.trim().toLowerCase(Locale.ROOT);
+        if (masterEmail.equals(email)) {
+            return masterEmail;
+        }
+        Integer ok = jdbc.query(
+                """
+                SELECT 1 FROM sub_accounts
+                WHERE master_user_id = ? AND lower(email) = ? AND status = 'ACTIVE'
+                """,
+                rs -> rs.next() ? 1 : null,
+                masterUserId,
+                email);
+        if (ok == null) {
+            throw new BusinessException(
+                    "SUB_ACCOUNT_NOT_FOUND", "Virtual sub-account not found: " + email, HttpStatus.NOT_FOUND);
+        }
+        return email;
+    }
+
+    private UUID resolveSpotAccount(UUID masterUserId, String masterEmail, String email) {
+        if (masterEmail.equals(email)) {
+            return requireMasterSpotAccount(masterUserId);
+        }
+        return requireSubSpotAccount(masterUserId, email);
+    }
+
+    private Map<String, Object> loadTransferByClient(UUID masterUserId, String clientTranId) {
+        return jdbc.query(
+                """
+                SELECT id FROM sub_account_transfers
+                WHERE master_user_id = ? AND client_tran_id = ?
+                """,
+                rs -> {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("tranId", rs.getLong("id"));
+                    return m;
+                },
+                masterUserId,
+                clientTranId);
+    }
+
+    private int scaleOf(String assetCode) {
+        Integer scale = jdbc.query(
+                "SELECT precision_scale FROM assets WHERE code = ? AND status = 'ENABLED'",
+                rs -> rs.next() ? rs.getInt(1) : null,
+                assetCode);
+        if (scale == null) {
+            throw new BusinessException("ASSET_INVALID", "Asset not enabled: " + assetCode, HttpStatus.BAD_REQUEST);
+        }
+        return scale;
     }
 
     private UUID requireMasterSpotAccount(UUID userId) {

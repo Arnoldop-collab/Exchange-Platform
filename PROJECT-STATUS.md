@@ -153,7 +153,8 @@
 | M127 | Spot custody transfer-history | 完成验收 | 见 `docs/development/M127-ACCEPTANCE.md` |
 | M128 | Spot 虚拟子账户 subAddress/subHisrec | 完成验收 | 见 `docs/development/M128-ACCEPTANCE.md` |
 | M129 | Spot 子账户 list / spotSummary | 完成验收 | 见 `docs/development/M129-ACCEPTANCE.md` |
-| M130+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
+| M130 | Spot 子账户 SPOT universalTransfer | 完成验收 | 见 `docs/development/M130-ACCEPTANCE.md` |
+| M131+ | 合约模拟（延后）、secret KMS、K8s/压测 | 未开始 | — |
 
 ---
 
