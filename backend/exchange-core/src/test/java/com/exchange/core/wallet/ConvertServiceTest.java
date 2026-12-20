@@ -96,6 +96,36 @@ class ConvertServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void tradeFlowMergesLimitSuccessRows() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UUID accountId = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(RowMapper.class), any(), any(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    RowMapper<Map<String, Object>> rm = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    when(rs.getString("quote_id")).thenReturn("LIMIT:99");
+                    when(rs.getLong("order_id")).thenReturn(99L);
+                    when(rs.getString("order_status")).thenReturn("SUCCESS");
+                    when(rs.getString("from_asset")).thenReturn("USDT");
+                    when(rs.getBigDecimal("from_amount")).thenReturn(new BigDecimal("20"));
+                    when(rs.getString("to_asset")).thenReturn("BNB");
+                    when(rs.getBigDecimal("to_amount")).thenReturn(new BigDecimal("0.06"));
+                    when(rs.getBigDecimal("ratio")).thenReturn(new BigDecimal("0.003"));
+                    when(rs.getBigDecimal("inverse_ratio")).thenReturn(new BigDecimal("333.33"));
+                    when(rs.getLong("create_time_ms")).thenReturn(1_700_000_000_000L);
+                    return List.of(rm.mapRow(rs, 0));
+                });
+        ConvertService svc = new ConvertService(jdbc, mock(LedgerService.class));
+        Map<String, Object> out = svc.tradeFlow(accountId, 1L, 2L, 100);
+        List<Map<String, Object>> list = (List<Map<String, Object>>) out.get("list");
+        assertEquals(1, list.size());
+        assertEquals("LIMIT:99", list.get(0).get("quoteId"));
+        assertEquals("SUCCESS", list.get(0).get("orderStatus"));
+        assertEquals(false, out.get("moreData"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void exchangeInfoBuildsPairs() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.query(anyString(), any(RowMapper.class))).thenReturn(List.of("USDT", "ETH"));

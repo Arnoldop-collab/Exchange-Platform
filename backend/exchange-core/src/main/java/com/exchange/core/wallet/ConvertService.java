@@ -311,6 +311,9 @@ public class ConvertService {
     /**
      * Binance Spot {@code GET /sapi/v1/convert/tradeFlow}.
      * {@code startTime}/{@code endTime} required; window ≤ 30 days.
+     *
+     * <p>Merges market {@code convert_orders} with SUCCESS {@code convert_limit_orders}
+     * (limit fills use synthetic quoteId {@code LIMIT:} + orderId).
      */
     public Map<String, Object> tradeFlow(UUID accountId, Long startTime, Long endTime, Integer limit) {
         if (startTime == null || endTime == null) {
@@ -330,9 +333,23 @@ public class ConvertService {
                 """
                 SELECT quote_id, order_id, order_status, from_asset, from_amount,
                        to_asset, to_amount, ratio, inverse_ratio, create_time_ms
-                FROM convert_orders
-                WHERE account_id = ?
-                  AND create_time_ms >= ? AND create_time_ms <= ?
+                FROM (
+                    SELECT quote_id, order_id, order_status, from_asset, from_amount,
+                           to_asset, to_amount, ratio, inverse_ratio, create_time_ms
+                    FROM convert_orders
+                    WHERE account_id = ?
+                      AND create_time_ms >= ? AND create_time_ms <= ?
+                    UNION ALL
+                    SELECT ('LIMIT:' || order_id::text) AS quote_id,
+                           order_id,
+                           status AS order_status,
+                           from_asset, from_amount, to_asset, to_amount,
+                           ratio, inverse_ratio, create_time_ms
+                    FROM convert_limit_orders
+                    WHERE account_id = ?
+                      AND status = 'SUCCESS'
+                      AND create_time_ms >= ? AND create_time_ms <= ?
+                ) t
                 ORDER BY create_time_ms DESC, order_id DESC
                 LIMIT ?
                 """,
@@ -350,6 +367,9 @@ public class ConvertService {
                     m.put("createTime", rs.getLong("create_time_ms"));
                     return m;
                 },
+                accountId,
+                startTime,
+                endTime,
                 accountId,
                 startTime,
                 endTime,

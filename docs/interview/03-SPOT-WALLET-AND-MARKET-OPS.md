@@ -6,7 +6,7 @@
 | 日期 | 2026-12-19 |
 | 定位 | 里程碑同步的技术文档：核心表、接口、链路、原理 |
 | 边界 | 对标 Binance Spot **公开** SAPI；LOCAL 模拟；**不**宣称生产托管就绪 |
-| 覆盖 | M73–M123 |
+| 覆盖 | M73–M124 |
 
 ---
 
@@ -119,6 +119,7 @@ flowchart TB
 | Convert 限价 | convert/limit/* | M93 |
 | Cloud-Mining | ledger-transfer/cloud-mining/queryByPage | M96 |
 | dust accountType | dust / dust-btc / dribblet（SPOT\|FUNDING） | M76/M100 |
+| Convert tradeFlow | 市价 + 限价 SUCCESS 合并 | M81/M124 |
 | dust-convert | query-convertible-assets + convert | M123 |
 | 下架日程 | `GET /spot/delist-schedule` | M87 |
 | 开盘日程 | `GET /spot/open-symbol-list` | M98 |
@@ -215,6 +216,7 @@ dribblet 按对应 account_id 过滤历史
 | accountSnapshot 估值 | totalAssetOfBtc = Σ(free+locked)×dust to_btc_rate（live 一条） |
 | get-funding-asset | Funding withdrawing=status7；needBtcValuation 同源 dust 汇率 |
 | dust-convert | query 支持 BNB/BTC 预览；convert 结算仅 BNB（同源 dust 账本） |
+| Convert tradeFlow | UNION 市价 `convert_orders` + 限价 SUCCESS；限价 quoteId=`LIMIT:`+orderId |
 | 开盘/下架 applyDue | 读未 applied 且 time≤now → 改 symbols.status → applied=true |
 
 ---
@@ -235,4 +237,4 @@ dribblet 按对应 account_id 过滤历史
 
 ## 9. 里程碑索引
 
-M73–M123 验收：`docs/development/M7x`–`M123-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
+M73–M124 验收：`docs/development/M7x`–`M124-ACCEPTANCE.md`；总览 [PROJECT-STATUS](../../PROJECT-STATUS.md)。
