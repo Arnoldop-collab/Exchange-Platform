@@ -761,6 +761,22 @@ public class CapitalConfigService {
         return row == null ? NetworkLimits.DEFAULTS : row;
     }
 
+    /** Binance networkList.depositDesc when depositEnable=false. */
+    static String depositDesc(NetworkLimits lim) {
+        if (lim.busy()) {
+            return "Network busy";
+        }
+        return "Deposit suspended";
+    }
+
+    /** Binance networkList.withdrawDesc when withdrawEnable=false. */
+    static String withdrawDesc(NetworkLimits lim) {
+        if (lim.busy()) {
+            return "Network busy";
+        }
+        return "Withdraw suspended";
+    }
+
     private static Map<String, Object> localNetwork(String coin, NetworkLimits lim) {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("network", NETWORK_LOCAL);
@@ -769,18 +785,10 @@ public class CapitalConfigService {
         n.put("isDefault", true);
         n.put("depositEnable", lim.depositEnable());
         n.put("withdrawEnable", lim.withdrawEnable());
-        n.put(
-                "depositDesc",
-                lim.busy()
-                        ? "Network busy"
-                        : (lim.depositEnable() ? "" : "Deposit suspended"));
-        n.put(
-                "withdrawDesc",
-                lim.busy()
-                        ? "Network busy"
-                        : (lim.withdrawEnable()
-                                ? "Mainnet signing disabled; LOCAL simulate/apply only"
-                                : "Withdraw suspended"));
+        // Binance: depositDesc/withdrawDesc meaningful only when the matching Enable is false
+        // (enabled → empty string; mainnet policy stays in specialWithdrawTips).
+        n.put("depositDesc", lim.depositEnable() ? "" : depositDesc(lim));
+        n.put("withdrawDesc", lim.withdrawEnable() ? "" : withdrawDesc(lim));
         n.put("specialTips", lim.specialTips());
         n.put("specialWithdrawTips", lim.specialWithdrawTips());
         n.put("name", lim.networkName());

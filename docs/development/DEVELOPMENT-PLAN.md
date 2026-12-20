@@ -132,9 +132,10 @@
 | M117 | Spot getall trading 投影 | TRADING 交易对 base/quote | 见 M117-ACCEPTANCE |
 | M118 | Spot assetDetail 充提状态 | depositStatus/withdrawStatus/depositTip | 见 M118-ACCEPTANCE |
 | M119 | Spot wallet/balance withdrawing | assetBalances 按钱包投影 status7 | 见 M119-ACCEPTANCE |
-| M120 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
-| M121 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
-| M122 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
+| M120 | Spot getall Desc 条件投影 | depositDesc/withdrawDesc 仅禁用时有文案 | 见 M120-ACCEPTANCE |
+| M121 | 合约模拟（延后） | 保证金强平 | 风险场景；现货优先 |
+| M122 | 安全压测灾备 | 演练与基线 | 生产准入评审 |
+| M123 | Kubernetes 灰度 | 部署恢复 | 回滚演练 |
 
 ## 联合设计约束
 

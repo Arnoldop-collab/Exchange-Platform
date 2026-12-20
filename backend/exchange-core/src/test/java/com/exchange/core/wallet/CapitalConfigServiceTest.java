@@ -110,6 +110,8 @@ class CapitalConfigServiceTest {
         assertEquals(5, nets.get(0).get("estimatedArrivalTime"));
         assertEquals(true, nets.get(0).get("depositEnable"));
         assertEquals(true, nets.get(0).get("withdrawEnable"));
+        assertEquals("", nets.get(0).get("depositDesc"));
+        assertEquals("", nets.get(0).get("withdrawDesc"));
         assertEquals(false, nets.get(0).get("busy"));
         assertEquals("0.01", nets.get(0).get("withdrawIntegerMultiple"));
         assertEquals(1L, nets.get(0).get("denomination"));
@@ -123,6 +125,65 @@ class CapitalConfigServiceTest {
                 nets.get(0).get("specialTips"));
         assertEquals("Mainnet signing disabled; LOCAL apply only", nets.get(0).get("specialWithdrawTips"));
         assertFalse(nets.get(0).containsKey("resetAddressStatus"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configGetAllProjectsDescOnlyWhenDisabled() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        stubGetAllQueries(jdbc, List.of(assetRow("USDT", "Tether USD", false)), List.of("USDT"), List.of());
+        when(jdbc.query(anyString(), any(ResultSetExtractor.class), eq("USDT")))
+                .thenAnswer(inv -> {
+                    ResultSetExtractor<?> ex = inv.getArgument(1);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    stubUsdtLimits(rs);
+                    when(rs.getBoolean("deposit_enable")).thenReturn(false);
+                    when(rs.getBoolean("withdraw_enable")).thenReturn(false);
+                    return ex.extractData(rs);
+                });
+        LedgerService ledger = mock(LedgerService.class);
+        when(ledger.listBalances(any())).thenReturn(List.of());
+        List<Map<String, Object>> nets =
+                (List<Map<String, Object>>)
+                        new CapitalConfigService(jdbc, ledger)
+                                .configGetAll(UUID.randomUUID())
+                                .get(0)
+                                .get("networkList");
+        assertEquals(false, nets.get(0).get("depositEnable"));
+        assertEquals(false, nets.get(0).get("withdrawEnable"));
+        assertEquals("Deposit suspended", nets.get(0).get("depositDesc"));
+        assertEquals("Withdraw suspended", nets.get(0).get("withdrawDesc"));
+        // Policy tip remains even when withdraw disabled.
+        assertEquals("Mainnet signing disabled; LOCAL apply only", nets.get(0).get("specialWithdrawTips"));
+    }
+
+    @Test
+    void depositWithdrawDescHelpers() {
+        CapitalConfigService.NetworkLimits ok = CapitalConfigService.NetworkLimits.DEFAULTS;
+        assertEquals("", ok.depositEnable() ? "" : CapitalConfigService.depositDesc(ok));
+        CapitalConfigService.NetworkLimits busy =
+                new CapitalConfigService.NetworkLimits(
+                        ok.withdrawInternalMin(),
+                        ok.depositDust(),
+                        ok.withdrawMin(),
+                        ok.withdrawMax(),
+                        ok.minConfirm(),
+                        ok.unLockConfirm(),
+                        ok.withdrawFee(),
+                        ok.estimatedArrivalTime(),
+                        false,
+                        false,
+                        true,
+                        ok.withdrawIntegerMultiple(),
+                        ok.denomination(),
+                        ok.withdrawTag(),
+                        ok.contractAddress(),
+                        ok.contractAddressUrl(),
+                        ok.specialTips(),
+                        ok.specialWithdrawTips(),
+                        ok.networkName());
+        assertEquals("Network busy", CapitalConfigService.depositDesc(busy));
+        assertEquals("Network busy", CapitalConfigService.withdrawDesc(busy));
     }
 
     @Test
